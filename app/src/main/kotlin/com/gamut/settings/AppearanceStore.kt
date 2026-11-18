@@ -1,16 +1,21 @@
 package com.gamut.settings
 
 import android.content.Context
+import com.gamut.core.designsystem.AlbumStyle
 import com.gamut.core.designsystem.AppThemeMode
 import com.gamut.core.designsystem.AppearanceLevel
 import com.gamut.core.designsystem.AppearanceSettings
+import com.gamut.core.designsystem.ArtistStyle
+import com.gamut.core.designsystem.FavoritesStyle
 import com.gamut.core.designsystem.FlowStyle
 import com.gamut.core.designsystem.PlayerStyle
+import com.gamut.core.designsystem.PlaylistStyle
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.roundToInt
 
 @Singleton
 class AppearanceStore
@@ -21,6 +26,77 @@ class AppearanceStore
         private val prefs = context.getSharedPreferences("gamut_appearance", Context.MODE_PRIVATE)
         private val _settings = MutableStateFlow(load())
         val settings: StateFlow<AppearanceSettings> = _settings
+
+        private val _surfaceOpacity =
+            MutableStateFlow(
+                prefs.getFloat(KEY_SURFACE_OPACITY, DEFAULT_SURFACE_OPACITY).coerceIn(MIN_SURFACE_OPACITY, MAX_SURFACE_OPACITY),
+            )
+        val surfaceOpacity: StateFlow<Float> = _surfaceOpacity
+
+        private val _surfaceSolid = MutableStateFlow(prefs.getBoolean(KEY_SURFACE_SOLID, false))
+        val surfaceSolid: StateFlow<Boolean> = _surfaceSolid
+
+        private val _surfaceColor = MutableStateFlow(prefs.getInt(KEY_SURFACE_COLOR, SURFACE_COLOR_AUTO))
+        val surfaceColor: StateFlow<Int> = _surfaceColor
+
+        private val _favoritesStyle = MutableStateFlow(enum(KEY_FAVORITES_STYLE, FavoritesStyle.Grouped))
+        val favoritesStyle: StateFlow<FavoritesStyle> = _favoritesStyle
+
+        fun setFavoritesStyle(value: FavoritesStyle) {
+            _favoritesStyle.value = value
+            prefs.edit().putString(KEY_FAVORITES_STYLE, value.name).apply()
+        }
+
+        private val _albumStyle = MutableStateFlow(enum(KEY_ALBUM_STYLE, AlbumStyle.Classic))
+        val albumStyle: StateFlow<AlbumStyle> = _albumStyle
+
+        fun setAlbumStyle(value: AlbumStyle) {
+            _albumStyle.value = value
+            prefs.edit().putString(KEY_ALBUM_STYLE, value.name).apply()
+        }
+
+        private val _artistStyle = MutableStateFlow(enum(KEY_ARTIST_STYLE, ArtistStyle.Classic))
+        val artistStyle: StateFlow<ArtistStyle> = _artistStyle
+
+        fun setArtistStyle(value: ArtistStyle) {
+            _artistStyle.value = value
+            prefs.edit().putString(KEY_ARTIST_STYLE, value.name).apply()
+        }
+
+        private val _playlistStyle = MutableStateFlow(enum(KEY_PLAYLIST_STYLE, PlaylistStyle.Classic))
+        val playlistStyle: StateFlow<PlaylistStyle> = _playlistStyle
+
+        fun setPlaylistStyle(value: PlaylistStyle) {
+            _playlistStyle.value = value
+            prefs.edit().putString(KEY_PLAYLIST_STYLE, value.name).apply()
+        }
+
+        fun setSurfaceSolid(value: Boolean) {
+            _surfaceSolid.value = value
+            prefs.edit().putBoolean(KEY_SURFACE_SOLID, value).apply()
+        }
+
+        fun setSurfaceColor(argb: Int) {
+            _surfaceColor.value = argb
+            prefs.edit().putInt(KEY_SURFACE_COLOR, argb).apply()
+        }
+
+        fun setSurfaceOpacity(value: Float) {
+            val next = ((value * 100).roundToInt() / 100f).coerceIn(MIN_SURFACE_OPACITY, MAX_SURFACE_OPACITY)
+            _surfaceOpacity.value = next
+            prefs.edit().putFloat(KEY_SURFACE_OPACITY, next).apply()
+        }
+
+        fun reset() {
+            update { AppearanceSettings() }
+            setSurfaceOpacity(DEFAULT_SURFACE_OPACITY)
+            setSurfaceSolid(false)
+            setSurfaceColor(SURFACE_COLOR_AUTO)
+            setFavoritesStyle(FavoritesStyle.Grouped)
+            setAlbumStyle(AlbumStyle.Classic)
+            setArtistStyle(ArtistStyle.Classic)
+            setPlaylistStyle(PlaylistStyle.Classic)
+        }
 
         fun update(transform: (AppearanceSettings) -> AppearanceSettings) {
             val next = transform(_settings.value)
@@ -68,5 +144,19 @@ class AppearanceStore
                 .putString("glass_density", s.glassDensity.name)
                 .putString("player_style", s.playerStyle.name)
                 .apply()
+        }
+
+        companion object {
+            private const val KEY_SURFACE_OPACITY = "surface_opacity"
+            private const val KEY_SURFACE_SOLID = "surface_solid"
+            private const val KEY_SURFACE_COLOR = "surface_color"
+            private const val KEY_FAVORITES_STYLE = "favorites_style"
+            private const val KEY_ALBUM_STYLE = "album_style"
+            private const val KEY_ARTIST_STYLE = "artist_style"
+            private const val KEY_PLAYLIST_STYLE = "playlist_style"
+            const val SURFACE_COLOR_AUTO = 0
+            const val DEFAULT_SURFACE_OPACITY = 0.06f
+            const val MIN_SURFACE_OPACITY = 0f
+            const val MAX_SURFACE_OPACITY = 0.4f
         }
     }
