@@ -23,6 +23,7 @@ dependencies {
     implementation(libs.youtubedl.android)
     implementation(libs.newpipe.extractor)
     implementation(libs.okhttp.logging)
+    implementation("io.github.dokar3:quickjs-kt-android:1.0.14")
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

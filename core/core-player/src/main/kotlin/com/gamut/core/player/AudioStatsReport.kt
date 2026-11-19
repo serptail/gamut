@@ -92,6 +92,7 @@ data class PipelineDetails(
     val bufferAheadMs: Long = -1,
     val underruns: Int = 0,
     val dsp: DspState = DspState(),
+    val upgradedFrom: String = "",
 )
 
 object AudioStatsReport {

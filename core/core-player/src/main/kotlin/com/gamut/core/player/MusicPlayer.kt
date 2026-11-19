@@ -19,6 +19,10 @@ fun interface TrackSourceResolver {
     ): String?
 }
 
+fun interface TrackUpgradeResolver {
+    suspend fun upgrade(track: Track): String?
+}
+
 interface MusicPlayer {
     val playbackState: StateFlow<PlaybackState>
     val shuffleEnabled: StateFlow<Boolean>
@@ -70,6 +74,8 @@ interface MusicPlayer {
     fun removeFromQueue(index: Int)
 
     fun setSourceResolver(resolver: TrackSourceResolver?)
+
+    fun setUpgradeResolver(resolver: TrackUpgradeResolver?) {}
 
     fun warmUp() {}
 }
