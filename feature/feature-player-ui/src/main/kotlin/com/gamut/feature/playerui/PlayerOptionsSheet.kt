@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Bold
-import com.adamglin.phosphoricons.bold.ArrowSquareUp
 import com.adamglin.phosphoricons.bold.Equalizer
 import com.adamglin.phosphoricons.bold.Heart
 import com.adamglin.phosphoricons.bold.Info
@@ -32,6 +31,7 @@ import com.adamglin.phosphoricons.bold.MicrophoneStage
 import com.adamglin.phosphoricons.bold.ShareNetwork
 import com.adamglin.phosphoricons.bold.Timer
 import com.adamglin.phosphoricons.bold.UserCircle
+import com.gamut.core.designsystem.BrandIcons
 import com.gamut.core.designsystem.GamutSheet
 import com.gamut.core.designsystem.ink
 
@@ -71,6 +71,9 @@ internal fun PlayerOptionsSheet(
                 color = ink(),
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
+            if (onUpgradeQuality != null) {
+                OptionRow(BrandIcons.JioSaavn, "Upgrade quality", upgradeStatus, onUpgradeQuality)
+            }
             OptionRow(PhosphorIcons.Bold.ShareNetwork, "Share", null, onShare)
             OptionRow(PhosphorIcons.Bold.MicrophoneStage, "Lyrics", if (lyricsOn) "On" else "Off", onToggleLyrics)
             if (videoSupported) {
@@ -85,9 +88,6 @@ internal fun PlayerOptionsSheet(
             OptionRow(PhosphorIcons.Bold.ListPlus, "Add to playlist", null, onAddToPlaylist)
             OptionRow(PhosphorIcons.Bold.UserCircle, "Go to artist", null, onGoToArtist)
             OptionRow(PhosphorIcons.Bold.Timer, "Sleep timer", if (sleepActive) "On" else "Off", onSleepTimer)
-            if (onUpgradeQuality != null) {
-                OptionRow(PhosphorIcons.Bold.ArrowSquareUp, "Upgrade quality", upgradeStatus, onUpgradeQuality)
-            }
             OptionRow(PhosphorIcons.Bold.Equalizer, "Equalizer", if (eqActive) "On" else "Off", onEqualizer)
             OptionRow(PhosphorIcons.Bold.Info, "Stats for nerds", null, onStats)
         }

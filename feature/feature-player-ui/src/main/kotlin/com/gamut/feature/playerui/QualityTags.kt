@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.regular.ArrowSquareUp
 import com.adamglin.phosphoricons.regular.Cube
 import com.adamglin.phosphoricons.regular.Disc
 import com.adamglin.phosphoricons.regular.Headphones
@@ -80,9 +79,6 @@ internal fun qualityTags(
         tags += QualityTag(detail, TagTone.GRAY)
     }
     if (path.bitPerfect == BitPerfectStatus.ACTIVE) tags += QualityTag("Bit-perfect", TagTone.BLACK, PhosphorIcons.Regular.Disc)
-    if (details.upgradedFrom.isNotEmpty()) {
-        tags += QualityTag("Upgraded from ${details.upgradedFrom}", TagTone.BLACK, PhosphorIcons.Regular.ArrowSquareUp)
-    }
     return tags
 }
 
