@@ -1,6 +1,7 @@
 package com.gamut.feature.resolver
 
 import android.content.Context
+import android.webkit.CookieManager
 import android.util.Log
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.InnerTubeLogLevel
@@ -14,6 +15,8 @@ import com.metrolist.innertubex.extraction.InnerTubeExtractor
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
+import com.gamut.feature.resolver.potoken.PoTokenGenerator
+import com.gamut.feature.resolver.potoken.PoTokenWebView
 import com.metrolist.innertubex.models.YouTubeLocale
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.ktor.client.HttpClient
@@ -28,6 +31,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -57,6 +62,10 @@ class InnerTubeXVideoSource
     ) {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private var warmup: Job? = null
+
+        init {
+            PoTokenWebView.httpClient = okHttp
+        }
 
         private val playerDir: File by lazy { File(context.filesDir, "innertubex_players").apply { mkdirs() } }
         private val configPrefs by lazy { context.getSharedPreferences("innertubex_config", Context.MODE_PRIVATE) }
@@ -118,6 +127,16 @@ class InnerTubeXVideoSource
             }
 
         private val innerTube = InnerTube(http, logger = logger)
+
+        private val webViewSupported by lazy { runCatching { CookieManager.getInstance() }.isSuccess }
+
+        private val poTokens =
+            PoTokenGenerator(
+                createMinter = { PoTokenWebView.getNewPoTokenGenerator(context) },
+                available = { webViewSupported },
+            )
+
+        private val visitorLock = Mutex()
         private val remoteStore = RemotePlayerConfigStore(http, repository, logger)
         private val cipherService = YouTubeCipherService(http, remoteStore, logger)
         private val extractor =
@@ -125,6 +144,7 @@ class InnerTubeXVideoSource
                 configParser = YtConfigParserImpl(http, innerTube, remoteStore, logger),
                 cipherService = cipherService,
                 innerTube = innerTube,
+                tokenProvider = poTokens.asTokenProvider(),
                 logger = logger,
             )
 
@@ -135,7 +155,7 @@ class InnerTubeXVideoSource
                     delay(WARM_DELAY_MS)
                     runCatching {
                         cipherService.setPreprocessedPlayerCache(::readPlayer, ::writePlayer)
-                        applyLocale()
+                        applySession()
                         extractor.prewarm()
                     }.onFailure { if (it is CancellationException) throw it }
                         .onFailure { Log.w(TAG, "InnerTubeX warm-up failed: ${it.message}") }
@@ -172,7 +192,7 @@ class InnerTubeXVideoSource
             ageRestricted: Boolean,
         ): ResolvedVideo? =
             withContext(Dispatchers.IO) {
-                applyLocale()
+                applySession()
                 val stream =
                     extractor.extract(
                         videoId = videoId,
@@ -209,6 +229,27 @@ class InnerTubeXVideoSource
                             .sortedDescending(),
                     profileId = stream.profileId,
                 )
+            }
+
+        private suspend fun applySession() {
+            applyLocale()
+            innerTube.visitorData = ensureVisitorData()
+        }
+
+        private suspend fun ensureVisitorData(): String? =
+            visitorLock.withLock {
+                val stored = configPrefs.getString(KEY_VISITOR, null)?.takeIf { it.isNotBlank() }
+                val storedAt = configPrefs.getLong(KEY_VISITOR_AT, 0L)
+                if (stored != null && System.currentTimeMillis() - storedAt < VISITOR_TTL_MS) return@withLock stored
+                val fresh =
+                    runCatching { innerTube.fetchFreshVisitorData() }
+                        .onFailure { if (it is CancellationException) throw it }
+                        .onFailure { Log.w(TAG, "couldn't mint a visitor id: ${it.message}") }
+                        .getOrNull()
+                        ?.takeIf { it.isNotBlank() }
+                if (fresh == null) return@withLock stored
+                configPrefs.edit().putString(KEY_VISITOR, fresh).putLong(KEY_VISITOR_AT, System.currentTimeMillis()).apply()
+                fresh
             }
 
         private fun applyLocale() {
@@ -252,6 +293,9 @@ class InnerTubeXVideoSource
             const val LIVE_MARKER = "yt_live_broadcast"
             const val WARM_DELAY_MS = 2_000L
             const val KEPT_PLAYERS = 3
+            const val KEY_VISITOR = "visitor_data"
+            const val KEY_VISITOR_AT = "visitor_data_at_ms"
+            const val VISITOR_TTL_MS = 3L * 24 * 60 * 60 * 1000
 
             val ESCALATED_REASONS =
                 setOf(

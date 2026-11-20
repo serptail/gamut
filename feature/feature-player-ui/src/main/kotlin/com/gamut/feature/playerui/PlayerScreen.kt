@@ -353,7 +353,8 @@ fun PlayerScreen(
 
     val videoSource = rememberVideoSource(track, videoProvider, enabled = videoOn, active = active)
     val heroStream = videoSource.stream.value
-    val videoMode = heroStream != null
+    var videoShown by remember(heroStream?.url) { mutableStateOf(false) }
+    val videoMode = heroStream != null && videoShown
 
     val meshStyle = LocalAppearance.current.playerStyle == PlayerStyle.Mesh && !videoMode
     val artworkMesh = if (meshStyle) rememberArtworkMesh(artUrl) else null
@@ -466,6 +467,7 @@ fun PlayerScreen(
                         active = active && !lyricsPanelOpen,
                         speed = modState.settings.speed,
                         onFailed = videoSource.refresh,
+                        onRendered = { videoShown = true },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -513,8 +515,8 @@ fun PlayerScreen(
                 val seekStep = if (duration > 0) (10_000f / duration).coerceIn(0.005f, 0.1f) else 0.04f
 
                 val playerContent: @Composable (Dp) -> Unit = { coverMax ->
-                    if (heroStream != null || meshStyle) {
-                        if (heroStream != null) {
+                    if (videoMode || meshStyle) {
+                        if (videoMode) {
                             Spacer(Modifier.height(VideoTopSpace).volumeHudAnchor(volumeHud))
                         } else {
                             Spacer(Modifier.height(10.dp))

@@ -12,6 +12,7 @@ import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.SurfaceTexture
 import android.os.Build
+import android.util.Log
 import android.view.TextureView
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -59,6 +60,10 @@ import kotlinx.coroutines.isActive
 private const val HeroAspect = 16f / 9f
 
 private const val MAX_VIDEO_REFRESHES = 3
+
+private const val FIRST_FRAME_TIMEOUT_MS = 12_000L
+
+private const val MinTextureAlpha = 0.01f
 
 private const val HeroFadeFraction = 0f
 
@@ -108,6 +113,7 @@ internal fun VideoHero(
     speed: Float,
     onFailed: () -> Boolean,
     modifier: Modifier = Modifier,
+    onRendered: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val sync = remember { VideoSyncPlayer(context) }
@@ -120,12 +126,23 @@ internal fun VideoHero(
     val rendered by sync.rendered.collectAsState()
     val failed by sync.failed.collectAsState()
     val reportFailed by rememberUpdatedState(onFailed)
+    val reportRendered by rememberUpdatedState(onRendered)
     var textureView by remember { mutableStateOf<TextureView?>(null) }
 
     LaunchedEffect(stream.url) {
         sync.load(stream, startMs = player.currentPositionMs().coerceAtLeast(0L))
+        var waited = 0L
+        while (waited < FIRST_FRAME_TIMEOUT_MS) {
+            delay(500L)
+            if (sync.rendered.value || sync.failed.value) return@LaunchedEffect
+            if (allowPlay) waited += 500L
+        }
+        Log.w("GamutVideo", "no first frame within ${FIRST_FRAME_TIMEOUT_MS}ms (${stream.profileId ?: "newpipe"}); trying another client")
+        reportFailed()
     }
+    LaunchedEffect(foreground, active) { Log.d("GamutVideo", "hero gate foreground=$foreground active=$active") }
     LaunchedEffect(failed) { if (failed) reportFailed() }
+    LaunchedEffect(rendered) { if (rendered) reportRendered() }
 
     LaunchedEffect(sync) {
         while (isActive) {
@@ -137,11 +154,6 @@ internal fun VideoHero(
 
     val alpha by animateFloatAsState(if (rendered) 1f else 0f, tween(durationMillis = 600), label = "videoHeroAlpha")
 
-    DisposableEffect(textureView) {
-        val view = textureView
-        onDispose { view?.let { sync.detach(it) } }
-    }
-
     val shownAspect = if (aspect > 0f) aspect else HeroAspect
     Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
         AndroidView(
@@ -150,7 +162,7 @@ internal fun VideoHero(
                     TextureView(viewContext).apply {
                         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                         isOpaque = false
-                        this.alpha = 0f
+                        this.alpha = MinTextureAlpha
                         sync.attach(this)
                         val delegate = surfaceTextureListener
                         surfaceTextureListener =
@@ -162,6 +174,7 @@ internal fun VideoHero(
                                     width: Int,
                                     height: Int,
                                 ) {
+                                    Log.d("GamutVideo", "surface available ${width}x$height")
                                     delegate?.onSurfaceTextureAvailable(surface, width, height)
                                     if (!replacing) return
                                     replacing = false
@@ -178,13 +191,17 @@ internal fun VideoHero(
 
                                 override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
                                     replacing = true
+                                    Log.d("GamutVideo", "surface destroyed")
                                     sync.markSurfaceLost()
                                     return delegate?.onSurfaceTextureDestroyed(surface) ?: true
                                 }
 
                                 override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
                                     delegate?.onSurfaceTextureUpdated(surface)
-                                    if (!sync.rendered.value) sync.markRendered()
+                                    if (!sync.rendered.value) {
+                                        Log.d("GamutVideo", "first frame reached the texture view")
+                                        sync.markRendered()
+                                    }
                                 }
                             }
                     }
@@ -196,7 +213,7 @@ internal fun VideoHero(
             },
             update = { frame ->
                 val view = frame.getChildAt(0) as TextureView
-                view.alpha = alpha
+                view.alpha = maxOf(alpha, MinTextureAlpha)
                 frame.applyFade(view)
             },
             modifier =
