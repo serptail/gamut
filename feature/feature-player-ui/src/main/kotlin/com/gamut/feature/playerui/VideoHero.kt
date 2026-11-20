@@ -65,6 +65,14 @@ private const val FIRST_FRAME_TIMEOUT_MS = 12_000L
 
 private const val MinTextureAlpha = 0.01f
 
+internal enum class HeroMode {
+    Backdrop,
+
+    Rotated,
+}
+
+private const val RotatedDegrees = 90f
+
 private const val HeroFadeFraction = 0f
 
 internal class VideoSource(
@@ -114,6 +122,7 @@ internal fun VideoHero(
     onFailed: () -> Boolean,
     modifier: Modifier = Modifier,
     onRendered: () -> Unit = {},
+    mode: HeroMode = HeroMode.Backdrop,
 ) {
     val context = LocalContext.current
     val sync = remember { VideoSyncPlayer(context) }
@@ -220,11 +229,21 @@ internal fun VideoHero(
                 Modifier.layout { measurable, constraints ->
                     val width = constraints.maxWidth
                     val height = if (constraints.hasBoundedHeight) constraints.maxHeight else (width / shownAspect).roundToInt()
-                    val coverWidth = maxOf(width.toFloat(), height * shownAspect)
-                    val w = coverWidth.roundToInt()
-                    val h = (coverWidth / shownAspect).roundToInt()
-                    val placeable = measurable.measure(Constraints.fixed(w.coerceAtLeast(1), h.coerceAtLeast(1)))
-                    layout(width, height) { placeable.place((width - w) / 2, (height - h) / 2) }
+                    if (mode == HeroMode.Rotated) {
+                        val coverWidth = maxOf(height.toFloat(), width * shownAspect)
+                        val w = coverWidth.roundToInt()
+                        val h = (coverWidth / shownAspect).roundToInt()
+                        val placeable = measurable.measure(Constraints.fixed(w.coerceAtLeast(1), h.coerceAtLeast(1)))
+                        layout(width, height) {
+                            placeable.placeWithLayer((width - w) / 2, (height - h) / 2) { rotationZ = RotatedDegrees }
+                        }
+                    } else {
+                        val coverWidth = maxOf(width.toFloat(), height * shownAspect)
+                        val w = coverWidth.roundToInt()
+                        val h = (coverWidth / shownAspect).roundToInt()
+                        val placeable = measurable.measure(Constraints.fixed(w.coerceAtLeast(1), h.coerceAtLeast(1)))
+                        layout(width, height) { placeable.place((width - w) / 2, (height - h) / 2) }
+                    }
                 },
         )
         Box(
@@ -232,9 +251,18 @@ internal fun VideoHero(
                 .fillMaxSize()
                 .alpha(alpha)
                 .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.50f), Color.Black.copy(alpha = 0.85f)),
-                    ),
+                    if (mode == HeroMode.Rotated) {
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.10f),
+                            0.38f to Color.Black.copy(alpha = 0.15f),
+                            0.60f to Color.Black.copy(alpha = 0.62f),
+                            1f to Color.Black.copy(alpha = 0.90f),
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.50f), Color.Black.copy(alpha = 0.85f)),
+                        )
+                    },
                 ),
         )
     }

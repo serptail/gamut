@@ -76,6 +76,7 @@ data class DspState(
 )
 
 data class PipelineDetails(
+    val upgradeSearch: String = "",
     val origin: String = "",
     val qualitySetting: String = "",
     val qualityEffective: String = "",

@@ -20,7 +20,10 @@ fun interface TrackSourceResolver {
 }
 
 fun interface TrackUpgradeResolver {
-    suspend fun upgrade(track: Track): String?
+    suspend fun upgrade(
+        track: Track,
+        force: Boolean,
+    ): String?
 }
 
 interface MusicPlayer {
@@ -76,6 +79,8 @@ interface MusicPlayer {
     fun setSourceResolver(resolver: TrackSourceResolver?)
 
     fun setUpgradeResolver(resolver: TrackUpgradeResolver?) {}
+
+    fun upgradeQuality() {}
 
     fun warmUp() {}
 }
