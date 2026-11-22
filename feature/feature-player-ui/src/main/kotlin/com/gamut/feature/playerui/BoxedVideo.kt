@@ -40,9 +40,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -52,6 +56,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -86,6 +92,7 @@ internal fun BoxedVideoPlayer(
     onRendered: () -> Unit,
     expanded: Boolean,
     slot: () -> Rect?,
+    viewportTop: () -> Float,
     reveal: () -> Float,
     modifier: Modifier = Modifier,
     controls: @Composable BoxScope.() -> Unit,
@@ -96,7 +103,11 @@ internal fun BoxedVideoPlayer(
     Box(
         modifier
             .fillMaxSize()
-            .onGloballyPositioned { origin = it.positionInRoot() },
+            .onGloballyPositioned { origin = it.positionInRoot() }
+            .graphicsLayer {
+                clip = !expanded
+                shape = if (expanded) RectangleShape else TopCutShape(viewportTop() - origin.y)
+            },
     ) {
         Box(
             if (expanded) {
@@ -125,6 +136,13 @@ internal fun BoxedVideoPlayer(
                 controls()
             }
         }
+    }
+}
+
+private data class TopCutShape(val top: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val cut = top.coerceIn(0f, size.height)
+        return Outline.Rectangle(Rect(0f, cut, size.width, size.height))
     }
 }
 
@@ -159,8 +177,6 @@ internal fun BoxScope.BoxedVideoControls(
     onScrub: (Float?) -> Unit,
     onSeekFraction: (Float) -> Unit,
     onTogglePlay: () -> Unit,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
     onToggleExpand: () -> Unit,
 ) {
     var shown by remember { mutableStateOf(true) }
@@ -224,18 +240,12 @@ internal fun BoxScope.BoxedVideoControls(
                 MeshTransport(
                     isPlaying = isPlaying,
                     loading = loading,
-                    onPrevious = {
-                        touches++
-                        onPrevious()
-                    },
+                    onPrevious = null,
                     onTogglePlay = {
                         touches++
                         onTogglePlay()
                     },
-                    onNext = {
-                        touches++
-                        onNext()
-                    },
+                    onNext = null,
                     modifier = Modifier.align(Alignment.Center).fillMaxWidth(if (expanded) 0.4f else 0.62f),
                 )
 

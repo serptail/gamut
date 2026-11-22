@@ -392,6 +392,8 @@ fun PlayerScreen(
     BackHandler(enabled = active && videoExpanded) { videoExpanded = false }
     ExpandedVideoWindow(enabled = videoExpanded)
     var videoSlot by remember { mutableStateOf<Rect?>(null) }
+    val boxedScroll = rememberScrollState()
+    var boxedViewportTop by remember { mutableStateOf(0f) }
 
     val meshStyle = LocalAppearance.current.playerStyle == PlayerStyle.Mesh && !videoMode
     val artworkMesh = if (meshStyle) rememberArtworkMesh(artUrl) else null
@@ -701,66 +703,71 @@ fun PlayerScreen(
 
                         if (boxedVideo) {
                             if (!videoExpanded) {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp + gutter)
-                                        .padding(top = 8.dp, bottom = 14.dp)
-                                        .layout { measurable, constraints ->
-                                            val placeable = measurable.measure(constraints)
-                                            layout(placeable.width, (placeable.height * videoReveal).roundToInt()) { placeable.place(0, 0) }
-                                        },
-                                ) {
-                                    Spacer(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .aspectRatio(16f / 9f)
-                                            .volumeHudAnchor(volumeHud)
-                                            .onGloballyPositioned { videoSlot = Rect(it.positionInRoot(), it.size.toSize()) },
-                                    )
-                                }
                                 Column(
                                     Modifier
                                         .weight(1f)
                                         .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(horizontal = 24.dp + gutter),
+                                        .onGloballyPositioned { boxedViewportTop = it.positionInRoot().y }
+                                        .verticalScroll(boxedScroll),
                                 ) {
-                                    trackHeader()
-                                    Spacer(Modifier.height(6.dp))
-                                    LyricStripBlock(
-                                        lyricsOn = lyricsOn,
-                                        lyricsState = shownLyrics,
-                                        flowLines = flowLines,
-                                        trackKey = stripKey,
-                                        playhead = playhead,
-                                        isPlaying = clock.live,
-                                        durationMs = effectiveDurationMs,
-                                        onOpen = { lyricsPanelOpen = true },
-                                        highlight = lyricHighlight,
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    MeshScrubber(
-                                        progress = progressProvider,
-                                        onScrub = { scrubFraction = it },
-                                        onSeekFraction = seekToFraction,
-                                        seekStep = seekStep,
-                                    )
-                                    TimeRow(positionProvider, effectiveDurationMs)
-                                    Spacer(Modifier.height(6.dp))
-                                    MeshTransport(
-                                        isPlaying = shownPlaying,
-                                        loading = spinnerOn,
-                                        onPrevious = player::skipPrevious,
-                                        onTogglePlay = togglePlay,
-                                        onNext = player::skipNext,
-                                        playModifier = Modifier.focusRequester(coverFocus),
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-                                    controlsGrid()
-                                    Spacer(Modifier.height(28.dp))
-                                    extrasContent()
-                                    Spacer(Modifier.height(32.dp).navigationBarsPadding())
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp + gutter)
+                                            .padding(top = 8.dp, bottom = 14.dp)
+                                            .layout { measurable, constraints ->
+                                                val placeable = measurable.measure(constraints)
+                                                layout(placeable.width, (placeable.height * videoReveal).roundToInt()) { placeable.place(0, 0) }
+                                            },
+                                    ) {
+                                        Spacer(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .aspectRatio(16f / 9f)
+                                                .volumeHudAnchor(volumeHud)
+                                                .onGloballyPositioned {
+                                                    val at = it.positionInRoot()
+                                                    videoSlot = Rect(Offset(at.x, at.y + boxedScroll.value), it.size.toSize())
+                                                },
+                                        )
+                                    }
+                                    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp + gutter)) {
+                                        trackHeader()
+                                        Spacer(Modifier.height(6.dp))
+                                        LyricStripBlock(
+                                            lyricsOn = lyricsOn,
+                                            lyricsState = shownLyrics,
+                                            flowLines = flowLines,
+                                            trackKey = stripKey,
+                                            playhead = playhead,
+                                            isPlaying = clock.live,
+                                            durationMs = effectiveDurationMs,
+                                            onOpen = { lyricsPanelOpen = true },
+                                            highlight = lyricHighlight,
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        MeshScrubber(
+                                            progress = progressProvider,
+                                            onScrub = { scrubFraction = it },
+                                            onSeekFraction = seekToFraction,
+                                            seekStep = seekStep,
+                                        )
+                                        TimeRow(positionProvider, effectiveDurationMs)
+                                        Spacer(Modifier.height(6.dp))
+                                        MeshTransport(
+                                            isPlaying = shownPlaying,
+                                            loading = spinnerOn,
+                                            onPrevious = player::skipPrevious,
+                                            onTogglePlay = togglePlay,
+                                            onNext = player::skipNext,
+                                            playModifier = Modifier.focusRequester(coverFocus),
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        controlsGrid()
+                                        Spacer(Modifier.height(28.dp))
+                                        extrasContent()
+                                        Spacer(Modifier.height(32.dp).navigationBarsPadding())
+                                    }
                                 }
                             }
                         } else if (wide && videoMode) {
@@ -880,7 +887,8 @@ fun PlayerScreen(
                         onFailed = videoSource.refresh,
                         onRendered = { videoShown = true },
                         expanded = videoExpanded,
-                        slot = { videoSlot },
+                        slot = { videoSlot?.translate(0f, -boxedScroll.value.toFloat()) },
+                        viewportTop = { boxedViewportTop },
                         reveal = { videoReveal },
                     ) {
                         BoxedVideoControls(
@@ -895,8 +903,6 @@ fun PlayerScreen(
                             onScrub = { scrubFraction = it },
                             onSeekFraction = seekToFraction,
                             onTogglePlay = togglePlay,
-                            onPrevious = player::skipPrevious,
-                            onNext = player::skipNext,
                             onToggleExpand = { videoExpanded = !videoExpanded },
                         )
                     }
@@ -960,6 +966,7 @@ fun PlayerScreen(
             videoOn = videoOn,
             onToggleVideo = toggleVideo,
             onToggleFavorite = { track?.let(onToggleFavorite) },
+            accent = accent,
             onUpgradeQuality =
                 track?.let {
                     {
