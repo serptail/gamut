@@ -69,6 +69,8 @@ internal enum class HeroMode {
     Backdrop,
 
     Rotated,
+
+    Boxed,
 }
 
 private const val RotatedDegrees = 90f
@@ -164,7 +166,10 @@ internal fun VideoHero(
     val alpha by animateFloatAsState(if (rendered) 1f else 0f, tween(durationMillis = 600), label = "videoHeroAlpha")
 
     val shownAspect = if (aspect > 0f) aspect else HeroAspect
-    Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
+    Box(
+        modifier.clipToBounds().then(if (mode == HeroMode.Boxed) Modifier.background(Color.Black) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
         AndroidView(
             factory = { viewContext ->
                 val texture =
@@ -237,6 +242,12 @@ internal fun VideoHero(
                         layout(width, height) {
                             placeable.placeWithLayer((width - w) / 2, (height - h) / 2) { rotationZ = RotatedDegrees }
                         }
+                    } else if (mode == HeroMode.Boxed) {
+                        val containWidth = minOf(width.toFloat(), height * shownAspect)
+                        val w = containWidth.roundToInt()
+                        val h = (containWidth / shownAspect).roundToInt()
+                        val placeable = measurable.measure(Constraints.fixed(w.coerceAtLeast(1), h.coerceAtLeast(1)))
+                        layout(width, height) { placeable.place((width - w) / 2, (height - h) / 2) }
                     } else {
                         val coverWidth = maxOf(width.toFloat(), height * shownAspect)
                         val w = coverWidth.roundToInt()
@@ -246,7 +257,7 @@ internal fun VideoHero(
                     }
                 },
         )
-        Box(
+        if (mode != HeroMode.Boxed) Box(
             Modifier
                 .fillMaxSize()
                 .alpha(alpha)

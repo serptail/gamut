@@ -168,6 +168,8 @@ internal fun ArtworkMeshBackdrop(
             shown?.let { drawMesh(it, seamY, alpha = 1f) }
             incoming?.let { drawMesh(it, seamY, alpha = fade.value) }
 
+            drawRect(FallbackBackdrop.copy(alpha = 1f - MESH_STRENGTH))
+
             drawRect(
                 brush =
                     Brush.verticalGradient(
@@ -237,6 +239,8 @@ internal class MeshSeam {
 }
 
 private val FallbackBackdrop = Color(0xFF121212)
+
+private const val MESH_STRENGTH = 0.8f
 
 private val meshCache =
     object : LinkedHashMap<String, ArtworkMesh>(0, 0.75f, true) {
