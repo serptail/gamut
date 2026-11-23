@@ -71,6 +71,7 @@ data class ItunesTrackDto(
     val artworkUrl100: String? = null,
     val kind: String? = null,
     val trackExplicitness: String? = null,
+    val previewUrl: String? = null,
 )
 
 @Serializable
@@ -158,6 +159,7 @@ data class DeezerTrackDto(
     val artist: DeezerArtistDto,
     val album: DeezerAlbumDto = DeezerAlbumDto(),
     @SerialName("explicit_lyrics") val explicitLyrics: Boolean? = null,
+    val preview: String? = null,
 )
 
 @Serializable

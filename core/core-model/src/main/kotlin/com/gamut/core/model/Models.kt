@@ -17,6 +17,7 @@ data class Track(
     val source: TrackSource = TrackSource.ITUNES,
     val youtubeVideoId: String? = null,
     val isExplicit: Boolean? = null,
+    val previewUrl: String? = null,
 )
 
 @Serializable
