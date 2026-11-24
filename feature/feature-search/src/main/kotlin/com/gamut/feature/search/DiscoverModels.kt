@@ -13,6 +13,7 @@ data class DiscoverItem(
     val meta: String? = null,
     val trend: Trend? = null,
     val trendDelta: Int = 0,
+    val images: List<String> = emptyList(),
 )
 
 enum class Trend { UP, DOWN, SAME, NEW }

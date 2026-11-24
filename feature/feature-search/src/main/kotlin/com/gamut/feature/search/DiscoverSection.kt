@@ -36,14 +36,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Bold
-import com.adamglin.phosphoricons.bold.CaretRight
 import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.ExplicitMark
 import com.gamut.core.designsystem.NowPlayingBars
-import com.gamut.core.designsystem.TrackRowSkeleton
 import com.gamut.core.designsystem.TablerIcons
+import com.gamut.core.designsystem.TrackRowSkeleton
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.squareArtUrl
@@ -94,12 +91,11 @@ internal fun LazyListScope.discoverFeaturedItems(
         return
     }
 
-    discoverMoodPills(state, stationLoadingId, onStationClick)
     if (state.personalLoading && state.feed.none { it.kind == FeedKind.TOP_PICKS }) {
         item(key = "top-picks-skeleton") { TopPicksSkeleton() }
     }
-    discoverHero(state, nowPlayingIsrc, onStationClick, onAlbumClick, onTrackClick)
-    discoverMadeForYou(state, stationLoadingId, onStationClick)
+    discoverStations(state, stationLoadingId, onStationClick, "picks")
+    discoverStations(state, stationLoadingId, onStationClick, "mixes")
 
     feedSectionItems(
         state.feed.filter { it.slot == FeedSlot.TOP },
@@ -111,6 +107,9 @@ internal fun LazyListScope.discoverFeaturedItems(
         onStationClick,
         stationLoadingId,
     )
+    discoverHero(state, nowPlayingIsrc, onStationClick, onAlbumClick, onTrackClick)
+    discoverStations(state, stationLoadingId, onStationClick, "radio")
+    discoverMoods(state, stationLoadingId, onStationClick)
     feedSectionItems(
         state.feed.filter { it.slot == FeedSlot.MIDDLE },
         onTrackClick,
@@ -286,9 +285,10 @@ internal fun DiscoverSectionTitle(
     subtitle: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    topPadding: Dp = 32.dp,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(start = DiscoverInset, end = DiscoverInset, top = 32.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().padding(start = DiscoverInset, end = DiscoverInset, top = topPadding, bottom = 10.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         Column(Modifier.weight(1f)) {
@@ -469,7 +469,7 @@ private fun ChartRow(
         if (onMore != null) {
             RowIconButton(TablerIcons.MoreVertical, "More options", ink(0.6f), onMore)
         } else {
-            Icon(PhosphorIcons.Bold.CaretRight, null, tint = ink(0.4f), modifier = Modifier.padding(end = 8.dp).size(18.dp))
+            Icon(TablerIcons.ChevronRight, null, tint = ink(0.4f), modifier = Modifier.padding(end = 8.dp).size(18.dp))
         }
     }
 }
