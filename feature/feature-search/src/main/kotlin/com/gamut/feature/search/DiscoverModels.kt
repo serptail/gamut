@@ -24,6 +24,9 @@ data class DiscoverTab(
 )
 
 enum class FeedKind {
+    TOP_PICKS,
+
+    MOODS,
     QUICK_PICKS,
     TRACK_RAILS,
     TRACK_CAROUSEL,
