@@ -170,6 +170,8 @@ fun PlayerScreen(
     onGoToArtist: (Track) -> Unit = {},
     active: Boolean = true,
     videoProvider: VideoStreamProvider? = null,
+    onDownload: ((Track) -> Unit)? = null,
+    downloadStatusOf: (Track) -> String? = { null },
 ) {
     val state by player.playbackState.collectAsState()
     val liveTrack by remember { derivedStateOf { (state as? PlaybackState.Playing)?.track ?: (state as? PlaybackState.Paused)?.track } }
@@ -967,6 +969,16 @@ fun PlayerScreen(
             videoOn = videoOn,
             onToggleVideo = toggleVideo,
             onToggleFavorite = { track?.let(onToggleFavorite) },
+            onDownload =
+                if (onDownload != null && track != null) {
+                    {
+                        showMore = false
+                        track?.let(onDownload)
+                    }
+                } else {
+                    null
+                },
+            downloadStatus = track?.let(downloadStatusOf),
             accent = accent,
             onUpgradeQuality =
                 track?.let {

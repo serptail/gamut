@@ -56,6 +56,8 @@ internal fun PlayerOptionsSheet(
     onToggleVideo: () -> Unit = {},
     onUpgradeQuality: (() -> Unit)? = null,
     upgradeStatus: String? = null,
+    onDownload: (() -> Unit)? = null,
+    downloadStatus: String? = null,
     @Suppress("UNUSED_PARAMETER") accent: Color = MaterialTheme.colorScheme.primary,
 ) {
     GamutSheet(onDismiss = onDismiss) {
@@ -74,6 +76,9 @@ internal fun PlayerOptionsSheet(
             )
             if (onUpgradeQuality != null) {
                 OptionRow(TablerIcons.RippleUp, "Upgrade quality", upgradeStatus, onUpgradeQuality)
+            }
+            if (onDownload != null) {
+                OptionRow(TablerIcons.Download, "Download", downloadStatus, onDownload)
             }
             OptionRow(TablerIcons.Share, "Share", null, onShare)
             OptionRow(TablerIcons.Microphone, "Lyrics", null, onToggleLyrics, toggled = lyricsOn)
