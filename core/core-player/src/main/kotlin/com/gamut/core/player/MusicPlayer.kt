@@ -76,6 +76,11 @@ interface MusicPlayer {
 
     fun removeFromQueue(index: Int)
 
+    fun moveInQueue(
+        from: Int,
+        to: Int,
+    ) {}
+
     fun setSourceResolver(resolver: TrackSourceResolver?)
 
     fun setUpgradeResolver(resolver: TrackUpgradeResolver?) {}
