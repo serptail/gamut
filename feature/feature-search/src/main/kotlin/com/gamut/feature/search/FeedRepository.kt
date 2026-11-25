@@ -108,10 +108,7 @@ class FeedRepository
                 launch {
                     val taste = taste().firstOrNull() ?: return@launch
                     val artistId = deezerArtistId(taste.name, attempts = 2) ?: return@launch
-                    coroutineScope {
-                        launch { becauseTop(artistId, taste, FeedSlot.MIDDLE, order = 10, attempts = 2)?.let { onSection(it) } }
-                        launch { becauseRelated(artistId, taste, FeedSlot.MIDDLE, order = 11, attempts = 2)?.let { onSection(it) } }
-                    }
+                    becauseTop(artistId, taste, FeedSlot.MIDDLE, order = 10, attempts = 2)?.let { onSection(it) }
                 }
             }
         }

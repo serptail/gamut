@@ -42,7 +42,7 @@ fun ProfileAvatar(
         return
     }
     if (seed == null && softGuest) {
-        Box(modifier.size(size).clip(shape).background(ink(0.07f)), contentAlignment = Alignment.Center) {
+        Box(modifier.size(size), contentAlignment = Alignment.Center) {
             Icon(guestIcon, null, tint = ink(0.9f), modifier = Modifier.size(26.dp))
         }
         return
