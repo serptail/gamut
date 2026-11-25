@@ -346,7 +346,7 @@ internal fun ArtworkWithRing(
                                         var skips = 0
                                         while (true) {
                                             val again =
-                                                withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) {
+                                                withTimeoutOrNull(if (skips == 0) viewConfiguration.doubleTapTimeoutMillis else ChainWindowMs) {
                                                     val d = awaitFirstDown(requireUnconsumed = false)
                                                     d.consume()
                                                     val u = waitForUpOrCancellation()
