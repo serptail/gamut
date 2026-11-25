@@ -203,6 +203,14 @@ fun SearchScreen(
     val palette = LocalCoverPalette.current
 
     CoverTheme(palette) {
+        AlbumActionsHost(
+            loadTracks = viewModel::albumTracks,
+            favoriteIsrcs = favoriteIsrcs,
+            onToggleFavorite = onToggleFavorite,
+            playlists = playlists,
+            onAddToPlaylist = onAddToPlaylist,
+            onPlay = onTrackSelected,
+        ) {
         val accent = MaterialTheme.colorScheme.primary
         val showingDiscover = state.tracks.isEmpty() && state.query.isBlank()
         val listState = rememberLazyListState()
@@ -823,7 +831,8 @@ fun SearchScreen(
             )
         }
         shareTrack?.let { t -> ShareSheet(title = t.title, artist = t.artist, artUrl = t.albumArtUrl, onDismiss = { shareTrack = null }) }
-    }
+            }
+}
 }
 
 @Composable
@@ -881,7 +890,7 @@ private fun SearchField(
                 modifier =
                     Modifier
                         .weight(1f)
-                        .focusProperties { canFocus = (!remote || editing) && live }
+                        .focusProperties { canFocus = (!remote || editing || focused) && live }
                         .focusRequester(focusRequester)
                         .onFocusChanged {
                             focused = it.isFocused

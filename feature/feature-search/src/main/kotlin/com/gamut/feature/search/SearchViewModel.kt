@@ -115,6 +115,8 @@ class SearchViewModel
                 }
         }
 
+        suspend fun albumTracks(item: DiscoverItem): List<Track>? = discoverRepository.album(item)?.tracks
+
         fun resolveStation(
             item: DiscoverItem,
             onReady: (List<Track>) -> Unit,

@@ -411,6 +411,15 @@ class RecommendationEngine
                 interleave(lists, QUEUE_SIZE)
             }
 
+        suspend fun tracksFromArtists(
+            artistIds: List<Long>,
+            perArtist: Int,
+            limit: Int,
+        ): List<Track> =
+            coroutineScope {
+                interleave(artistIds.map { id -> async { top(id, perArtist) } }.awaitAll(), limit)
+            }
+
         private suspend fun radioQueue(id: Long): List<Track> =
             coroutineScope {
                 val own = async { top(id, 12) }
