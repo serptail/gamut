@@ -117,6 +117,15 @@ class SearchViewModel
 
         suspend fun albumTracks(item: DiscoverItem): List<Track>? = discoverRepository.album(item)?.tracks
 
+        suspend fun stationPreview(item: DiscoverItem): List<Track> =
+            try {
+                discoverRepository.stationQueue(item)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+
         fun resolveStation(
             item: DiscoverItem,
             onReady: (List<Track>) -> Unit,

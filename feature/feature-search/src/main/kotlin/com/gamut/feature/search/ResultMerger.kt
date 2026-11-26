@@ -12,6 +12,7 @@ internal data class Sourced(
     val provider: Provider,
     val penalty: Double = 0.0,
     val boost: Double = 0.0,
+    val isSingle: Boolean = false,
 )
 
 internal object ResultMerger {
@@ -23,16 +24,26 @@ internal object ResultMerger {
         var penalty: Double,
         var boost: Double,
         val providers: MutableSet<Provider>,
-    )
+    ) {
+        var singleArt: String? = null
+    }
 
-    fun merge(items: List<Sourced>): List<Candidate> {
+    fun merge(
+        items: List<Sourced>,
+        preferSingleArt: Boolean = false,
+    ): List<Candidate> {
         val clusters = ArrayList<Cluster>()
         for (item in items) {
             val track = item.track
             val print = TrackIdentity.fingerprint(track.title, track.artist, track.durationMs)
             val hit = clusters.firstOrNull { TrackIdentity.sameRecording(it.print, print) }
+            val cluster =
+                hit ?: Cluster(track, print, item.popularity, item.position, item.penalty, item.boost, mutableSetOf(item.provider))
+            if (preferSingleArt && item.isSingle && cluster.singleArt == null && !track.albumArtUrl.isNullOrBlank()) {
+                cluster.singleArt = track.albumArtUrl
+            }
             if (hit == null) {
-                clusters += Cluster(track, print, item.popularity, item.position, item.penalty, item.boost, mutableSetOf(item.provider))
+                clusters += cluster
             } else {
                 hit.popularity = maxOf(hit.popularity, item.popularity)
                 hit.position = minOf(hit.position, item.position)
@@ -49,6 +60,9 @@ internal object ResultMerger {
                     )
             }
         }
-        return clusters.map { Candidate(it.track, it.popularity, it.position, it.penalty, it.boost, it.providers.size) }
+        return clusters.map {
+            val shown = it.singleArt?.let { art -> it.track.copy(albumArtUrl = art) } ?: it.track
+            Candidate(shown, it.popularity, it.position, it.penalty, it.boost, it.providers.size)
+        }
     }
 }

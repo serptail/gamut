@@ -249,6 +249,7 @@ fun PlayerScreen(
     var showGestureTutorial by remember { mutableStateOf(false) }
     var tutorialVolume by remember { mutableStateOf<Float?>(null) }
     val isTv = rememberIsTelevision()
+    val gesturesOn = LocalAppearance.current.playerGestures
 
     val toggleVideo: () -> Unit = {
         videoOn = !videoOn
@@ -259,8 +260,8 @@ fun PlayerScreen(
     BackHandler(enabled = active && !lyricsPanelOpen) { leave() }
     BackHandler(enabled = active && lyricsPanelOpen) { lyricsPanelOpen = false }
     BackHandler(enabled = active && showGestureTutorial) { showGestureTutorial = false }
-    LaunchedEffect(active, track != null) {
-        if (active && track != null && !prefs.getBoolean(PrefGestureTutorialSeen, false)) {
+    LaunchedEffect(active, track != null, gesturesOn) {
+        if (gesturesOn && active && track != null && !prefs.getBoolean(PrefGestureTutorialSeen, false)) {
             delay(1000L)
             if ((isTv || volumeHud.anchor.width > 0f) && !lyricsPanelOpen) {
                 prefs.edit().putBoolean(PrefGestureTutorialSeen, true).apply()
@@ -269,6 +270,7 @@ fun PlayerScreen(
         }
     }
     LaunchedEffect(active) { if (!active) showGestureTutorial = false }
+    LaunchedEffect(gesturesOn) { if (!gesturesOn) showGestureTutorial = false }
     LaunchedEffect(active) {
         if (!active) {
             delay(850L)
@@ -446,9 +448,9 @@ fun PlayerScreen(
                 .fillMaxSize()
                 .background(CoverPalette.Neutral.base)
                 .then(if (meshStyle) meshSeam.onHost else Modifier)
-                .then(if (lyricsPanelOpen || videoExpanded) Modifier else Modifier.swipeVolumeGesture(volumeHud))
+                .then(if (lyricsPanelOpen || videoExpanded || !gesturesOn) Modifier else Modifier.swipeVolumeGesture(volumeHud))
                 .then(
-                    if (lyricsPanelOpen || videoMode || showGestureTutorial || classicPlayer) {
+                    if (lyricsPanelOpen || videoMode || showGestureTutorial || classicPlayer || !gesturesOn) {
                         Modifier
                     } else {
                         Modifier.doubleTapSeekGesture(
@@ -720,7 +722,7 @@ fun PlayerScreen(
                                     onSeekFraction = seekToFraction,
                                     seekStep = seekStep,
                                     dockEnabled = !lyricsPanelOpen,
-                                    onDoubleTapSeek = if (videoMode) null else coverDoubleTap,
+                                    onDoubleTapSeek = if (videoMode || !gesturesOn) null else coverDoubleTap,
                                 )
                             }
                             DepthIcon(

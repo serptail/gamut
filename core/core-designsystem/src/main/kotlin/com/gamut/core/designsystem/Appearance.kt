@@ -28,6 +28,7 @@ data class AppearanceSettings(
     val glassDensity: AppearanceLevel = AppearanceLevel.Medium,
     val playerStyle: PlayerStyle = PlayerStyle.Classic,
     val videoViewMode: VideoViewMode = VideoViewMode.Full,
+    val playerGestures: Boolean = true,
 ) {
     val effectiveMode: AppThemeMode get() = if (mode == AppThemeMode.Auto && !adaptive) AppThemeMode.System else mode
 

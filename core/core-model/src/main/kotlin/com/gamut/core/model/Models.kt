@@ -20,6 +20,11 @@ data class Track(
     val previewUrl: String? = null,
 )
 
+data class GroupedTrack(
+    val track: Track,
+    val albumGroupId: String? = null,
+)
+
 @Serializable
 data class ResolvedSource(
     val isrc: String,

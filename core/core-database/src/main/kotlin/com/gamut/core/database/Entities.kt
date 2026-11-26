@@ -43,6 +43,7 @@ data class PlaylistTrackCrossRef(
     val playlistId: Long,
     val isrc: String,
     val position: Int,
+    val albumGroupId: String? = null,
 )
 
 @Entity(tableName = "downloads")
@@ -64,6 +65,7 @@ data class ArtworkCacheEntity(
 data class FavoriteEntity(
     @PrimaryKey val isrc: String,
     val addedAtEpochMs: Long,
+    val albumGroupId: String? = null,
 )
 
 @Entity(tableName = "pending_sync", indices = [Index(value = ["type", "itemKey"], unique = true)])
