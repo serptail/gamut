@@ -63,6 +63,7 @@ import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.CoverPalette
 import com.gamut.core.designsystem.ExplicitMark
 import com.gamut.core.designsystem.GamutSheet
+import com.gamut.core.designsystem.GamutSheetShape
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.collectIsPulsedAsState
@@ -71,7 +72,7 @@ import com.gamut.core.designsystem.squareArtUrl
 import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.core.model.Track
 
-internal val SheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+internal val SheetShape = GamutSheetShape
 
 data class TrackPlaylistOption(
     val id: String,

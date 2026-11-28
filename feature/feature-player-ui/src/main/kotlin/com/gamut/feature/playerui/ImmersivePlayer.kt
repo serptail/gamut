@@ -97,9 +97,11 @@ import com.gamut.core.designsystem.dockArtHide
 import com.gamut.core.designsystem.dockArtReport
 import com.gamut.core.designsystem.rememberCoverPalette
 import com.gamut.core.designsystem.squareArtUrl
+import com.gamut.core.model.MotionCover
 import com.gamut.core.model.Track
 import com.gamut.feature.playerui.components.BouncingText
 import com.gamut.feature.playerui.components.DepthIcon
+import com.gamut.feature.playerui.components.MotionCoverLayer
 import com.gamut.feature.playerui.components.PlayerSpinner
 import com.gamut.feature.playerui.components.VolumeHud
 import com.gamut.feature.playerui.components.bounceTap
@@ -279,6 +281,7 @@ internal fun ImmersivePlayerLayer(
     volumeHud: VolumeHud,
     coverFocus: FocusRequester,
     extras: @Composable () -> Unit,
+    motion: MotionCover? = null,
 ) {
     val bannerModel = remember(rawArt) { immersiveBannerModel(rawArt) }
     val glow = rememberGlowColors(rememberCoverPalette(blurArt ?: rawArt))
@@ -316,6 +319,7 @@ internal fun ImmersivePlayerLayer(
             ImmersiveBackdrop(
                 glow = glow,
                 bannerModel = bannerModel,
+                motion = motion,
                 isPlaying = isPlaying && active,
                 dockEnabled = !lyricsOpen,
                 scroll = scrollPx,
@@ -493,12 +497,14 @@ internal fun ImmersivePlayerLayer(
 private fun ImmersiveBackdrop(
     glow: List<Color>,
     bannerModel: String?,
+    motion: MotionCover?,
     isPlaying: Boolean,
     dockEnabled: Boolean,
     scroll: () -> Float,
     volumeHud: VolumeHud,
     modifier: Modifier = Modifier,
 ) {
+    var motionFailed by remember(motion?.videoUrl) { mutableStateOf(false) }
     Box(modifier.fillMaxSize().acrylicSource()) {
         ImmersiveGlow(colors = glow, isPlaying = isPlaying)
 
@@ -530,6 +536,16 @@ private fun ImmersiveBackdrop(
                     alignment = Alignment.TopCenter,
                     modifier = Modifier.fillMaxSize(),
                 )
+                if (motion != null && !motionFailed) {
+                    MotionCoverLayer(
+                        cover = motion,
+                        playing = isPlaying,
+                        onFailed = { motionFailed = true },
+                        modifier = Modifier.fillMaxSize(),
+                        preferTall = true,
+                        verticalBias = 0f,
+                    )
+                }
                 Box(
                     Modifier
                         .fillMaxWidth()

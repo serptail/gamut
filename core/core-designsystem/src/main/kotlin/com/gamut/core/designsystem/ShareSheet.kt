@@ -112,7 +112,7 @@ private class ShareItem(
     val artUrl: String?,
 )
 
-private val SheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+private val SheetShape = GamutSheetShape
 
 private fun Modifier.bounceClick(onClick: () -> Unit): Modifier =
     composed {

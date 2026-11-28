@@ -1,12 +1,17 @@
 package com.gamut.core.designsystem
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
@@ -23,12 +28,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+val GamutSheetShape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp)
 
 private val SheetTopGap = 8.dp
 
@@ -64,7 +72,7 @@ fun CappedModalBottomSheet(
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     sheetMaxWidth: Dp = BottomSheetDefaults.SheetMaxWidth,
-    shape: Shape = BottomSheetDefaults.ExpandedShape,
+    shape: Shape = GamutSheetShape,
     containerColor: Color = BottomSheetDefaults.ContainerColor,
     contentColor: Color = contentColorFor(containerColor),
     scrollable: Boolean = false,
@@ -104,7 +112,7 @@ fun CappedModalBottomSheet(
 fun GamutSheet(
     onDismiss: () -> Unit,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    shape: Shape = BottomSheetDefaults.ExpandedShape,
+    shape: Shape = GamutSheetShape,
     dragHandle: (@Composable () -> Unit)? = null,
     scrollable: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
@@ -121,7 +129,17 @@ fun GamutSheet(
         scrollable = scrollable,
         dragHandle = {
             CoverTheme(palette) {
-                if (dragHandle != null) dragHandle() else BottomSheetDefaults.DragHandle(color = palette.onBase.copy(alpha = 0.3f))
+                if (dragHandle != null) {
+                    dragHandle()
+                } else {
+                    Box(
+                        Modifier
+                            .padding(top = 14.dp, bottom = 10.dp)
+                            .size(width = 44.dp, height = 5.dp)
+                            .clip(CircleShape)
+                            .background(palette.onBase.copy(alpha = 0.28f)),
+                    )
+                }
             }
         },
     ) {

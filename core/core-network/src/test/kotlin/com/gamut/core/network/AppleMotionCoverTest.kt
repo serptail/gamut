@@ -101,6 +101,37 @@ class AppleMotionCoverTest {
         assertNull(pickMotionUrl(obj("""{"other":{}}""")))
     }
 
+    @Test fun `the tall loop is picked on its own and square ignored`() {
+        val ev =
+            obj(
+                """{"motionDetailSquare":{"video":"https://x/square.m3u8"},"motionDetailTall":{"video":"https://x/tall.m3u8"}}""",
+            )
+        assertEquals("https://x/tall.m3u8", pickTallMotionUrl(ev))
+        assertEquals("https://x/square.m3u8", pickMotionUrl(ev))
+    }
+
+    @Test fun `no tall loop yields nothing and an unknown tall key is still found`() {
+        assertNull(pickTallMotionUrl(null))
+        assertNull(pickTallMotionUrl(obj("""{"motionDetailSquare":{"video":"https://x/square.m3u8"}}""")))
+        assertEquals("https://x/t.m3u8", pickTallMotionUrl(obj("""{"motionTallFuture":{"video":"https://x/t.m3u8"}}""")))
+    }
+
+    @Test fun `an album carries both loops and the banner prefers the tall one`() {
+        val root =
+            json.parseToJsonElement(
+                """{"data":[{"id":"7","attributes":{"name":"A","artistName":"B","editorialVideo":
+                {"motionDetailSquare":{"video":"https://x/s.m3u8"},"motionDetailTall":{"video":"https://x/t.m3u8"}}}}]}""",
+            )
+        val cover = parseAlbums(root).single().toMotionCover()!!
+        assertEquals("https://x/s.m3u8", cover.urlFor(preferTall = false))
+        assertEquals("https://x/t.m3u8", cover.urlFor(preferTall = true))
+    }
+
+    @Test fun `a square only album uses the square loop for banners too`() {
+        val cover = com.gamut.core.model.MotionCover(videoUrl = "https://x/s.m3u8")
+        assertEquals("https://x/s.m3u8", cover.urlFor(preferTall = true))
+    }
+
     @Test fun `search albums parse with their video`() {
         val root =
             json.parseToJsonElement(

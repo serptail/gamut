@@ -52,6 +52,7 @@ import com.gamut.core.designsystem.BounceDefaults
 import com.gamut.core.designsystem.CoverPalette
 import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.GamutSheet
+import com.gamut.core.designsystem.GamutSheetShape
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.ink
@@ -71,7 +72,7 @@ internal fun EqualizerSheet(
     val s by controller.state.collectAsState()
     GamutSheet(
         onDismiss = onDismiss,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = GamutSheetShape,
         dragHandle = {
             Box(
                 Modifier

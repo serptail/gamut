@@ -64,9 +64,12 @@ internal fun MotionCoverLayer(
     playing: Boolean,
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
+    preferTall: Boolean = false,
+    verticalBias: Float = 0.5f,
 ) {
     val context = LocalContext.current
-    val player = remember(cover.videoUrl) { LoopingCoverPlayer(context) }
+    val url = cover.urlFor(preferTall)
+    val player = remember(url) { LoopingCoverPlayer(context) }
     DisposableEffect(player) { onDispose { player.release() } }
 
     val foreground = rememberMotionForeground()
@@ -76,7 +79,7 @@ internal fun MotionCoverLayer(
     val aspect by player.videoAspect.collectAsState()
     val reportFailed by rememberUpdatedState(onFailed)
 
-    LaunchedEffect(player) { player.load(cover.videoUrl) }
+    LaunchedEffect(player) { player.load(url) }
     LaunchedEffect(player, playing, foreground) { player.setPlaying(playing && foreground) }
     LaunchedEffect(failed) { if (failed) reportFailed() }
     LaunchedEffect(player) {
@@ -111,7 +114,7 @@ internal fun MotionCoverLayer(
                     val w = coverWidth.roundToInt().coerceAtLeast(1)
                     val h = (coverWidth / aspect).roundToInt().coerceAtLeast(1)
                     val placeable = measurable.measure(Constraints.fixed(w, h))
-                    layout(width, height) { placeable.place((width - w) / 2, (height - h) / 2) }
+                    layout(width, height) { placeable.place((width - w) / 2, ((height - h) * verticalBias).roundToInt()) }
                 },
         )
     }
