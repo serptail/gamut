@@ -32,8 +32,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -56,7 +54,7 @@ internal class ArtworkBlurSet(
     val medium: ImageBitmap,
     val heavy: ImageBitmap,
     val tint: Color,
-    val luma: Float,
+    val glare: Float,
 )
 
 @Composable
@@ -212,7 +210,7 @@ private fun DrawScope.drawBase(
     artPx: Float,
     scrollPx: Float,
 ) {
-    val floor = lerp(set.tint, Color.Black, 0.55f)
+    val floor = set.tint
     drawRect(floor)
     if (!cover) {
         drawCover(set.heavy, top = 0f, coverHeight = size.height, smearLength = 0f)
@@ -235,16 +233,33 @@ private fun DrawScope.drawBase(
 }
 
 private fun DrawScope.drawScrim(set: ArtworkBlurSet) {
-    val bottom = 0.46f + 0.2f * set.luma
+    val seam = set.tint
     drawRect(
         brush =
             Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = 0.06f),
-                0.45f to Color.Black.copy(alpha = 0.16f),
-                0.72f to Color.Black.copy(alpha = bottom * 0.8f),
-                1f to Color.Black.copy(alpha = bottom),
+                0f to seam.copy(alpha = 0f),
+                VEIL_FROM to seam.copy(alpha = 0f),
+                1f to seam.copy(alpha = VEIL_STRENGTH),
             ),
     )
+    drawRect(
+        brush =
+            Brush.verticalGradient(
+                SHADE_TOP to Color.Black.copy(alpha = 0f),
+                SHADE_FULL to Color.Black.copy(alpha = SHADE_ALPHA),
+                1f to Color.Black.copy(alpha = SHADE_ALPHA),
+            ),
+    )
+    if (set.glare > 0.004f) {
+        drawRect(
+            brush =
+                Brush.verticalGradient(
+                    GLARE_TOP to Color.Black.copy(alpha = 0f),
+                    GLARE_FULL to Color.Black.copy(alpha = GLARE_SHADE * set.glare),
+                    1f to Color.Black.copy(alpha = GLARE_SHADE * set.glare),
+                ),
+        )
+    }
 }
 
 private fun DrawScope.drawCover(
@@ -286,33 +301,58 @@ private fun buildBlurSet(source: Bitmap): ArtworkBlurSet {
     val soft = source.boxBlurred(BLUR_PASSES, longest / SOFT_DIVISOR)
     val medium = source.boxBlurred(BLUR_PASSES, longest / MEDIUM_DIVISOR)
     val heavy = source.boxBlurred(BLUR_PASSES, longest / HEAVY_DIVISOR)
-    val tint = lowerAverage(heavy)
+    val (seam, glare) = seamAndGlare(heavy)
     return ArtworkBlurSet(
         soft = soft.asImageBitmap(),
         medium = medium.asImageBitmap(),
         heavy = heavy.asImageBitmap(),
-        tint = tint,
-        luma = ColorUtils.calculateLuminance(tint.toArgb()).toFloat().coerceIn(0f, 1f),
+        tint = seam,
+        glare = glare,
     )
 }
 
-private fun lowerAverage(bitmap: Bitmap): Color {
+private fun seamAndGlare(bitmap: Bitmap): Pair<Color, Float> {
     val w = bitmap.width
     val h = bitmap.height
-    val y0 = (h * 0.55f).toInt().coerceIn(0, h - 1)
+    val y0 = (h * 0.6f).toInt().coerceIn(0, h - 1)
     val rows = h - y0
     val pixels = IntArray(w * rows)
     bitmap.getPixels(pixels, 0, w, 0, y0, w, rows)
-    var red = 0L
-    var green = 0L
-    var blue = 0L
-    for (p in pixels) {
-        red += p shr 16 and 0xFF
-        green += p shr 8 and 0xFF
-        blue += p and 0xFF
+    val mid = w / 2
+    val left = LongArray(3)
+    val right = LongArray(3)
+    var leftN = 0
+    var rightN = 0
+    var bright = 0
+    for (row in 0 until rows) {
+        for (x in 0 until w) {
+            val p = pixels[row * w + x]
+            val r = p shr 16 and 0xFF
+            val g = p shr 8 and 0xFF
+            val b = p and 0xFF
+            val side = if (x < mid) left else right
+            side[0] += r.toLong()
+            side[1] += g.toLong()
+            side[2] += b.toLong()
+            if (x < mid) leftN++ else rightN++
+            if (((54 * r + 183 * g + 19 * b) shr 8) >= GLARE_LUMA) bright++
+        }
     }
-    val n = pixels.size.coerceAtLeast(1)
-    return Color((red / n).toInt(), (green / n).toInt(), (blue / n).toInt())
+    val a = seamTone(left, leftN)
+    val b = seamTone(right, rightN)
+    val seam = Color((a.red + b.red) / 2f, (a.green + b.green) / 2f, (a.blue + b.blue) / 2f)
+    val share = bright.toFloat() / (pixels.size.coerceAtLeast(1))
+    val glare = ((share - GLARE_FROM) / (GLARE_TO - GLARE_FROM)).coerceIn(0f, 1f)
+    return seam to glare
+}
+
+private fun seamTone(sum: LongArray, count: Int): Color {
+    val n = count.coerceAtLeast(1)
+    val hsl = FloatArray(3)
+    ColorUtils.RGBToHSL((sum[0] / n).toInt(), (sum[1] / n).toInt(), (sum[2] / n).toInt(), hsl)
+    hsl[1] = (hsl[1] * SEAM_SATURATION).coerceAtMost(SEAM_MAX_SATURATION)
+    hsl[2] = hsl[2].coerceIn(SEAM_MIN_LIGHT, SEAM_MAX_LIGHT)
+    return Color(ColorUtils.HSLToColor(hsl))
 }
 
 private fun easeStep(t: Float): Float {
@@ -336,6 +376,24 @@ private val blurSetCache =
     object : LinkedHashMap<String, ArtworkBlurSet>(0, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ArtworkBlurSet>?) = size > 6
     }
+
+private const val VEIL_FROM = 0.552f
+private const val VEIL_STRENGTH = 0.7f
+private const val SHADE_TOP = 0.538f
+private const val SHADE_FULL = 0.75f
+private const val SHADE_ALPHA = 0.24f
+private const val GLARE_TOP = 0.48f
+private const val GLARE_FULL = 0.545f
+private const val GLARE_SHADE = 0.3f
+
+private const val GLARE_LUMA = 194
+private const val GLARE_FROM = 0.35f
+private const val GLARE_TO = 0.75f
+
+private const val SEAM_MIN_LIGHT = 0.14f
+private const val SEAM_MAX_LIGHT = 0.44f
+private const val SEAM_SATURATION = 1.05f
+private const val SEAM_MAX_SATURATION = 0.62f
 
 private const val BLUR_SOURCE_PX = 160
 private const val BLUR_PASSES = 3

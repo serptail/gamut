@@ -32,10 +32,10 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -431,7 +431,8 @@ fun PlayerScreen(
     val boxedVideo = videoMode && videoViewMode == VideoViewMode.Boxed && (!isWideLayout() || videoExpanded)
     LaunchedEffect(boxedVideo, active) { if (!boxedVideo || !active) videoExpanded = false }
     BackHandler(enabled = active && videoExpanded) { videoExpanded = false }
-    ExpandedVideoWindow(enabled = videoExpanded)
+    ExpandedVideoWindow(enabled = videoExpanded, keepStatusBarHidden = active)
+    HideStatusBar(hidden = active)
     var videoSlot by remember { mutableStateOf<Rect?>(null) }
     val boxedScroll = rememberScrollState()
     var boxedViewportTop by remember { mutableStateOf(0f) }
@@ -440,7 +441,7 @@ fun PlayerScreen(
     val artworkMesh = if (meshStyle) rememberArtworkMesh(artUrl) else null
     val fullBleedStyle = LocalAppearance.current.playerStyle.let { it == PlayerStyle.Cover || it == PlayerStyle.Immersive }
     val classicPlayer = !meshStyle && !(fullBleedStyle && !videoMode)
-    val topBarPx = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this) + 64.dp.toPx() }
+    val topBarPx = with(LocalDensity.current) { WindowInsets.statusBarsIgnoringVisibility.getTop(this) + 64.dp.toPx() }
     val meshSeam = remember { MeshSeam() }
     val meshSeamLift = animateFloatAsState(if (lyricsPanelOpen) 0f else 1f, tween(400), label = "mesh-seam-lift")
 
@@ -756,7 +757,7 @@ fun PlayerScreen(
                     }
                 }
 
-                Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) {
                     FocusLive(!lyricsPanelOpen) {
                         PlayerTopBar(
                             leave,
