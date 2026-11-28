@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,17 +32,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -202,15 +202,15 @@ internal fun LazyListScope.albumEntry(
 ) {
     item(key = album.key) { header() }
     if (expanded) {
-        items(album.items.size, key = { "${album.items[it].value.isrc}-${album.items[it].index}" }) { position ->
+        items(album.items.size, key = { album.songKey(it) }) { position ->
             Box(Modifier.fillMaxWidth().animateItem()) { child(position, album.items[position]) }
         }
     }
 }
 
-private val RailWidth = 2.dp
-private val RailRadius = 12.dp
-private val RailBranch = 10.dp
+internal val RailWidth = 2.dp
+internal val RailRadius = 12.dp
+internal val RailBranch = 10.dp
 private val RailGap = 8.dp
 
 internal val RailChildInset: Dp = RailRadius + RailBranch + RailGap
@@ -221,55 +221,81 @@ internal fun railColor(
     playing: Boolean,
 ): Color = if (playing) accent.copy(alpha = 0.75f) else ink(0.22f)
 
-private fun Modifier.railLayer(
-    over: Boolean,
-    draw: DrawScope.() -> Unit,
-): Modifier =
-    if (over) {
-        drawWithContent {
-            drawContent()
-            draw()
+internal class AlbumThread(
+    val headerKey: Any,
+    val songKeys: List<Any>,
+    val color: Color,
+)
+
+internal fun ListEntry.Album.songKey(position: Int): String = "${items[position].value.isrc}-${items[position].index}"
+
+@Composable
+internal fun albumThreads(
+    entries: List<ListEntry>,
+    folds: AlbumFolds,
+    nowPlayingIsrc: String?,
+    accent: Color,
+): List<AlbumThread> =
+    entries.mapNotNull { entry ->
+        if (entry is ListEntry.Album && folds.isOpen(entry.id)) {
+            AlbumThread(
+                headerKey = entry.key,
+                songKeys = entry.items.indices.map { entry.songKey(it) },
+                color = railColor(accent, nowPlayingIsrc != null && entry.holds(nowPlayingIsrc)),
+            )
+        } else {
+            null
         }
-    } else {
-        drawBehind(draw)
     }
 
-internal fun Modifier.albumRailHeader(
+internal fun Modifier.albumThreads(
+    state: LazyListState,
+    threads: List<AlbumThread>,
     x: Dp,
     fromY: Dp,
-    color: Color,
-    over: Boolean = false,
 ): Modifier =
-    railLayer(over) {
-        val lineX = x.toPx()
-        drawLine(color, Offset(lineX, fromY.toPx()), Offset(lineX, size.height), strokeWidth = RailWidth.toPx())
-    }
-
-internal fun Modifier.albumRailChild(
-    x: Dp,
-    last: Boolean,
-    color: Color,
-    over: Boolean = false,
-): Modifier =
-    railLayer(over) {
-        val width = RailWidth.toPx()
-        val lineX = x.toPx()
-        val radius = RailRadius.toPx()
-        val branch = RailBranch.toPx()
-        val midY = size.height / 2f
-        drawLine(
-            color,
-            Offset(lineX, 0f),
-            Offset(lineX, if (last) midY - radius else size.height),
-            strokeWidth = width,
-        )
-        val elbow =
-            Path().apply {
-                moveTo(lineX, midY - radius)
-                arcTo(Rect(lineX, midY - radius * 2f, lineX + radius * 2f, midY), 180f, -90f, false)
-                lineTo(lineX + radius + branch, midY)
+    if (threads.isEmpty()) {
+        this
+    } else {
+        drawWithContent {
+            drawContent()
+            val info = state.layoutInfo
+            val visible = info.visibleItemsInfo
+            if (visible.isEmpty()) return@drawWithContent
+            val byKey = HashMap<Any, LazyListItemInfo>(visible.size * 2).also { m -> visible.forEach { m[it.key] = it } }
+            val origin = -info.viewportStartOffset.toFloat()
+            val lineX = x.toPx()
+            val radius = RailRadius.toPx()
+            val branch = RailBranch.toPx()
+            val startY = fromY.toPx()
+            clipRect(0f, 0f, size.width, size.height) {
+                threads.forEach { thread ->
+                    val header = byKey[thread.headerKey]
+                    val songs = thread.songKeys.mapNotNull { byKey[it] }
+                    if (header == null && songs.isEmpty()) return@forEach
+                    val endsHere = songs.isNotEmpty() && songs.last().key == thread.songKeys.last()
+                    val top = if (header != null) origin + header.offset + startY else -radius
+                    val bottom =
+                        if (endsHere) origin + songs.last().offset + songs.last().size / 2f - radius else size.height + radius
+                    val path = Path()
+                    if (bottom > top) {
+                        path.moveTo(lineX, top)
+                        path.lineTo(lineX, bottom)
+                    }
+                    songs.forEach { song ->
+                        val mid = origin + song.offset + song.size / 2f
+                        path.moveTo(lineX, mid - radius)
+                        path.arcTo(Rect(lineX, mid - radius * 2f, lineX + radius * 2f, mid), 180f, -90f, false)
+                        path.lineTo(lineX + radius + branch, mid)
+                    }
+                    drawPath(
+                        path,
+                        thread.color,
+                        style = Stroke(width = RailWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                }
             }
-        drawPath(elbow, color, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
     }
 
 private fun runtimeLabel(ms: Long): String {
@@ -414,8 +440,10 @@ internal fun AlbumGroupMenu(
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     showMove: Boolean,
+    pendingDownloads: Int,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onUngroup: () -> Unit,
@@ -487,6 +515,14 @@ internal fun AlbumGroupMenu(
                 }
                 MenuAction(TablerIcons.Shuffle, "Shuffle album", true) {
                     onShuffle()
+                    onDismiss()
+                }
+                MenuAction(
+                    TablerIcons.CircleArrowDown,
+                    if (pendingDownloads > 0) "Download album" else "Album downloaded",
+                    pendingDownloads > 0,
+                ) {
+                    onDownload()
                     onDismiss()
                 }
                 if (showMove) {

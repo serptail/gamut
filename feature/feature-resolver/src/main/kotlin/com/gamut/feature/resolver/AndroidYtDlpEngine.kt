@@ -30,6 +30,13 @@ private data class YtMusicSearchResultJson(
 )
 
 @Serializable
+private data class YtThumbnailJson(
+    val url: String = "",
+    val width: Int? = null,
+    val height: Int? = null,
+)
+
+@Serializable
 private data class YtMusicEntryJson(
     val id: String = "",
     val title: String = "",
@@ -37,6 +44,7 @@ private data class YtMusicEntryJson(
     val channel: String? = null,
     val duration: Double? = null,
     @SerialName("view_count") val viewCount: Long? = null,
+    val thumbnails: List<YtThumbnailJson> = emptyList(),
 )
 
 @Serializable
@@ -247,6 +255,11 @@ class AndroidYtDlpEngine
                 viewCount = viewCount ?: 0L,
                 category = "songs",
                 isMusicCatalog = isMusicCatalog,
+                thumbnailUrl =
+                    thumbnails
+                        .filter { it.url.isNotBlank() }
+                        .maxByOrNull { (it.height ?: 0) * (it.width ?: 0) }
+                        ?.url,
             )
         }
 

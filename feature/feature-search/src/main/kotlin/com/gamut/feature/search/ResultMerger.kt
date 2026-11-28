@@ -13,6 +13,7 @@ internal data class Sourced(
     val penalty: Double = 0.0,
     val boost: Double = 0.0,
     val isSingle: Boolean = false,
+    val catalogArt: String? = null,
 )
 
 internal object ResultMerger {
@@ -26,6 +27,8 @@ internal object ResultMerger {
         val providers: MutableSet<Provider>,
     ) {
         var singleArt: String? = null
+
+        var youtubeArt: String? = null
     }
 
     fun merge(
@@ -39,8 +42,11 @@ internal object ResultMerger {
             val hit = clusters.firstOrNull { TrackIdentity.sameRecording(it.print, print) }
             val cluster =
                 hit ?: Cluster(track, print, item.popularity, item.position, item.penalty, item.boost, mutableSetOf(item.provider))
-            if (preferSingleArt && item.isSingle && cluster.singleArt == null && !track.albumArtUrl.isNullOrBlank()) {
-                cluster.singleArt = track.albumArtUrl
+            if (preferSingleArt) {
+                if (cluster.youtubeArt == null && !item.catalogArt.isNullOrBlank()) cluster.youtubeArt = item.catalogArt
+                if (item.isSingle && cluster.singleArt == null && !track.albumArtUrl.isNullOrBlank()) {
+                    cluster.singleArt = track.albumArtUrl
+                }
             }
             if (hit == null) {
                 clusters += cluster
@@ -61,7 +67,7 @@ internal object ResultMerger {
             }
         }
         return clusters.map {
-            val shown = it.singleArt?.let { art -> it.track.copy(albumArtUrl = art) } ?: it.track
+            val shown = (it.youtubeArt ?: it.singleArt)?.let { art -> it.track.copy(albumArtUrl = art) } ?: it.track
             Candidate(shown, it.popularity, it.position, it.penalty, it.boost, it.providers.size)
         }
     }

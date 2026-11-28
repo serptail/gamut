@@ -234,6 +234,7 @@ class SearchRepositoryImpl
                             SearchRanking.viewsPopularity(candidate.viewCount),
                             i,
                             Provider.YOUTUBE,
+                            catalogArt = candidate.catalogCover(),
                             penalty =
                                 if (candidate.isMusicCatalog || candidate.channelIsTopicChannel) {
                                     YOUTUBE_PENALTY
@@ -245,6 +246,8 @@ class SearchRepositoryImpl
 
             return SearchRanking.rank(query, ResultMerger.merge(items, preferSingleArt = preferSingle))
         }
+
+        private fun YoutubeCandidate.catalogCover(): String? = thumbnailUrl?.takeIf { isMusicCatalog && it.isNotBlank() }
 
         private fun YoutubeCandidate.toYoutubeOnlyTrack(): Track {
             val artist = channelName.removeSuffix(" - Topic")

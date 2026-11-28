@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -1198,7 +1199,22 @@ internal fun TrackHeader(
     videoSupported: Boolean = false,
     videoOn: Boolean = false,
     onToggleVideo: () -> Unit = {},
+    toggleBelow: Boolean = false,
 ) {
+    val favoriteButton: @Composable () -> Unit = {
+        DepthIcon(
+            if (isFavorite) TablerIcons.HeartFilled else TablerIcons.Heart,
+            if (isFavorite) "Remove from favorites" else "Add to favorites",
+            Modifier.bounceTap(onClick = onToggleFavorite).padding(4.dp),
+            tint = if (isFavorite) FavoriteColor else Color.White,
+            size = 26.dp,
+        )
+    }
+    val moreButton: @Composable () -> Unit = {
+        if (onMore != null) {
+            DepthIcon(TablerIcons.MoreVertical, "More", Modifier.bounceTap(onClick = onMore).padding(4.dp), size = 26.dp)
+        }
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1222,20 +1238,20 @@ internal fun TrackHeader(
             }
             QualityTagRow(Modifier.padding(top = 6.dp))
         }
-        if (videoSupported) {
-            VideoAudioToggle(videoOn = videoOn, onToggle = onToggleVideo)
-        }
-        if (showFavorite) {
-            DepthIcon(
-                if (isFavorite) TablerIcons.HeartFilled else TablerIcons.Heart,
-                if (isFavorite) "Remove from favorites" else "Add to favorites",
-                Modifier.bounceTap(onClick = onToggleFavorite).padding(4.dp),
-                tint = if (isFavorite) FavoriteColor else Color.White,
-                size = 26.dp,
-            )
-        }
-        if (onMore != null) {
-            DepthIcon(TablerIcons.MoreVertical, "More", Modifier.bounceTap(onClick = onMore).padding(4.dp), size = 26.dp)
+        if (toggleBelow && videoSupported) {
+            Column(horizontalAlignment = Alignment.End) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (showFavorite) favoriteButton()
+                    moreButton()
+                }
+                VideoAudioToggle(videoOn = videoOn, onToggle = onToggleVideo, modifier = Modifier.offset(x = 4.dp))
+            }
+        } else {
+            if (videoSupported) {
+                VideoAudioToggle(videoOn = videoOn, onToggle = onToggleVideo)
+            }
+            if (showFavorite) favoriteButton()
+            moreButton()
         }
     }
 }
