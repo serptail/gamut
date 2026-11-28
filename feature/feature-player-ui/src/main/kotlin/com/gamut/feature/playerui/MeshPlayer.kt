@@ -64,6 +64,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -531,6 +532,11 @@ internal fun MeshScrubber(
     onSeekFraction: (Float) -> Unit,
     modifier: Modifier = Modifier,
     seekStep: Float = 0.04f,
+    restHeight: Dp = ScrubberRestHeight,
+    activeHeight: Dp = ScrubberActiveHeight,
+    hitHeight: Dp = ScrubberHitHeight,
+    trackColor: Color = Color.White.copy(alpha = 0.28f),
+    fillColor: Color = Color.White.copy(alpha = 0.92f),
 ) {
     val currentProgress by rememberUpdatedState(progress)
     val currentScrub by rememberUpdatedState(onScrub)
@@ -540,17 +546,15 @@ internal fun MeshScrubber(
     var lastFraction by remember { mutableFloatStateOf(0f) }
     val active = pressed || dragging
     val thickness by animateDpAsState(
-        targetValue = if (active) ScrubberActiveHeight else ScrubberRestHeight,
+        targetValue = if (active) activeHeight else restHeight,
         animationSpec = tween(180),
         label = "mesh-scrubber-thickness",
     )
-    val trackColor = Color.White.copy(alpha = 0.28f)
-    val fillColor = Color.White.copy(alpha = 0.92f)
 
     Box(
         modifier
             .fillMaxWidth()
-            .height(ScrubberHitHeight)
+            .height(hitHeight)
             .focusRing(RoundedCornerShape(8.dp))
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false

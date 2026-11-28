@@ -262,6 +262,7 @@ fun AppearanceScreen(
                         Choice(PlayerStyle.Classic, "Classic"),
                         Choice(PlayerStyle.Mesh, "Mesh"),
                         Choice(PlayerStyle.Cover, "Cover"),
+                        Choice(PlayerStyle.Immersive, "Immersive"),
                     ),
                 selected = s.playerStyle,
                 onSelect = { v -> vm.update { it.copy(playerStyle = v) } },
@@ -270,6 +271,7 @@ fun AppearanceScreen(
                         PlayerStyle.Classic -> "The cover blurred behind the player, with the artwork in a progress ring."
                         PlayerStyle.Mesh -> "A plain cover that eases back when paused, with the screen below it carrying on in the cover's own colours."
                         PlayerStyle.Cover -> "Full-screen artwork that dissolves into a blurred reflection, with flowing lyrics."
+                        PlayerStyle.Immersive -> "Artwork that melts into a slow glow of the cover's own colours, with a one-line lyric above the title and a full-bleed lyrics page."
                     },
             )
             GroupedDivider()

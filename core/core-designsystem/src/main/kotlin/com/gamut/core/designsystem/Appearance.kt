@@ -10,7 +10,7 @@ enum class AppThemeMode { Auto, System, Light, Dark }
 
 enum class AppearanceLevel { Low, Medium, High }
 
-enum class PlayerStyle { Classic, Mesh, Cover }
+enum class PlayerStyle { Classic, Mesh, Cover, Immersive }
 
 enum class VideoViewMode { Full, Boxed }
 

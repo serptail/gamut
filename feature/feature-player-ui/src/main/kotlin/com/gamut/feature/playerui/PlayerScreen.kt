@@ -438,7 +438,8 @@ fun PlayerScreen(
 
     val meshStyle = LocalAppearance.current.playerStyle == PlayerStyle.Mesh && !videoMode
     val artworkMesh = if (meshStyle) rememberArtworkMesh(artUrl) else null
-    val classicPlayer = !meshStyle && !(LocalAppearance.current.playerStyle == PlayerStyle.Cover && !videoMode)
+    val fullBleedStyle = LocalAppearance.current.playerStyle.let { it == PlayerStyle.Cover || it == PlayerStyle.Immersive }
+    val classicPlayer = !meshStyle && !(fullBleedStyle && !videoMode)
     val topBarPx = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this) + 64.dp.toPx() }
     val meshSeam = remember { MeshSeam() }
     val meshSeamLift = animateFloatAsState(if (lyricsPanelOpen) 0f else 1f, tween(400), label = "mesh-seam-lift")
@@ -463,7 +464,7 @@ fun PlayerScreen(
                     },
                 ),
         ) {
-            val coverStyle = LocalAppearance.current.playerStyle == PlayerStyle.Cover && !videoMode
+            val coverStyle = fullBleedStyle && !videoMode
             val exactLyrics = (shownLyrics as? LyricsState.Loaded)?.lines?.any { it.exact } == true
             val playhead = remember(clock, exactLyrics) { FlowPlayhead(clock, if (exactLyrics) 0L else LyricsSyncOffsetMs) }
             val lyricsLoaded = shownLyrics as? LyricsState.Loaded
@@ -494,7 +495,7 @@ fun PlayerScreen(
 
             if (coverStyle) {
                 StyledPlayerLayer(
-                    style = PlayerStyle.Cover,
+                    style = LocalAppearance.current.playerStyle,
                     track = track,
                     rawArt = rawArt,
                     blurArt = artUrl,
