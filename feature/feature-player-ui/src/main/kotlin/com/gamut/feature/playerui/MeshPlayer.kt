@@ -83,6 +83,7 @@ import com.gamut.core.designsystem.focusRing
 import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.feature.playerui.components.ArtworkPlaceholder
 import com.gamut.feature.playerui.components.DepthIcon
+import com.gamut.feature.playerui.components.MotionCoverLayer
 import com.gamut.feature.playerui.components.PlayerSpinner
 import com.gamut.feature.playerui.components.bounceTap
 import com.gamut.feature.playerui.components.coverArtCandidates
@@ -446,7 +447,9 @@ internal fun MeshSleeve(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
     dockEnabled: Boolean = true,
+    motion: com.gamut.core.model.MotionCover? = null,
 ) {
+    var motionFailed by remember(motion?.videoUrl) { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (isPlaying) 1f else PausedSleeveScale,
         animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow),
@@ -516,6 +519,14 @@ internal fun MeshSleeve(
                 error = { ArtworkPlaceholder() },
                 onError = { if (attempt < candidates.size) attempt++ },
                 onSuccess = { artDrawn = true },
+            )
+        }
+        if (!isThumb && motion != null && !motionFailed) {
+            MotionCoverLayer(
+                cover = motion,
+                playing = isPlaying,
+                onFailed = { motionFailed = true },
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }

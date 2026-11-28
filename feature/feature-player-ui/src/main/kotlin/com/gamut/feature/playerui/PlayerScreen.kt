@@ -101,6 +101,7 @@ import com.gamut.core.designsystem.adaptiveGutter
 import com.gamut.core.designsystem.isWideLayout
 import com.gamut.core.designsystem.rememberArtistTap
 import com.gamut.core.designsystem.splitArtists
+import com.gamut.core.model.MotionCoverProvider
 import com.gamut.core.model.PlaybackState
 import com.gamut.core.model.Track
 import com.gamut.core.player.AudioPipelineInfo
@@ -127,6 +128,7 @@ import com.gamut.feature.playerui.components.rememberIsTelevision
 import com.gamut.feature.playerui.components.rememberCoverAccent
 import com.gamut.feature.playerui.components.rememberCoverSubAccent
 import com.gamut.feature.playerui.components.rememberCoverTint
+import com.gamut.feature.playerui.components.rememberMotionCover
 import com.gamut.feature.playerui.components.rememberWaveform
 import com.gamut.feature.playerui.components.swipeVolumeGesture
 import com.gamut.feature.playerui.components.tapTarget
@@ -179,6 +181,7 @@ fun PlayerScreen(
     onGoToArtist: (Track) -> Unit = {},
     active: Boolean = true,
     videoProvider: VideoStreamProvider? = null,
+    motionCoverProvider: MotionCoverProvider? = null,
     onDownload: ((Track) -> Unit)? = null,
     downloadStatusOf: (Track) -> String? = { null },
 ) {
@@ -387,6 +390,7 @@ fun PlayerScreen(
     }
 
     val rawArt = track?.albumArtUrl
+    val motionCover by rememberMotionCover(track, motionCoverProvider, active)
     val artUrl = remember(rawArt) { backdropArtUrl(rawArt) }
     val accent = rememberCoverAccent(artUrl)
     val lyricHighlight = rememberCoverSubAccent(artUrl, fallback = accent)
@@ -652,6 +656,7 @@ fun PlayerScreen(
                                             .widthIn(max = minOf(coverMax, MeshSleeveMaxWidth))
                                             .then(meshSeam.onSleeve),
                                     dockEnabled = !lyricsPanelOpen,
+                                    motion = motionCover,
                                 )
                             }
                             Spacer(Modifier.height(28.dp))
@@ -725,6 +730,7 @@ fun PlayerScreen(
                                     seekStep = seekStep,
                                     dockEnabled = !lyricsPanelOpen,
                                     onDoubleTapSeek = if (videoMode || !gesturesOn) null else coverDoubleTap,
+                                    motion = motionCover,
                                 )
                             }
                             DepthIcon(

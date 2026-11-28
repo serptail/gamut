@@ -75,6 +75,7 @@ import com.gamut.core.designsystem.acrylicSource
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.softResize
+import com.gamut.core.network.MotionCoverPreferences
 import com.gamut.feature.search.CoverArtPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
@@ -88,11 +89,18 @@ class AppearanceViewModel
     constructor(
         private val store: AppearanceStore,
         private val coverArt: CoverArtPreferences,
+        private val motionCover: MotionCoverPreferences,
     ) : ViewModel() {
         val settings: StateFlow<AppearanceSettings> = store.settings
         val preferSingleCovers: StateFlow<Boolean> = coverArt.preferSingleCovers
+        val motionCoverEnabled: StateFlow<Boolean> = motionCover.enabled
+        val motionCoverWifiOnly: StateFlow<Boolean> = motionCover.wifiOnly
 
         fun setPreferSingleCovers(value: Boolean) = coverArt.setPreferSingleCovers(value)
+
+        fun setMotionCoverEnabled(value: Boolean) = motionCover.setEnabled(value)
+
+        fun setMotionCoverWifiOnly(value: Boolean) = motionCover.setWifiOnly(value)
         val surfaceOpacity: StateFlow<Float> = store.surfaceOpacity
         val surfaceSolid: StateFlow<Boolean> = store.surfaceSolid
         val surfaceColor: StateFlow<Int> = store.surfaceColor
@@ -120,6 +128,8 @@ class AppearanceViewModel
         fun reset() {
             store.reset()
             coverArt.setPreferSingleCovers(CoverArtPreferences.DEFAULT_PREFER_SINGLE)
+            motionCover.setEnabled(MotionCoverPreferences.DEFAULT_ENABLED)
+            motionCover.setWifiOnly(MotionCoverPreferences.DEFAULT_WIFI_ONLY)
         }
     }
 
@@ -138,6 +148,8 @@ fun AppearanceScreen(
     val artistStyle by vm.artistStyle.collectAsState()
     val playlistStyle by vm.playlistStyle.collectAsState()
     val preferSingleCovers by vm.preferSingleCovers.collectAsState()
+    val motionCoverEnabled by vm.motionCoverEnabled.collectAsState()
+    val motionCoverWifiOnly by vm.motionCoverWifiOnly.collectAsState()
     val systemDark = isSystemInDarkTheme()
     val showDark = s.resolvedDark(systemDark) ?: !LocalCoverPalette.current.isLight
     var confirmReset by remember { mutableStateOf(false) }
@@ -386,6 +398,26 @@ fun AppearanceScreen(
                 onChange = vm::setPreferSingleCovers,
                 subtitle = "When a song is on a single and an album, search shows the single's cover",
             )
+            GroupedDivider()
+            GroupedSwitchRow(
+                "Animated covers",
+                icons.Play,
+                checked = motionCoverEnabled,
+                onChange = vm::setMotionCoverEnabled,
+                subtitle = "In the player, play the looping video some releases have instead of the still cover",
+            )
+            AnimatedVisibility(motionCoverEnabled, enter = GamutMotion.expandIn, exit = GamutMotion.collapseOut) {
+                Column {
+                    GroupedDivider()
+                    GroupedSwitchRow(
+                        "Wi-Fi only",
+                        icons.Waves,
+                        checked = motionCoverWifiOnly,
+                        onChange = vm::setMotionCoverWifiOnly,
+                        subtitle = "Don't look up or stream animated covers on mobile data",
+                    )
+                }
+            }
 
             GroupedHeader("Glass")
             GroupedSwitchRow(

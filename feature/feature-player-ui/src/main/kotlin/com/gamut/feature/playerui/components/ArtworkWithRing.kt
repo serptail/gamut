@@ -69,6 +69,7 @@ import com.gamut.core.designsystem.dockArtHide
 import com.gamut.core.designsystem.dockArtReport
 import com.gamut.core.designsystem.focusRing
 import com.gamut.core.designsystem.thumbnailBorder
+import com.gamut.core.model.MotionCover
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -110,6 +111,7 @@ internal fun ArtworkWithRing(
     seekStep: Float = 0.04f,
     dockEnabled: Boolean = true,
     onDoubleTapSeek: ((Int) -> Unit)? = null,
+    motion: MotionCover? = null,
 ) {
     val live = LocalFocusLive.current
     val shapedWaveform = remember(waveform) { shapeWaveform(waveform) }
@@ -149,6 +151,7 @@ internal fun ArtworkWithRing(
     var loadedAspect by remember(shownUrl) { mutableStateOf<Float?>(null) }
     var artDrawn by remember(shownUrl) { mutableStateOf(false) }
     val frameVisible = artDrawn || shownUrl == null || isThumb
+    var motionFailed by remember(motion?.videoUrl) { mutableStateOf(false) }
     val targetAspect = if (enabled && isThumb) (loadedAspect ?: (16f / 9f)).coerceIn(1f, 2f) else 1f
     val aspect by animateFloatAsState(targetAspect, tween(250), label = "cover-aspect")
 
@@ -231,6 +234,14 @@ internal fun ArtworkWithRing(
                             },
                         )
                     }
+                }
+                if (enabled && !isThumb && motion != null && !motionFailed) {
+                    MotionCoverLayer(
+                        cover = motion,
+                        playing = isPlaying,
+                        onFailed = { motionFailed = true },
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
                 if (enabled) {
                     Box(
