@@ -312,7 +312,7 @@ fun AppearanceScreen(
                 hint =
                     when (favoritesStyle) {
                         FavoritesStyle.Grouped -> "A cover mosaic on top, with your songs stacked in one block."
-                        FavoritesStyle.Wheel -> "Songs docked on a thin disc. Scroll to the lit slot; only that song responds to a tap."
+                        FavoritesStyle.Wheel -> "Songs strung on a ring. Scroll to the lit slot; only that song responds to a tap."
                     },
             )
 

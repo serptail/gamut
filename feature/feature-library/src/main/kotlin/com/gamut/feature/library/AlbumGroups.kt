@@ -56,6 +56,7 @@ import com.gamut.core.designsystem.ExplicitMark
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.NowPlayingBars
 import com.gamut.core.designsystem.TablerIcons
+import com.gamut.core.designsystem.creditIncludes
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.splitArtists
@@ -427,7 +428,7 @@ internal fun RowScope.AlbumChildContent(
 internal fun showsArtistInAlbum(
     track: Track,
     album: ListEntry.Album,
-): Boolean = !splitArtists(track.artist).let { it.size == 1 && it.first().equals(album.artist, ignoreCase = true) }
+): Boolean = !creditIncludes(track.artist, album.artist)
 
 private val MenuShape = RoundedCornerShape(16.dp)
 private val MenuDanger = Color(0xFFFF6B6B)

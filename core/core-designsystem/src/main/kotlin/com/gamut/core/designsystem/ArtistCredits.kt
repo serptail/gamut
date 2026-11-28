@@ -40,47 +40,116 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-private val SPLIT = Regex("(?i)\\s+(featuring|feat\\.?|ft\\.?|with|x|&|and)\\s+|\\s*,\\s*|\\s*/\\s*|\\s*;\\s*")
+private val SPLIT = Regex("(?i)\\s+(?:featuring|feat\\.?|ft\\.?|vs\\.?|x|&|and)\\s+|\\s*,\\s*|\\s*/\\s*|\\s*;\\s*")
 
-private val KEEP_TOGETHER =
+private val LEADING_MARKER = Regex("(?i)^(?:featuring|feat\\.?|ft\\.?|vs\\.?|with)\\s+")
+
+private val KEEP_TOGETHER: List<String> =
     listOf(
         "tyler, the creator",
         "earth, wind & fire",
         "crosby, stills & nash",
         "crosby, stills, nash & young",
+        "emerson, lake & palmer",
+        "peter, paul & mary",
         "simon & garfunkel",
         "hall & oates",
-        "salt-n-pepa",
-        "florence + the machine",
+        "sonny & cher",
+        "ike & tina turner",
+        "sam & dave",
+        "big & rich",
+        "brooks & dunn",
+        "matt & kim",
+        "mel & kim",
+        "chase & status",
+        "angus & julia stone",
+        "macklemore & ryan lewis",
+        "eric b. & rakim",
         "years & years",
         "mumford & sons",
-        "of monsters and men",
-        "king gizzard & the lizard wizard",
         "belle & sebastian",
-        "brooks & dunn",
-        "ac/dc",
-        "kc and the sunshine band",
-        "bell biv devoe",
-        "dan + shay",
-        "coheed and cambria",
-        "panic! at the disco",
         "iron & wine",
-        "matt and kim",
-        "me first and the gimme gimmes",
-    )
+        "king gizzard & the lizard wizard",
+        "of monsters & men",
+        "kc & the sunshine band",
+        "coheed & cambria",
+        "me first & the gimme gimmes",
+        "florence & the machine",
+        "echo & the bunnymen",
+        "tom petty & the heartbreakers",
+        "bob marley & the wailers",
+        "sly & the family stone",
+        "kool & the gang",
+        "hootie & the blowfish",
+        "marina & the diamonds",
+        "katrina & the waves",
+        "gerry & the pacemakers",
+        "prince & the revolution",
+        "florence + the machine",
+        "dan + shay",
+        "sleeping with sirens",
+        "bell biv devoe",
+        "panic! at the disco",
+        "salt-n-pepa",
+        "ac/dc",
+    ).flatMap { name -> if (" & " in name) listOf(name, name.replace(" & ", " and ")) else listOf(name) }
+        .sortedByDescending { it.length }
+
+private const val KEPT_OPEN = '\uE000'
+private const val KEPT_CLOSE = '\uE001'
+private val KEPT = Regex("$KEPT_OPEN(\\d+)$KEPT_CLOSE")
+
+private fun standsAlone(
+    text: String,
+    start: Int,
+    end: Int,
+): Boolean {
+    val before = text.getOrNull(start - 1)
+    val after = text.getOrNull(end)
+    return (before == null || !before.isLetterOrDigit()) && (after == null || !after.isLetterOrDigit())
+}
 
 fun splitArtists(credit: String): List<String> {
     val trimmed = credit.trim()
     if (trimmed.isEmpty()) return emptyList()
-    if (KEEP_TOGETHER.any { it.equals(trimmed, ignoreCase = true) }) return listOf(trimmed)
-    val unwrapped = trimmed.replace(Regex("[(\\[]"), " feat. ").replace(Regex("[)\\]]"), "")
-    return unwrapped
-        .split(SPLIT)
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
-        .distinctBy { it.lowercase() }
-        .ifEmpty { listOf(trimmed) }
+
+    var rest = trimmed
+    val kept = ArrayList<String>()
+    for (name in KEEP_TOGETHER) {
+        var from = 0
+        while (true) {
+            val at = rest.indexOf(name, from, ignoreCase = true)
+            if (at < 0) break
+            val end = at + name.length
+            if (!standsAlone(rest, at, end)) {
+                from = at + 1
+                continue
+            }
+            kept += rest.substring(at, end)
+            val marker = "$KEPT_OPEN${kept.lastIndex}$KEPT_CLOSE"
+            rest = rest.replaceRange(at, end, marker)
+            from = at + marker.length
+        }
+    }
+
+    val names =
+        rest
+            .replace(Regex("[(\\[]"), ", ")
+            .replace(Regex("[)\\]]"), "")
+            .split(SPLIT)
+            .map { it.trim() }
+            .withIndex()
+            .map { (i, name) -> if (i > 0) name.replace(LEADING_MARKER, "").trim() else name }
+            .filter { it.isNotEmpty() }
+            .map { name -> KEPT.replace(name) { kept[it.groupValues[1].toInt()] } }
+            .distinctBy { it.lowercase() }
+    return names.ifEmpty { listOf(trimmed) }
 }
+
+fun creditIncludes(
+    credit: String,
+    artist: String?,
+): Boolean = !artist.isNullOrBlank() && splitArtists(credit).any { it.equals(artist.trim(), ignoreCase = true) }
 
 val LocalArtistPhotoResolver = compositionLocalOf<suspend (name: String, albumTitle: String?) -> String?> { { _, _ -> null } }
 

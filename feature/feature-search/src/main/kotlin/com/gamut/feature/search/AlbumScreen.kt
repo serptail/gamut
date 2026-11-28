@@ -101,6 +101,7 @@ import com.gamut.core.designsystem.artTileColor
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.bounceOnPress
 import com.gamut.core.designsystem.collectIsPulsedAsState
+import com.gamut.core.designsystem.creditIncludes
 import com.gamut.core.designsystem.focusRing
 import com.gamut.core.designsystem.glass
 import com.gamut.core.designsystem.ink
@@ -285,7 +286,7 @@ fun AlbumScreen(
                                 itemsIndexed(visible, key = { _, iv -> "${iv.value.isrc}-${iv.index}" }) { position, indexed ->
                                     val index = indexed.index
                                     val track = indexed.value
-                                    val showArtist = !track.artist.equals(value.artist, ignoreCase = true)
+                                    val showArtist = !creditIncludes(track.artist, value.artist)
                                     val onArtist = { name: String -> onTrackArtist(track.copy(artist = name)) }
                                     val isPlaying = track.isrc == nowPlayingIsrc
                                     when (style) {
@@ -821,7 +822,7 @@ private fun SoftTrackRow(
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 }
-                if (showArtist || splitArtists(track.artist).size > 1) {
+                if (showArtist) {
                     ArtistLine(track.artist, track.album, onArtist, stackSize = 16.dp, modifier = Modifier.padding(top = 2.dp)) { m ->
                         Text(
                             track.artist,
@@ -1019,7 +1020,7 @@ private fun FullTrackRow(
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 }
-                if (showArtist || splitArtists(track.artist).size > 1) {
+                if (showArtist) {
                     ArtistLine(track.artist, track.album, onArtist, stackSize = 16.dp, modifier = Modifier.padding(top = 2.dp)) { m ->
                         Text(
                             track.artist,
@@ -1166,7 +1167,7 @@ private fun AlbumTrackRow(
                     modifier = Modifier.weight(1f, fill = false),
                 )
             }
-            if (showArtist || splitArtists(track.artist).size > 1) {
+            if (showArtist) {
                 ArtistLine(track.artist, track.album, onArtist, stackSize = 16.dp, modifier = Modifier.padding(vertical = 2.dp)) { m ->
                     Text(
                         track.artist,
