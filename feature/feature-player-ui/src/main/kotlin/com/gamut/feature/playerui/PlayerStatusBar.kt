@@ -6,12 +6,20 @@ import android.content.ContextWrapper
 import android.os.Build
 import android.view.ViewTreeObserver
 import android.view.WindowManager
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+
+internal val WindowInsets.Companion.playerStatusBars: WindowInsets
+    @OptIn(ExperimentalLayoutApi::class)
+    @Composable
+    get() = WindowInsets.statusBarsIgnoringVisibility
 
 @Composable
 internal fun HideStatusBar(hidden: Boolean) {

@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -227,7 +226,7 @@ internal fun StyledPlayerLayer(
     ) {
         val width = maxWidth
         val height = maxHeight
-        val statusTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
+        val statusTop = WindowInsets.playerStatusBars.asPaddingValues().calculateTopPadding()
         val cover = style == PlayerStyle.Cover
         val fallbackBanner = (width + statusTop + 40.dp).coerceAtMost(height * 0.55f)
         val bannerHeight =
@@ -283,7 +282,7 @@ internal fun StyledPlayerLayer(
                 Modifier
                     .fillMaxWidth()
                     .height(height)
-                    .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                    .windowInsetsPadding(WindowInsets.playerStatusBars)
                     .navigationBarsPadding(),
             ) {
                 Crossfade(targetState = lyricsOpen, animationSpec = tween(300), label = "styledTopBar") { open ->
