@@ -55,6 +55,9 @@ object TablerIcons {
     val BluetoothConnected: ImageVector by lazy { icon("BluetoothConnected", "M7 8l10 8l-5 4l0 -16l5 4l-10 8", "M4 12l1 0", "M18 12l1 0") }
     val BluetoothOff: ImageVector by lazy { icon("BluetoothOff", "M3 3l18 18", "M16.438 16.45l-4.438 3.55v-8m0 -4v-4l5 4l-2.776 2.22m-2.222 1.779l-5 4") }
     val Devices: ImageVector by lazy { icon("Devices", "M13 9a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-10", "M18 8v-3a1 1 0 0 0 -1 -1h-13a1 1 0 0 0 -1 1v12a1 1 0 0 0 1 1h9", "M16 9h2") }
+    val DeviceMobile: ImageVector by lazy { icon("DeviceMobile", "M6 5a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-14", "M11 4h2", "M12 17v.01") }
+    val DeviceTv: ImageVector by lazy { icon("DeviceTv", "M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -9", "M16 3l-4 4l-4 -4") }
+    val Usb: ImageVector by lazy { icon("Usb", "M10 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M12 17v-11.5", "M7 10v3l5 3", "M12 14.5l5 -2v-2.5", "M16 10h2v-2h-2l0 2", "M6 9a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M10 5.5h4l-2 -2.5l-2 2.5") }
     val Vinyl: ImageVector by lazy { icon("Vinyl", "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0", "M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M7 12a5 5 0 0 1 5 -5", "M12 17a5 5 0 0 0 5 -5") }
     val Headphones: ImageVector by lazy { icon("Headphones", "M4 15a2 2 0 0 1 2 -2h1a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-1a2 2 0 0 1 -2 -2l0 -3", "M15 15a2 2 0 0 1 2 -2h1a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-1a2 2 0 0 1 -2 -2l0 -3", "M4 15v-3a8 8 0 0 1 16 0v3") }
     val Waveform: ImageVector by lazy { icon("Waveform", "M21 12h-2c-.894 0 -1.662 -.857 -1.761 -2c-.296 -3.45 -.749 -6 -2.749 -6s-2.5 3.582 -2.5 8s-.5 8 -2.5 8s-2.452 -2.547 -2.749 -6c-.1 -1.147 -.867 -2 -1.763 -2h-2") }

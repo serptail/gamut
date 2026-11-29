@@ -149,6 +149,8 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
 
+private val HeaderCircle = 24.dp * (29.992f / 32f)
+
 internal val TextPrimary: Color
     @Composable @ReadOnlyComposable
     get() = ink()
@@ -367,7 +369,7 @@ fun SearchScreen(
                         ProfileAvatar(
                             name = profileName,
                             seed = profileSeed,
-                            size = 34.dp,
+                            size = HeaderCircle,
                             guestIcon = PhosphorIcons.Regular.User,
                             image = profileImage,
                         )

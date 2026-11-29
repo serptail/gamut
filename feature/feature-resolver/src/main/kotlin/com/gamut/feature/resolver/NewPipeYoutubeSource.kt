@@ -1,5 +1,6 @@
 package com.gamut.feature.resolver
 
+import com.gamut.core.network.YoutubeArtistHit
 import com.gamut.core.network.YoutubeCandidate
 import com.gamut.core.network.YoutubeMusicSearchSource
 import com.gamut.core.network.isValidYoutubeVideoId
@@ -12,6 +13,7 @@ import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.AudioStream
@@ -226,6 +228,40 @@ class NewPipeYoutubeSource
                 }
             }
 
+        override suspend fun searchArtists(query: String): List<YoutubeArtistHit> =
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    ensureInitialized()
+                    val service = NewPipe.getService("YouTube")
+                    val handler =
+                        service.getSearchQHFactory().fromQuery(
+                            query,
+                            listOf(YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS),
+                            "",
+                        )
+                    SearchInfo
+                        .getInfo(service, handler)
+                        .relatedItems
+                        .filterIsInstance<ChannelInfoItem>()
+                        .map { item ->
+                            YoutubeArtistHit(
+                                name = item.name.orEmpty(),
+                                thumbnailUrl =
+                                    item.thumbnails
+                                        .filter { it.url.isNotBlank() }
+                                        .maxByOrNull { it.height.coerceAtLeast(0) * it.width.coerceAtLeast(0) }
+                                        ?.url,
+                                subscribers = item.subscriberCount.coerceAtLeast(0),
+                            )
+                        }.take(8)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    com.gamut.core.network.NetworkDiagnostics.record("newpipe-artist", "music.youtube.com", e)
+                    emptyList()
+                }
+            }
+
         suspend fun warmUp() {
             runCatching { searchSongs("music") }
         }
@@ -275,6 +311,8 @@ class HybridYoutubeMusicSearchSource
         override suspend fun searchBroad(query: String): List<YoutubeCandidate> = ytDlp.searchBroad(query)
 
         override suspend fun suggestions(query: String): List<String> = newPipe.suggestions(query)
+
+        override suspend fun searchArtists(query: String): List<YoutubeArtistHit> = newPipe.searchArtists(query)
     }
 
 private class OkHttpDownloader(

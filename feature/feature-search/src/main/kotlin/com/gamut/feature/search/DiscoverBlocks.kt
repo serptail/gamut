@@ -1,5 +1,6 @@
 package com.gamut.feature.search
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +66,7 @@ import com.gamut.core.designsystem.NowPlayingBars
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
+import com.gamut.core.designsystem.rememberCoverPalette
 import com.gamut.core.designsystem.squareArtUrl
 import com.gamut.core.model.Track
 import kotlin.math.absoluteValue
@@ -354,7 +357,7 @@ internal fun HeroCard(
                     )
                 }
                 Spacer(Modifier.width(14.dp))
-                HeroButton(isPlaying)
+                HeroButton(isPlaying, art)
                 indicator()
             }
         }
@@ -362,12 +365,18 @@ internal fun HeroCard(
 }
 
 @Composable
-private fun HeroButton(playing: Boolean) {
+private fun HeroButton(
+    playing: Boolean,
+    art: String?,
+) {
+    val lightPage = ink().luminance() < 0.5f
+    val palette = rememberCoverPalette(art, forceLight = lightPage)
+    val fill by animateColorAsState(palette.accent, tween(300), label = "hero-button")
+    val onButton = if (fill.luminance() > 0.45f) Color(0xFF121212) else Color.White
     Box(
-        Modifier.size(52.dp).clip(CircleShape).background(ink(0.95f)),
+        Modifier.size(52.dp).clip(CircleShape).background(fill),
         contentAlignment = Alignment.Center,
     ) {
-        val onButton = MaterialTheme.colorScheme.background
         if (playing) {
             NowPlayingBars(color = onButton)
         } else {

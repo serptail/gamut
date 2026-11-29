@@ -1251,7 +1251,11 @@ private fun GamutApp(
                             CoverTheme(if (playerOpen || createOpen) neutralPalette else palette) { NoticeHost() }
                             if (showConnect) {
                                 CoverTheme(palette) {
-                                    ConnectSheet(accent = MaterialTheme.colorScheme.primary, onDismiss = { showConnect = false })
+                                    ConnectSheet(
+                                        accent = MaterialTheme.colorScheme.primary,
+                                        onDismiss = { showConnect = false },
+                                        isPlaying = isPlayingNow,
+                                    )
                                 }
                             }
                         }

@@ -14,6 +14,12 @@ data class YoutubeCandidate(
     val thumbnailUrl: String? = null,
 )
 
+data class YoutubeArtistHit(
+    val name: String,
+    val thumbnailUrl: String?,
+    val subscribers: Long = 0,
+)
+
 fun isValidYoutubeVideoId(value: String): Boolean = YoutubeVideoId.matches(value)
 
 interface YoutubeMusicSearchSource {
@@ -22,4 +28,6 @@ interface YoutubeMusicSearchSource {
     suspend fun searchBroad(query: String): List<YoutubeCandidate>
 
     suspend fun suggestions(query: String): List<String> = emptyList()
+
+    suspend fun searchArtists(query: String): List<YoutubeArtistHit> = emptyList()
 }

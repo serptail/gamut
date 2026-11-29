@@ -8,7 +8,9 @@ import com.gamut.core.network.DeezerApi
 import com.gamut.core.network.DeezerArtistDto
 import com.gamut.core.network.DeezerPhotoArtist
 import com.gamut.core.network.ItunesApi
+import com.gamut.core.network.YoutubeMusicSearchSource
 import com.gamut.core.network.explicitFromApple
+import com.gamut.core.network.upscaledYoutubeArtistImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -28,6 +30,8 @@ class AppleCatalogRepository
     constructor(
         private val itunes: ItunesApi,
         private val deezer: DeezerApi,
+        private val youtube: YoutubeMusicSearchSource,
+        private val artistPhotos: ArtistPhotoPreferences,
     ) {
         private val cache = ConcurrentHashMap<Long, ArtistDetails>()
         private val overviewCache = ConcurrentHashMap<Long, ArtistDetails>()
@@ -87,18 +91,22 @@ class AppleCatalogRepository
             )
         }
 
+        private fun photoMode(): String = if (artistPhotos.preferYoutubeMusic.value) "yt" else "dz"
+
+        private fun nameKey(name: String): String = "${photoMode()}|${TextMatch.norm(name)}"
+
         suspend fun artistPhoto(
             appleId: Long,
             name: String,
             appleAlbumTitles: List<String>,
-        ): String? = photoByName[TextMatch.norm(name)] ?: cachedPhoto("id:$appleId", name, appleAlbumTitles)
+        ): String? = photoByName[nameKey(name)] ?: cachedPhoto("${photoMode()}|id:$appleId", name, appleAlbumTitles)
 
         suspend fun artistPhotoFor(
             name: String,
             albumTitle: String,
         ): String? {
-            photoByName[TextMatch.norm(name)]?.let { return it }
-            return cachedPhoto("n:${TextMatch.norm(name)}|${TextMatch.norm(albumTitle)}", name, listOf(albumTitle))
+            photoByName[nameKey(name)]?.let { return it }
+            return cachedPhoto("${photoMode()}|n:${TextMatch.norm(name)}|${TextMatch.norm(albumTitle)}", name, listOf(albumTitle))
         }
 
         private suspend fun cachedPhoto(
@@ -110,21 +118,49 @@ class AppleCatalogRepository
             if (name.isBlank()) return null
             val titles = appleAlbumTitles.count { it.isNotBlank() }
             if ((noPhotoChecked[key] ?: -1) >= titles) return null
-            val outcome =
-                withTimeoutOrNull(PHOTO_TIMEOUT_MS) {
-                    runCatching { findDeezerPhoto(name, appleAlbumTitles) }
-                        .onFailure { if (it is CancellationException) throw it }
-                } ?: return null
-            outcome.onSuccess { url ->
-                if (url != null) {
-                    photoCache[key] = url
-                    photoByName[TextMatch.norm(name)] = url
-                    noPhotoChecked.remove(key)
+            val sources: List<suspend (String, List<String>) -> String?> =
+                if (artistPhotos.preferYoutubeMusic.value) {
+                    listOf(::findYoutubePhoto, ::findDeezerPhoto)
                 } else {
-                    noPhotoChecked[key] = maxOf(noPhotoChecked[key] ?: 0, titles)
+                    listOf(::findDeezerPhoto, ::findYoutubePhoto)
                 }
+            var everySourceAnswered = true
+            var found: String? = null
+            for (source in sources) {
+                val outcome =
+                    withTimeoutOrNull(PHOTO_TIMEOUT_MS) {
+                        runCatching { source(name, appleAlbumTitles) }
+                            .onFailure { if (it is CancellationException) throw it }
+                    }
+                found = outcome?.getOrNull()
+                if (found != null) break
+                if (outcome == null || outcome.isFailure) everySourceAnswered = false
             }
-            return outcome.getOrNull()
+            if (found != null) {
+                photoCache[key] = found
+                photoByName[nameKey(name)] = found
+                noPhotoChecked.remove(key)
+            } else if (everySourceAnswered) {
+                noPhotoChecked[key] = maxOf(noPhotoChecked[key] ?: 0, titles)
+            }
+            return found
+        }
+
+        private suspend fun findYoutubePhoto(
+            name: String,
+            @Suppress("UNUSED_PARAMETER") appleAlbumTitles: List<String>,
+        ): String? {
+            val wanted = TextMatch.norm(name)
+            if (wanted.isEmpty()) return null
+            val candidates =
+                youtube
+                    .searchArtists(name)
+                    .filter { TextMatch.norm(it.name) == wanted && !it.thumbnailUrl.isNullOrBlank() }
+                    .sortedByDescending { it.subscribers }
+            val first = candidates.firstOrNull() ?: return null
+            val second = candidates.getOrNull(1)
+            if (second != null && first.subscribers < second.subscribers * 5) return null
+            return first.thumbnailUrl?.let { upscaledYoutubeArtistImage(it) }
         }
 
         private suspend fun findDeezerPhoto(
@@ -207,7 +243,7 @@ class AppleCatalogRepository
 
         private fun DeezerArtistDto.photo(): String? = (pictureXl ?: pictureBig)?.takeIf { it.isNotBlank() && !it.contains("/artist//") }
 
-        private fun ArtistDetails.withKnownPhoto(): ArtistDetails = photoByName[TextMatch.norm(name)]?.let { copy(imageUrl = it) } ?: this
+        private fun ArtistDetails.withKnownPhoto(): ArtistDetails = photoByName[nameKey(name)]?.let { copy(imageUrl = it) } ?: this
 
         suspend fun artistOverview(id: Long): ArtistDetails? {
             (cache[id] ?: overviewCache[id])?.let { return it.withKnownPhoto() }

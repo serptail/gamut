@@ -62,11 +62,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gamut.core.designsystem.AdaptiveLayout
 import com.gamut.core.designsystem.CappedModalBottomSheet
-import com.gamut.core.designsystem.SheetPill
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.bounceOnTouch
@@ -199,13 +199,19 @@ private fun SupportSheet(
                     Text("Buy me a coffee", style = MaterialTheme.typography.titleMedium, color = Color.White)
                 }
                 Spacer(Modifier.height(6.dp))
-                SheetPill(
-                    icon = TablerIcons.Close,
-                    label = if (trigger == SupportTrigger.Donate) "Not now" else "Maybe later",
-                    onClick = { leave(onLater) },
-                    modifier = Modifier.fillMaxWidth(),
+                Text(
+                    if (trigger == SupportTrigger.Donate) "Not now" else "Maybe later",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ink(0.7f),
+                    textAlign = TextAlign.Center,
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .bounceClickable { leave(onLater) }
+                            .padding(horizontal = 28.dp, vertical = 14.dp)
+                            .semantics { role = Role.Button },
                 )
-                Spacer(Modifier.height(4.dp))
                 if (trigger != SupportTrigger.Donate) {
                     Text(
                         "I already did / don\u2019t ask again",

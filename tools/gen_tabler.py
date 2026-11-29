@@ -27,6 +27,8 @@ ICONS = {
     "CircleUser": "user-circle", "Timer": "stopwatch", "SquareArrowUp": "square-arrow-up",
     "Equalizer": "adjustments", "Bluetooth": "bluetooth", "BluetoothConnected": "bluetooth-connected",
     "BluetoothOff": "bluetooth-off", "Devices": "devices",
+    # Connect sheet: what kind of output a device is.
+    "DeviceMobile": "device-mobile", "DeviceTv": "device-tv", "Usb": "usb",
     "Vinyl": "disc", "Headphones": "headphones", "Waveform": "wave-sine", "Box": "box",
     "Expand": "arrows-maximize", "Collapse": "arrows-minimize",
     # Sheets: regular (outline) weight throughout.
