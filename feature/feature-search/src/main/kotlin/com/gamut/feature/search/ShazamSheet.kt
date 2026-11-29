@@ -1,14 +1,8 @@
 package com.gamut.feature.search
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -149,31 +143,12 @@ private fun ListeningContent(
     searching: Boolean,
     onCancel: () -> Unit,
 ) {
-    val pulse =
-        rememberInfiniteTransition(label = "shazam-pulse").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart),
-            label = "pulse",
-        )
     val smoothLevel = animateFloatAsState(level, tween(120), label = "level")
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(200.dp), contentAlignment = Alignment.Center) {
-            for (offset in floatArrayOf(0f, 0.5f)) {
-                Box(
-                    Modifier
-                        .size(200.dp)
-                        .graphicsLayer {
-                            val p = (pulse.value + offset) % 1f
-                            scaleX = 0.5f + 0.5f * p
-                            scaleY = 0.5f + 0.5f * p
-                            alpha = (1f - p) * 0.35f
-                        }.border(2.dp, ink(), CircleShape),
-                )
-            }
             Box(
                 Modifier
                     .size(128.dp)

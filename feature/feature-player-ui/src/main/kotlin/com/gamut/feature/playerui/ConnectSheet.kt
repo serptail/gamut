@@ -252,9 +252,6 @@ private fun RouteRings(
         val phase = phaseState.value
         val minR = HeroDisc.toPx() / 2f + 1.dp.toPx()
         val maxR = size.height / 2f
-        listOf(0.0f, 0.5f, 1f).forEach { f ->
-            drawCircle(inkColor.copy(alpha = 0.06f), radius = mix(minR, maxR, f), center = center, style = Stroke(1.dp.toPx()))
-        }
         if (strength > 0.01f) {
             for (i in 0..2) {
                 val p = (phase + i / 3f) % 1f

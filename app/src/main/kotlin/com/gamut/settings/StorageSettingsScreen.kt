@@ -75,7 +75,6 @@ import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.LocalNotifier
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
-import com.gamut.core.designsystem.softResize
 import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.feature.resolver.DownloadQuality
 import com.gamut.feature.resolver.DownloadState
@@ -248,26 +247,26 @@ fun StorageSettingsScreen(
             modifier = Modifier.padding(top = 4.dp, start = 4.dp),
         )
 
-        SettingsBlock(Modifier.softResize()) {
-            GroupedHeader("Used by Gamut")
+        SettingsSection("Used by Gamut") {
             UsageHero(snap, fmt)
+        }
 
-            MigrationCard(migration, onCancel = vm::cancelMigration)
+        MigrationCard(migration, onCancel = vm::cancelMigration)
 
-            QueueCard(
-                manager = vm.downloads,
-                onCancelAll = vm.downloads::cancelAll,
-                onRetry = vm.downloads::retryFailed,
-                onClearFailed = vm.downloads::clearFailed,
-                onAllowMobile = { vm.settings.update { it.copy(wifiOnly = false) } },
-            )
+        QueueCard(
+            manager = vm.downloads,
+            onCancelAll = vm.downloads::cancelAll,
+            onRetry = vm.downloads::retryFailed,
+            onClearFailed = vm.downloads::clearFailed,
+            onAllowMobile = { vm.settings.update { it.copy(wifiOnly = false) } },
+        )
 
-            GroupedHeader("Downloads")
+        SettingsSection("Downloads") {
             if (songs.isEmpty()) {
                 EmptyDownloads()
             } else {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = GroupedRowInset, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                    Modifier.fillMaxWidth().padding(start = GroupedRowInset, end = 8.dp, top = 10.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -349,8 +348,12 @@ fun StorageSettingsScreen(
                     onClick = { confirm = Confirm.DeleteAll },
                 )
             }
+        }
 
-            GroupedHeader("Download settings")
+        SettingsSection(
+            "Download settings",
+            footer = "Quality and folder apply to new downloads. Songs you already downloaded stay as they are.",
+        ) {
             GroupedSwitchRow(
                 "Download on Wi-Fi only",
                 icons.WifiHigh,
@@ -363,6 +366,7 @@ fun StorageSettingsScreen(
                 "Download quality",
                 icons.Gauge,
                 value = cfg.downloadQuality.label,
+                subtitle = cfg.downloadQuality.hint,
                 onClick = { dialog = StorageDialog.QUALITY },
             )
             GroupedDivider()
@@ -389,8 +393,12 @@ fun StorageSettingsScreen(
                     onClick = { confirm = Confirm.TagSongs(tagWaiting) },
                 )
             }
+        }
 
-            GroupedHeader("Cache")
+        SettingsSection(
+            "Cache",
+            footer = "When the cache reaches its limit, Gamut removes the oldest files first. Downloads are never touched.",
+        ) {
             GroupedRow(
                 "Images & temporary files",
                 icons.Image,
@@ -418,22 +426,20 @@ fun StorageSettingsScreen(
                 destructive = true,
                 onClick = { confirm = Confirm.ClearAllCache },
             )
-            GroupedFooter("When the cache reaches its limit, Gamut removes the oldest files first. Downloads are never touched.")
-
-            AnimatedVisibility((snap?.leftoverCount ?: 0) > 0, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                Column {
-                    GroupedHeader("Tidy up")
-                    GroupedRow(
-                        "Leftover files",
-                        icons.Trash,
-                        value = fmt(snap?.leftoverBytes ?: 0L),
-                        subtitle = "Partial or orphaned files from interrupted downloads",
-                        onClick = { confirm = Confirm.CleanLeftovers },
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
         }
+
+        AnimatedVisibility((snap?.leftoverCount ?: 0) > 0, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            SettingsSection("Tidy up", footer = "Left behind when a download is interrupted. Safe to delete.") {
+                GroupedRow(
+                    "Leftover files",
+                    icons.Trash,
+                    value = fmt(snap?.leftoverBytes ?: 0L),
+                    subtitle = "Partial or orphaned files from interrupted downloads",
+                    onClick = { confirm = Confirm.CleanLeftovers },
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
     }
 
     when (val c = confirm) {
@@ -641,7 +647,7 @@ private fun UsageHero(
     val cacheTone = ink(0.55f)
     val otherTone = ink(0.22f)
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = GroupedRowInset).padding(top = 4.dp, bottom = 16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = GroupedRowInset).padding(top = 16.dp, bottom = 16.dp)) {
         Text(
             if (snap == null) "\u2026" else fmt(shownTotal.toLong()),
             style = MaterialTheme.typography.headlineLarge,
@@ -743,9 +749,8 @@ private fun QueueCard(
         enter = expandVertically(tween(280)) + fadeIn(tween(220)),
         exit = shrinkVertically(tween(220)) + fadeOut(tween(160)),
     ) {
-        Column {
-            GroupedHeader("Download queue")
-            Column(Modifier.fillMaxWidth().padding(horizontal = GroupedRowInset).padding(top = 2.dp, bottom = 14.dp)) {
+        SettingsSection("Download queue") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = GroupedRowInset).padding(top = 14.dp, bottom = 14.dp)) {
                 if (shownBatch.total > 0) {
                     val fraction = ((shownBatch.done + progress) / shownBatch.total).coerceIn(0f, 1f)
                     val bar by animateFloatAsState(fraction, tween(300), label = "queue-bar")
@@ -766,7 +771,7 @@ private fun QueueCard(
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = ink(0.55f),
-                        maxLines = if (shownBatch.waitingForWifi) 3 else 1,
+                        maxLines = if (shownBatch.waitingForWifi) 4 else 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
                     )
@@ -811,9 +816,8 @@ private fun MigrationCard(
         exit = shrinkVertically(tween(220)) + fadeOut(tween(160)),
     ) {
         val card = shown ?: return@AnimatedVisibility
-        Column {
-            GroupedHeader(if (card.moving) "Moving your songs" else "Updating your songs")
-            Column(Modifier.fillMaxWidth().padding(horizontal = GroupedRowInset).padding(top = 2.dp, bottom = 14.dp)) {
+        SettingsSection(if (card.moving) "Moving your songs" else "Updating your songs") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = GroupedRowInset).padding(top = 14.dp, bottom = 14.dp)) {
                 val fraction = (card.done.toFloat() / card.total.coerceAtLeast(1)).coerceIn(0f, 1f)
                 val bar by animateFloatAsState(fraction, tween(300), label = "migration-bar")
                 Text(
@@ -825,7 +829,7 @@ private fun MigrationCard(
                     card.current.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = ink(0.55f),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp),
                 )
@@ -866,12 +870,12 @@ private fun SongRow(
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(song.title, style = MaterialTheme.typography.titleMedium, color = ink(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(song.title, style = MaterialTheme.typography.titleMedium, color = ink(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 listOf(song.artist, detail).filter { it.isNotBlank() }.joinToString(" \u00B7 "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = ink(0.55f),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
