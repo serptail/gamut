@@ -62,6 +62,11 @@ import androidx.compose.ui.zIndex
 import com.gamut.core.designsystem.CoverPalette
 import com.gamut.core.designsystem.ExplicitMark
 import com.gamut.core.designsystem.GamutSheet
+import com.gamut.core.designsystem.SheetActionRow
+import com.gamut.core.designsystem.SheetCard
+import com.gamut.core.designsystem.SheetCardShape
+import com.gamut.core.designsystem.SheetHeader
+import com.gamut.core.designsystem.SheetSectionLabel
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.focusRing
@@ -178,32 +183,21 @@ internal fun ManageTracksSheet(
         }
     }
 
-    GamutSheet(
-        onDismiss = onDismiss,
-        sheetState = sheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = ink(0.3f)) },
-    ) {
+    GamutSheet(onDismiss = onDismiss, sheetState = sheetState) {
         Column(Modifier.fillMaxWidth().height(screenHeight * 0.86f).navigationBarsPadding()) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleLarge,
-                color = ink(),
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-            Text(
-                "Hold and drag to reorder \u00B7 trash to remove",
-                style = MaterialTheme.typography.bodyMedium,
-                color = ManageTextSecondary,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 14.dp),
+            SheetHeader(
+                title = title,
+                subtitle = "Hold and drag to reorder \u00B7 trash to remove",
+                modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp),
             )
 
             if (isrcs.isNotEmpty()) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(ink(0.07f))
+                        .padding(horizontal = 16.dp)
+                        .clip(SheetCardShape)
+                        .background(ink(0.06f))
                         .pressScale(onClick = onDownloadClick, scaleDown = 0.98f)
                         .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -260,30 +254,17 @@ internal fun ManageTracksSheet(
                 }
             }
             if (downloadedCount > 0 && downloadUi.status != PlaylistDownloadStatus.Active) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .pressScale(onClick = { confirmRemoveDownloads = true }, scaleDown = 0.98f)
-                        .padding(horizontal = 24.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(TablerIcons.Trash, null, tint = ManageDestructive, modifier = Modifier.size(18.dp))
-                    Text(
-                        "Remove downloads",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = ManageDestructive,
-                        modifier = Modifier.padding(start = 18.dp),
+                SheetCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    SheetActionRow(
+                        icon = TablerIcons.Trash,
+                        label = "Remove downloads",
+                        onClick = { confirmRemoveDownloads = true },
+                        danger = true,
                     )
                 }
             }
 
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp, bottom = 4.dp)
-                    .height(1.dp)
-                    .background(ink(0.10f)),
-            )
+            SheetSectionLabel("Songs", Modifier.padding(top = 6.dp, bottom = 2.dp))
 
             LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 4.dp)) {
                 items(draft, key = { it.isrc }) { track ->

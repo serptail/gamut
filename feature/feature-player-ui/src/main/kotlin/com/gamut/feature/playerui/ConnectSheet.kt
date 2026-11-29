@@ -10,28 +10,16 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.provider.Settings
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -40,18 +28,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.GamutSheet
-import com.gamut.core.designsystem.LocalCoverPalette
-import com.gamut.core.designsystem.bounceClickable
+import com.gamut.core.designsystem.SheetBadge
+import com.gamut.core.designsystem.SheetCard
+import com.gamut.core.designsystem.SheetCardDivider
+import com.gamut.core.designsystem.SheetHeader
+import com.gamut.core.designsystem.SheetPrimaryButton
+import com.gamut.core.designsystem.SheetSectionLabel
+import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.ink
+import com.gamut.core.designsystem.sheetContent
 
 data class OutputDevice(
     val id: Int,
@@ -63,126 +54,91 @@ data class OutputDevice(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConnectSheet(
-    accent: Color,
+    @Suppress("UNUSED_PARAMETER") accent: Color,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val btOn = rememberBluetoothEnabled()
     val devices = rememberOutputDevices()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val connectedBt = devices.firstOrNull { it.isBluetooth }
 
-    GamutSheet(onDismiss = onDismiss, sheetState = sheetState) {
-        Text(
-            "Connect",
-            style = MaterialTheme.typography.titleLarge,
-            color = ink(),
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
-
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(ink(0.06f))
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val tint = if (connectedBt != null) accent else ink(if (btOn) 0.9f else 0.5f)
-            Icon(
-                when {
-                    !btOn -> TablerIcons.BluetoothOff
-                    connectedBt != null -> TablerIcons.BluetoothConnected
-                    else -> TablerIcons.Bluetooth
-                },
-                null,
-                tint = tint,
-                modifier = Modifier.size(28.dp),
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
+    GamutSheet(onDismiss = onDismiss, scrollable = true) {
+        Column(Modifier.sheetContent(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SheetHeader(
+                eyebrow = "Connect",
+                title =
                     when {
                         !btOn -> "Bluetooth is off"
-                        connectedBt != null -> "Connected"
+                        connectedBt != null -> connectedBt.name
                         else -> "Bluetooth is on"
                     },
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = ink(),
-                )
-                Text(
+                subtitle =
                     when {
                         !btOn -> "Turn it on to play on headphones or speakers"
-                        connectedBt != null -> connectedBt.name
+                        connectedBt != null -> "Connected"
                         else -> "No Bluetooth device connected"
                     },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink(0.6f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(vertical = 8.dp)) {
-            items(devices, key = { it.id }) { d ->
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val tint = if (d.isActive) accent else ink(0.75f)
-                    Icon(
-                        if (d.isBluetooth) TablerIcons.BluetoothConnected else TablerIcons.Devices,
-                        null,
-                        tint = tint,
-                        modifier = Modifier.size(24.dp),
+                card = true,
+                leading = {
+                    SheetBadge(
+                        when {
+                            !btOn -> TablerIcons.BluetoothOff
+                            connectedBt != null -> TablerIcons.BluetoothConnected
+                            else -> TablerIcons.Bluetooth
+                        },
+                        size = 52.dp,
+                        fill = ink(if (connectedBt != null) 0.2f else 0.1f),
                     )
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            d.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (d.isActive) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (d.isActive) accent else ink(),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (d.isActive) {
-                            Text("Playing here", style = MaterialTheme.typography.bodySmall, color = ink(0.6f))
-                        }
+                },
+            )
+            if (devices.isNotEmpty()) {
+                SheetSectionLabel("Play on")
+                SheetCard {
+                    devices.forEachIndexed { i, d ->
+                        if (i > 0) SheetCardDivider()
+                        DeviceRow(d)
                     }
-                    if (d.isActive) Box(Modifier.size(8.dp).clip(CircleShape).background(accent))
                 }
             }
-        }
-
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
-                .navigationBarsPadding()
-                .height(52.dp)
-                .clip(RoundedCornerShape(26.dp))
-                .background(accent)
-                .bounceClickable {
+            SheetPrimaryButton(
+                text = "Find Bluetooth devices",
+                icon = TablerIcons.Bluetooth,
+                onClick = {
                     val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     runCatching { context.startActivity(intent) }
                 },
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(TablerIcons.Bluetooth, null, tint = LocalCoverPalette.current.base, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    "Find Bluetooth devices",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = LocalCoverPalette.current.base,
-                    textAlign = TextAlign.Center,
-                )
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeviceRow(d: OutputDevice) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SheetBadge(
+            if (d.isBluetooth) TablerIcons.BluetoothConnected else TablerIcons.Devices,
+            fill = ink(if (d.isActive) 0.2f else 0.1f),
+            tint = ink(if (d.isActive) 1f else 0.75f),
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                d.name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (d.isActive) FontWeight.SemiBold else FontWeight.Normal,
+                color = ink(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (d.isActive) {
+                Text("Playing here", style = MaterialTheme.typography.bodySmall, color = ink(0.6f))
             }
         }
+        if (d.isActive) SheetBadge(TablerIcons.Check, size = 30.dp, fill = ink(0.2f))
     }
 }
 

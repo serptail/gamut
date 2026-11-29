@@ -12,6 +12,23 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import com.gamut.core.designsystem.SheetActionRow
+import com.gamut.core.designsystem.SheetAddedMark
+import com.gamut.core.designsystem.SheetBadge
+import com.gamut.core.designsystem.SheetCard
+import com.gamut.core.designsystem.SheetCardDivider
+import com.gamut.core.designsystem.SheetCoverRow
+import com.gamut.core.designsystem.SheetCover
+import com.gamut.core.designsystem.SheetCreateRow
+import com.gamut.core.designsystem.SheetEmpty
+import com.gamut.core.designsystem.SheetHeader
+import com.gamut.core.designsystem.SheetPrimaryButton
+import com.gamut.core.designsystem.SheetTile
+import com.gamut.core.designsystem.sheetContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -134,18 +151,31 @@ internal fun TrackActionsSheet(
     onAddToPlaylist: () -> Unit,
     onGoToArtist: (() -> Unit)?,
 ) {
-    GamutSheet(onDismiss = onDismiss, shape = SheetShape, scrollable = true) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
-            TrackHeader(track)
-            HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 6.dp), color = ink(0.1f))
-            ActionRow(TablerIcons.Share, "Share") { onShare() }
-            ActionRow(
-                if (isFavorite) TablerIcons.HeartFilled else TablerIcons.Heart,
-                if (isFavorite) "Added to favorites" else "Add to favorites",
-                tint = if (isFavorite) MaterialTheme.colorScheme.primary else ink(),
-            ) { onToggleFavorite() }
-            ActionRow(TablerIcons.ListPlus, "Add to playlist") { onAddToPlaylist() }
-            if (onGoToArtist != null) ActionRow(TablerIcons.CircleUser, "Go to artist") { onGoToArtist() }
+    GamutSheet(onDismiss = onDismiss, scrollable = true) {
+        Column(Modifier.sheetContent(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            TrackHero(track)
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SheetTile(
+                    icon = if (isFavorite) TablerIcons.HeartFilled else TablerIcons.Heart,
+                    label = if (isFavorite) "Added to favorites" else "Add to favorites",
+                    onClick = onToggleFavorite,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    selected = isFavorite,
+                                    )
+                SheetTile(
+                    icon = TablerIcons.ListPlus,
+                    label = "Add to playlist",
+                    onClick = onAddToPlaylist,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
+            SheetCard {
+                SheetActionRow(TablerIcons.Share, "Share", onShare)
+                if (onGoToArtist != null) {
+                    SheetCardDivider()
+                    SheetActionRow(TablerIcons.CircleUser, "Go to artist", onGoToArtist)
+                }
+            }
         }
     }
 }
@@ -161,43 +191,36 @@ internal fun StationActionsSheet(
     onAddToFavorites: () -> Unit,
     onAddToPlaylist: () -> Unit,
 ) {
-    GamutSheet(onDismiss = onDismiss, shape = SheetShape, scrollable = true) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(ink(0.07f)).thumbnailBorder(RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (item.imageUrl.isNotBlank()) {
-                        ArtImage(url = remember(item.imageUrl) { squareArtUrl(item.imageUrl, 256) }, modifier = Modifier.size(52.dp), fallback = {})
-                    } else {
-                        Icon(TablerIcons.MusicNote, null, tint = ink(0.5f))
-                    }
-                }
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(
-                        item.title.ifBlank { item.subtitle },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = ink(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+    GamutSheet(onDismiss = onDismiss, scrollable = true) {
+        Column(Modifier.sheetContent(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SheetHeader(
+                title = item.title.ifBlank { item.subtitle },
+                subtitle = item.subtitle.takeIf { it.isNotBlank() && it != item.title },
+                eyebrow = badge,
+                card = true,
+                leading = {
+                    SheetCover(
+                        url = item.imageUrl.takeIf { it.isNotBlank() }?.let { squareArtUrl(it, 256) },
+                        size = 64.dp,
                     )
-                    Text(
-                        listOf(badge.lowercase().replaceFirstChar { it.uppercase() }, item.subtitle.takeIf { it != item.title })
-                            .filterNotNull()
-                            .filter { it.isNotBlank() }
-                            .joinToString(" \u00B7 "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = ink(0.6f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                },
+            )
+            SheetPrimaryButton("Play", onPlay, icon = TablerIcons.Play)
+            SheetCard {
+                SheetActionRow(
+                    icon = TablerIcons.Heart,
+                    label = if (busy) "Adding\u2026" else "Add songs to favorites",
+                    onClick = { if (!busy) onAddToFavorites() },
+                    enabled = !busy,
+                )
+                SheetCardDivider()
+                SheetActionRow(
+                    icon = TablerIcons.ListPlus,
+                    label = "Add songs to playlist",
+                    onClick = { if (!busy) onAddToPlaylist() },
+                    enabled = !busy,
+                )
             }
-            HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 6.dp), color = ink(0.1f))
-            ActionRow(TablerIcons.Play, "Play") { onPlay() }
-            ActionRow(TablerIcons.Heart, if (busy) "Adding\u2026" else "Add songs to favorites") { if (!busy) onAddToFavorites() }
-            ActionRow(TablerIcons.ListPlus, "Add songs to playlist") { if (!busy) onAddToPlaylist() }
         }
     }
 }
@@ -206,36 +229,36 @@ internal fun StationActionsSheet(
 @Composable
 internal fun StationPlaylistSheet(
     playlists: List<TrackPlaylistOption>,
-    accent: Color,
+    @Suppress("UNUSED_PARAMETER") accent: Color,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    GamutSheet(onDismiss = onDismiss, shape = SheetShape) {
-        Text(
-            "Add to playlist",
-            style = MaterialTheme.typography.titleLarge,
-            color = ink(),
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
-        LazyColumn(modifier = Modifier.imePadding(), contentPadding = PaddingValues(bottom = 32.dp)) {
-            if (playlists.isEmpty()) {
-                item(key = "no-playlists") {
-                    Text(
-                        "You don't have any playlists yet.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = ink(0.6f),
-                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
-                    )
-                }
+    GamutSheet(onDismiss = onDismiss) {
+        if (playlists.isEmpty()) {
+            Column(Modifier.sheetContent(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SheetHeader("Add to playlist")
+                SheetEmpty(
+                    icon = TablerIcons.Playlist,
+                    title = "No playlists yet",
+                    body = "Create a playlist in your library first.",
+                )
             }
+            return@GamutSheet
+        }
+        LazyColumn(
+            Modifier.navigationBarsPadding().imePadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item { SheetHeader(title = "Add to playlist", subtitle = "Every song of this station goes in") }
             items(playlists, key = { it.id }) { p ->
-                PlaylistRow(
-                    name = p.name,
-                    sub = p.trackCount?.let { if (it == 1) "1 song" else "$it songs" },
+                SheetCoverRow(
+                    title = p.name,
+                    subtitle = p.trackCount?.let { if (it == 1) "1 song" else "$it songs" },
                     coverUrl = p.coverUrl,
-                    checked = false,
-                    accent = accent,
+                    fallbackIcon = TablerIcons.Playlist,
                     onClick = { onPick(p.id) },
+                    trailing = { SheetAddedMark(on = false) },
                 )
             }
         }
@@ -243,51 +266,14 @@ internal fun StationPlaylistSheet(
 }
 
 @Composable
-private fun TrackHeader(track: Track) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-        ArtImage(
-            url = remember(track.albumArtUrl) { squareArtUrl(track.albumArtUrl, 256) },
-            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).thumbnailBorder(RoundedCornerShape(8.dp)),
-            fallback = { Icon(TablerIcons.MusicNote, null, tint = ink(0.5f)) },
-        )
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ExplicitMark(track.isExplicit, ink(0.6f))
-                Text(
-                    track.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = ink(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-            }
-            Text(
-                track.artist,
-                style = MaterialTheme.typography.bodyMedium,
-                color = ink(0.6f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ActionRow(
-    icon: ImageVector,
-    label: String,
-    tint: Color = ink(),
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().bounceClick(onClick).padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.width(20.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = tint)
-    }
+private fun TrackHero(track: Track) {
+    SheetHeader(
+        title = track.title,
+        subtitle = track.artist,
+        eyebrow = if (track.isExplicit == true) "Explicit" else null,
+        card = true,
+        leading = { SheetCover(remember(track.albumArtUrl) { squareArtUrl(track.albumArtUrl, 256) }, size = 64.dp) },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -295,7 +281,7 @@ private fun ActionRow(
 internal fun SavedInSheet(
     track: Track,
     playlists: List<TrackPlaylistOption>,
-    accent: Color,
+    @Suppress("UNUSED_PARAMETER") accent: Color,
     showFavorites: Boolean,
     onAddToPlaylist: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -306,45 +292,54 @@ internal fun SavedInSheet(
         remember {
             mutableStateListOf<String>().apply { addAll(playlists.filter { it.contains || track.isrc in it.trackIsrcs }.map { it.id }) }
         }
-    GamutSheet(onDismiss = onDismiss, shape = SheetShape) {
-        Row(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (showFavorites) {
-                Icon(TablerIcons.CircleCheck, null, tint = accent, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.width(10.dp))
+    GamutSheet(onDismiss = onDismiss) {
+        LazyColumn(
+            Modifier.navigationBarsPadding().imePadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                SheetHeader(
+                    title = if (showFavorites) "Saved in" else "Add to playlist",
+                    subtitle = track.title,
+                    leading = if (showFavorites) ({ SheetBadge(TablerIcons.CircleCheck, size = 44.dp, fill = ink(0.16f)) }) else null,
+                )
             }
-            Text(if (showFavorites) "Saved in" else "Add to playlist", style = MaterialTheme.typography.titleLarge, color = ink())
-        }
-        LazyColumn(modifier = Modifier.imePadding(), contentPadding = PaddingValues(bottom = 32.dp)) {
             if (showFavorites) {
                 item {
-                    PlaylistRow("Favorites", "Liked songs", null, checked = true, accent = accent, icon = TablerIcons.HeartFilled, iconTint = accent, onClick = {
-                    })
+                    SheetCoverRow(
+                        title = "Favorites",
+                        subtitle = "Liked songs",
+                        selected = true,
+                        fallbackIcon = TablerIcons.HeartFilled,
+                        onClick = {},
+                        trailing = { SheetBadge(TablerIcons.Check, size = 34.dp, fill = ink(0.2f)) },
+                    )
                 }
             }
             if (playlists.isEmpty()) {
                 item(key = "no-playlists") {
-                    Text(
-                        "You don't have any playlists yet.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = ink(0.6f),
-                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
+                    SheetEmpty(
+                        icon = TablerIcons.Playlist,
+                        title = "No playlists yet",
+                        body = "Make one and this song goes straight in.",
                     )
                 }
                 item(key = "create-playlist") {
-                    CreatePlaylistRow(accent) { name ->
+                    SheetCreateRow("Create playlist", "Playlist name", onCreate = { name ->
                         createPlaylist(name, track)
                         onDismiss()
-                    }
+                    })
                 }
             }
             items(playlists, key = { it.id }) { p ->
                 val checked = p.id in ticked
-                PlaylistRow(
-                    name = p.name,
-                    sub = p.trackCount?.let { if (it == 1) "1 song" else "$it songs" },
+                SheetCoverRow(
+                    title = p.name,
+                    subtitle = p.trackCount?.let { if (it == 1) "1 song" else "$it songs" },
                     coverUrl = p.coverUrl,
-                    checked = checked,
-                    accent = accent,
+                    selected = checked,
+                    fallbackIcon = TablerIcons.Playlist,
                     onClick = {
                         if (checked) {
                             ticked.remove(p.id)
@@ -354,111 +349,8 @@ internal fun SavedInSheet(
                             onAddToPlaylist(p.id)
                         }
                     },
+                    trailing = { SheetAddedMark(checked) },
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CreatePlaylistRow(
-    accent: Color,
-    onCreate: (String) -> Unit,
-) {
-    var creating by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
-    val focus = remember { FocusRequester() }
-    val submit = { if (name.isNotBlank()) onCreate(name.trim()) }
-    Crossfade(targetState = creating, label = "create-playlist") { isCreating ->
-        if (isCreating) {
-            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .background(ink(0.1f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                ) {
-                    if (name.isEmpty()) {
-                        Text("Playlist name", color = ink(0.4f), style = MaterialTheme.typography.bodyLarge)
-                    }
-                    BasicTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyLarge.merge(TextStyle(color = ink())),
-                        cursorBrush = SolidColor(ink()),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { submit() }),
-                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                TextButton(onClick = { submit() }, enabled = name.isNotBlank()) { Text("Create") }
-            }
-        } else {
-            Row(
-                Modifier.fillMaxWidth().bounceClick { creating = true }.padding(horizontal = 24.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(accent.copy(alpha = 0.15f))
-                        .thumbnailBorder(RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(TablerIcons.ListPlus, null, tint = accent, modifier = Modifier.size(24.dp))
-                }
-                Text(
-                    "Create playlist",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = ink(),
-                    modifier = Modifier.padding(start = 14.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlaylistRow(
-    name: String,
-    sub: String?,
-    coverUrl: String?,
-    checked: Boolean,
-    accent: Color,
-    icon: ImageVector = TablerIcons.MusicNote,
-    iconTint: Color = ink(0.5f),
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().bounceClick(onClick).padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(ink(0.07f)).thumbnailBorder(RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (coverUrl != null) {
-                ArtImage(url = coverUrl, modifier = Modifier.size(48.dp), fallback = {})
-            } else {
-                Icon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
-            }
-        }
-        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            Text(name, style = MaterialTheme.typography.bodyLarge, color = ink(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (sub != null) Text(sub, style = MaterialTheme.typography.bodyMedium, color = ink(0.6f))
-        }
-        Crossfade(targetState = checked, label = "added") { on ->
-            if (on) {
-                Icon(TablerIcons.CircleCheck, "Added", tint = accent, modifier = Modifier.size(28.dp))
-            } else {
-                Icon(TablerIcons.CirclePlus, "Add", tint = ink(0.6f), modifier = Modifier.size(28.dp))
             }
         }
     }

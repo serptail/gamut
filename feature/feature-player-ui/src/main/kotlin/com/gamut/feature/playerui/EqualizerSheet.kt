@@ -52,7 +52,12 @@ import com.gamut.core.designsystem.BounceDefaults
 import com.gamut.core.designsystem.CoverPalette
 import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.GamutSheet
-import com.gamut.core.designsystem.GamutSheetShape
+import com.gamut.core.designsystem.SheetBadge
+import com.gamut.core.designsystem.SheetCard
+import com.gamut.core.designsystem.SheetEmpty
+import com.gamut.core.designsystem.SheetHeader
+import com.gamut.core.designsystem.TablerIcons
+import com.gamut.core.designsystem.sheetContent
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.ink
@@ -70,62 +75,30 @@ internal fun EqualizerSheet(
     onDismiss: () -> Unit,
 ) {
     val s by controller.state.collectAsState()
-    GamutSheet(
-        onDismiss = onDismiss,
-        shape = GamutSheetShape,
-        dragHandle = {
-            Box(
-                Modifier
-                    .padding(top = 12.dp, bottom = 8.dp)
-                    .width(32.dp)
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(ink(0.2f)),
+    GamutSheet(onDismiss = onDismiss, scrollable = true) {
+        Column(Modifier.sheetContent(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            SheetHeader(
+                title = "Equalizer",
+                subtitle =
+                    when {
+                        !s.available -> null
+                        s.enabled -> "On \u00B7 ${s.preset}"
+                        else -> "Off"
+                    },
+                card = s.available,
+                leading = if (s.available) ({ SheetBadge(TablerIcons.Equalizer, size = 48.dp, fill = ink(if (s.enabled) 0.2f else 0.1f)) }) else null,
+                trailing = if (s.available) ({ EnableButton(enabled = s.enabled, accent = accent) { controller.setEnabled(!s.enabled) } }) else null,
             )
-        },
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Equalizer", style = MaterialTheme.typography.titleLarge, color = ink())
-                    if (s.available) {
-                        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ToggleValue(on = s.enabled)
-                            if (s.enabled) {
-                                Text(
-                                    s.preset,
-                                    fontSize = 13.sp,
-                                    color = ink(0.7f),
-                                    modifier = Modifier.padding(start = 10.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-                if (s.available) {
-                    EnableButton(enabled = s.enabled, accent = accent) { controller.setEnabled(!s.enabled) }
-                }
-            }
 
             if (!s.available) {
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    "The equalizer connects to the audio output once a song is playing. Start a track and open this again.",
-                    color = ink(0.6f),
-                    style = MaterialTheme.typography.bodyMedium,
+                SheetEmpty(
+                    icon = TablerIcons.Equalizer,
+                    title = "Not connected yet",
+                    body = "The equalizer connects to the audio output once a song is playing. Start a track and open this again.",
                 )
-                Spacer(Modifier.height(24.dp))
                 return@Column
             }
 
-            Spacer(Modifier.height(16.dp))
             val presets =
                 if (s.preset == EqualizerController.CUSTOM) {
                     listOf(EqualizerController.CUSTOM) + EqualizerController.presetNames
@@ -136,42 +109,29 @@ internal fun EqualizerSheet(
                 presets.forEach { name -> PresetChip(name, selected = s.preset == name, accent = accent) { controller.applyPreset(name) } }
             }
 
-            Spacer(Modifier.height(20.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .alpha(if (s.enabled) 1f else 0.4f)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(ink(0.06f))
-                    .padding(horizontal = 6.dp, vertical = 14.dp),
-            ) {
-                s.bandLevelsMb.forEachIndexed { i, mb ->
-                    BandSlider(
-                        levelMb = mb,
-                        minMb = s.minLevelMb,
-                        maxMb = s.maxLevelMb,
-                        label = freqLabel(s.bandFrequenciesHz.getOrElse(i) { 0 }),
-                        accent = accent,
-                        enabled = s.enabled,
-                        onChange = { controller.setBandLevel(i, it) },
-                        modifier = Modifier.weight(1f),
-                    )
+            SheetCard(Modifier.alpha(if (s.enabled) 1f else 0.4f)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 14.dp)) {
+                    s.bandLevelsMb.forEachIndexed { i, mb ->
+                        BandSlider(
+                            levelMb = mb,
+                            minMb = s.minLevelMb,
+                            maxMb = s.maxLevelMb,
+                            label = freqLabel(s.bandFrequenciesHz.getOrElse(i) { 0 }),
+                            accent = accent,
+                            enabled = s.enabled,
+                            onChange = { controller.setBandLevel(i, it) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
 
             if (s.bassBoostSupported || s.virtualizerSupported) {
-                Spacer(Modifier.height(16.dp))
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .alpha(if (s.enabled) 1f else 0.4f)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(ink(0.06f))
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (s.bassBoostSupported) EffectSlider("Bass boost", s.bassBoost, accent, s.enabled, controller::setBassBoost)
-                    if (s.virtualizerSupported) EffectSlider("Surround", s.virtualizer, accent, s.enabled, controller::setVirtualizer)
+                SheetCard(Modifier.alpha(if (s.enabled) 1f else 0.4f)) {
+                    Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (s.bassBoostSupported) EffectSlider("Bass boost", s.bassBoost, accent, s.enabled, controller::setBassBoost)
+                        if (s.virtualizerSupported) EffectSlider("Surround", s.virtualizer, accent, s.enabled, controller::setVirtualizer)
+                    }
                 }
             }
         }
@@ -181,7 +141,7 @@ internal fun EqualizerSheet(
 @Composable
 private fun EnableButton(
     enabled: Boolean,
-    accent: Color,
+    @Suppress("UNUSED_PARAMETER") accent: Color,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(50)
@@ -196,7 +156,7 @@ private fun EnableButton(
                     if (enabled) {
                         Modifier.border(1.dp, ink(0.18f), shape)
                     } else {
-                        Modifier.background(accent)
+                        Modifier.background(ink(0.94f))
                     },
                 ).bounceClickable(onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 7.dp),

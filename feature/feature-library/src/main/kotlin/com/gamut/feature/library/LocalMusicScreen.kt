@@ -1,5 +1,23 @@
 package com.gamut.feature.library
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.gamut.core.designsystem.SheetActionRow
+import com.gamut.core.designsystem.SheetArtShape
+import com.gamut.core.designsystem.SheetBadge
+import com.gamut.core.designsystem.SheetCard
+import com.gamut.core.designsystem.SheetCardDivider
+import com.gamut.core.designsystem.SheetCardShape
+import com.gamut.core.designsystem.SheetCoverRow
+import com.gamut.core.designsystem.SheetEmpty
+import com.gamut.core.designsystem.SheetField
+import com.gamut.core.designsystem.SheetHeader
+import com.gamut.core.designsystem.SheetPill
+import com.gamut.core.designsystem.SheetPrimaryButton
+import com.gamut.core.designsystem.SheetSectionLabel
+import com.gamut.core.designsystem.SheetTile
+import com.gamut.core.designsystem.sheetContent
+import com.gamut.core.designsystem.softResize
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -28,7 +46,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -576,147 +593,143 @@ fun LocalMusicScreen(
         sheetSong?.let { song ->
             val state = rememberModalBottomSheetState()
             val isFavorite = song.track.isrc in favoriteIsrcs
-            GamutSheet(
-                onDismiss = { closeSheet() },
-                sheetState = state,
-                dragHandle = { BottomSheetDefaults.DragHandle(color = ink(0.3f)) },
-                scrollable = true,
-            ) {
-                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        BadgedCover(local = true) {
-                            CoverImage(song.track.albumArtUrl.orEmpty(), Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).thumbnailBorder(RoundedCornerShape(10.dp)))
-                        }
-                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                            Text(
-                                song.track.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = ink(),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                song.track.artist,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = ink(0.6f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp)
-                            .height(1.dp)
-                            .background(ink(0.10f)),
+            GamutSheet(onDismiss = { closeSheet() }, sheetState = state, scrollable = true) {
+                Column(Modifier.sheetContent().softResize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SheetHeader(
+                        title = song.track.title,
+                        subtitle = song.track.artist,
+                        card = true,
+                        leading = {
+                            BadgedCover(local = true) {
+                                CoverImage(song.track.albumArtUrl.orEmpty(), Modifier.size(64.dp).clip(SheetArtShape).thumbnailBorder(SheetArtShape))
+                            }
+                        },
                     )
-                    if (busy) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CircularProgressIndicator(color = accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                            Text(
-                                "Getting song info…",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = ink(),
-                                modifier = Modifier.padding(start = 16.dp),
+                    when {
+                        busy -> {
+                            SheetCard {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    CircularProgressIndicator(color = ink(), strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                                    Text(
+                                        "Getting song info…",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = ink(),
+                                        modifier = Modifier.padding(start = 16.dp),
+                                    )
+                                }
+                            }
+                        }
+
+                        sheetMode == SongSheetMode.Actions -> {
+                            SheetPrimaryButton(
+                                "Play now",
+                                {
+                                    onTrackSelected(song.track, visibleTracks)
+                                    closeSheet()
+                                },
+                                icon = TablerIcons.Play,
                             )
+                            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                SheetTile(
+                                    icon = if (isFavorite) TablerIcons.HeartFilled else TablerIcons.Heart,
+                                    label = if (isFavorite) "Added to favorites" else "Add to favorites",
+                                    onClick = { toggleFavorite(song, isFavorite) },
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    selected = isFavorite,
+                                                                    )
+                                SheetTile(
+                                    icon = TablerIcons.CirclePlus,
+                                    label = "Add to playlist",
+                                    onClick = { sheetMode = SongSheetMode.Playlists },
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                )
+                            }
+                            SheetCard {
+                                SheetActionRow(
+                                    icon = TablerIcons.Tag,
+                                    label = "Edit metadata",
+                                    subtitle = if (song.needsInfo) "Missing artist or album? It’s filled in when you save" else null,
+                                    onClick = { sheetMode = SongSheetMode.EditChoice },
+                                )
+                            }
                         }
-                    } else if (sheetMode == SongSheetMode.Actions) {
-                        SongAction(TablerIcons.PlayRegular, "Play now") {
-                            onTrackSelected(song.track, visibleTracks)
-                            closeSheet()
+
+                        sheetMode == SongSheetMode.EditChoice -> {
+                            SheetPill(TablerIcons.ArrowLeft, "Edit metadata", { sheetMode = SongSheetMode.Actions })
+                            SheetCard {
+                                SheetActionRow(
+                                    icon = TablerIcons.World,
+                                    label = "Auto fetch",
+                                    subtitle = "Find the cover, name and artist online",
+                                    onClick = {
+                                        editMode = EditMode.Auto
+                                        editSong = song
+                                        closeSheet()
+                                    },
+                                )
+                                SheetCardDivider()
+                                SheetActionRow(
+                                    icon = TablerIcons.Pencil,
+                                    label = "Manual edit",
+                                    subtitle = "Change the cover, name and artist yourself",
+                                    onClick = {
+                                        editMode = EditMode.Manual
+                                        editSong = song
+                                        closeSheet()
+                                    },
+                                )
+                            }
                         }
-                        SongAction(TablerIcons.CirclePlus, "Add to playlist…") { sheetMode = SongSheetMode.Playlists }
-                        SongAction(
-                            if (isFavorite) TablerIcons.HeartFilled else TablerIcons.Heart,
-                            if (isFavorite) "Remove from Favorites" else "Add to Favorites",
-                        ) { toggleFavorite(song, isFavorite) }
-                        SongAction(TablerIcons.Tag, "Edit metadata") { sheetMode = SongSheetMode.EditChoice }
-                        if (song.needsInfo) {
-                            Text(
-                                "Missing artist or album? It’s filled in when you save the song.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = ink(0.5f),
-                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+
+                        sheetMode == SongSheetMode.NotFound -> {
+                            SheetEmpty(
+                                icon = TablerIcons.Info,
+                                title = "Couldn’t find info for this song",
+                                body = "Nothing reliable matched online, so it has no artist yet. Fill it in yourself, or save it as it is.",
                             )
+                            SheetCard {
+                                SheetActionRow(
+                                    icon = TablerIcons.Pencil,
+                                    label = "Edit manually",
+                                    onClick = {
+                                        val s = song
+                                        closeSheet()
+                                        editMode = EditMode.Manual
+                                        editSong = s
+                                    },
+                                )
+                                SheetCardDivider()
+                                SheetActionRow(
+                                    icon = TablerIcons.Check,
+                                    label = "Save anyway",
+                                    onClick = {
+                                        busy = true
+                                        scope.launch { pendingSave?.invoke() }
+                                    },
+                                )
+                            }
                         }
-                    } else if (sheetMode == SongSheetMode.EditChoice) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .pressScale(onClick = {
-                                    sheetMode = SongSheetMode.Actions
-                                }, scaleDown = 0.98f)
-                                .padding(horizontal = 24.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(TablerIcons.ArrowLeft, "Back", tint = ink(0.7f), modifier = Modifier.size(18.dp))
-                            Text(
-                                "Edit metadata",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = ink(0.6f),
-                                modifier = Modifier.padding(start = 12.dp),
-                            )
+
+                        else -> {
+                            SheetSectionLabel("Choose a playlist")
+                            if (playlists.isEmpty()) {
+                                SheetEmpty(
+                                    icon = TablerIcons.Playlist,
+                                    title = "No playlists yet",
+                                    body = "Create one from the Library tab.",
+                                )
+                            } else {
+                                SheetCard {
+                                    playlists.forEachIndexed { i, p ->
+                                        if (i > 0) SheetCardDivider()
+                                        SheetActionRow(TablerIcons.CirclePlus, p.name, onClick = { addToPlaylist(song, p.id, p.name) })
+                                    }
+                                }
+                            }
                         }
-                        SongAction(TablerIcons.World, "Auto fetch", subtitle = "Find the cover, name and artist online") {
-                            editMode = EditMode.Auto
-                            editSong = song
-                            closeSheet()
-                        }
-                        SongAction(
-                            TablerIcons.Pencil,
-                            "Manual edit",
-                            subtitle = "Change the cover, name and artist yourself",
-                        ) {
-                            editMode = EditMode.Manual
-                            editSong = song
-                            closeSheet()
-                        }
-                    } else if (sheetMode == SongSheetMode.NotFound) {
-                        Text(
-                            "Couldn’t find info for this song",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = ink(),
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                        )
-                        Text(
-                            "Nothing reliable matched online, so it has no artist yet. Fill it in yourself, or save it as it is.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = ink(0.6f),
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-                        )
-                        SongAction(TablerIcons.Pencil, "Edit manually") {
-                            val s = song
-                            closeSheet()
-                            editMode = EditMode.Manual
-                            editSong = s
-                        }
-                        SongAction(TablerIcons.Check, "Save anyway") {
-                            busy = true
-                            scope.launch { pendingSave?.invoke() }
-                        }
-                    } else {
-                        Text(
-                            "Choose a playlist",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = ink(0.6f),
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
-                        )
-                        if (playlists.isEmpty()) {
-                            Text(
-                                "You have no playlists yet. Create one from the Library tab.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = ink(0.6f),
-                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                            )
-                        }
-                        playlists.forEach { p -> SongAction(TablerIcons.CirclePlus, p.name) { addToPlaylist(song, p.id, p.name) } }
                     }
                 }
             }
@@ -865,43 +878,6 @@ private fun FormatChip(
     )
 }
 
-@Composable
-private fun SongAction(
-    icon: ImageVector,
-    label: String,
-    subtitle: String? = null,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().pressScale(onClick = onClick, scaleDown = 0.98f).padding(
-            horizontal = 24.dp,
-            vertical =
-                if (subtitle !=
-                    null
-                ) {
-                    12.dp
-                } else {
-                    15.dp
-                },
-        ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = ink(0.85f), modifier = Modifier.size(22.dp))
-        Column(Modifier.weight(1f).padding(start = 18.dp)) {
-            Text(label, style = MaterialTheme.typography.titleMedium, color = ink(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink(0.55f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ManualEditSheet(
@@ -951,11 +927,7 @@ private fun ManualEditSheet(
     val canSave = title.isNotBlank() && !saving
     val light = LocalCoverPalette.current.isLight
 
-    GamutSheet(
-        onDismiss = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = ink(0.3f)) },
-    ) {
+    GamutSheet(onDismiss = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -966,12 +938,7 @@ private fun ManualEditSheet(
                 .padding(bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                "Edit metadata",
-                style = MaterialTheme.typography.titleLarge,
-                color = ink(),
-                modifier = Modifier.padding(top = 4.dp, bottom = 18.dp),
-            )
+            SheetHeader(title = "Edit metadata", modifier = Modifier.padding(bottom = 18.dp))
 
             Box(Modifier.size(132.dp)) {
                 Crossfade(preview, animationSpec = tween(300), label = "cover") { url ->
@@ -979,9 +946,9 @@ private fun ManualEditSheet(
                 }
                 BoxScopeDeviceBadge(Modifier.align(Alignment.BottomEnd).padding(6.dp))
             }
-            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LocalPill("Choose photo", TablerIcons.Photo, filled = false) { picker.launch("image/*") }
-                LocalPill("Use link", TablerIcons.Link, filled = false) { linkOpen = !linkOpen }
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SheetPill(TablerIcons.Photo, "Choose photo", { picker.launch("image/*") }, Modifier.weight(1f))
+                SheetPill(TablerIcons.Link, "Use link", { linkOpen = !linkOpen }, Modifier.weight(1f))
             }
             AnimatedVisibility(linkOpen, enter = fadeIn(tween(250)) + expandVertically(tween(250))) {
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.Bottom) {
@@ -1018,34 +985,16 @@ private fun ManualEditSheet(
                 artist = it
             }, "Artist", Modifier.padding(top = 14.dp), imeAction = ImeAction.Done, onDone = { focus.clearFocus() })
 
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 24.dp)
-                    .pressScale(onClick = {
-                        if (canSave) {
-                            saving = true
-                            scope.launch { onSave(title, artist, cover) }
-                        }
-                    }, scaleDown = 0.98f)
-                    .background(if (canSave || saving) ink(0.95f) else ink(0.15f), RoundedCornerShape(50))
-                    .padding(vertical = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (saving) {
-                    CircularProgressIndicator(
-                        color = if (light) Color.White else Color.Black,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(20.dp),
-                    )
-                } else {
-                    Text(
-                        "Save",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (canSave) (if (light) Color.White else Color.Black) else ink(0.4f),
-                    )
-                }
-            }
+            SheetPrimaryButton(
+                text = "Save",
+                onClick = {
+                    saving = true
+                    scope.launch { onSave(title, artist, cover) }
+                },
+                modifier = Modifier.padding(top = 24.dp),
+                enabled = canSave,
+                loading = saving,
+            )
         }
     }
 }
@@ -1060,33 +1009,9 @@ private fun EditField(
     imeAction: ImeAction = ImeAction.Next,
     onDone: () -> Unit = {},
 ) {
-    val textStyle = MaterialTheme.typography.bodyLarge
     Column(modifier.fillMaxWidth()) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = ink(0.6f),
-            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
-        )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(ink(0.08f))
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-        ) {
-            if (value.isEmpty()) Text(placeholder, style = textStyle, color = ink(0.4f), maxLines = 1)
-            BasicTextField(
-                value = value,
-                onValueChange = onChange,
-                singleLine = true,
-                textStyle = textStyle.copy(color = ink()),
-                cursorBrush = SolidColor(ink()),
-                keyboardOptions = KeyboardOptions(imeAction = imeAction),
-                keyboardActions = KeyboardActions(onDone = { onDone() }),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        SheetSectionLabel(label, Modifier.padding(bottom = 6.dp))
+        SheetField(value, onChange, placeholder, Modifier.fillMaxWidth(), imeAction = imeAction, onDone = onDone)
     }
 }
 
@@ -1120,28 +1045,25 @@ private fun AutoFetchSheet(
         }
     }
 
-    GamutSheet(
-        onDismiss = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = ink(0.3f)) },
-    ) {
+    GamutSheet(onDismiss = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
-            Column(Modifier.padding(horizontal = 24.dp)) {
-                Text("Auto fetch", style = MaterialTheme.typography.titleLarge, color = ink(), modifier = Modifier.padding(top = 4.dp))
-                Text(
-                    "For “${song.track.title}”",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink(0.6f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
+            SheetHeader(
+                title = "Auto fetch",
+                subtitle = "For “${song.track.title}”",
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
 
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 14.dp)) {
+            Column(
+                Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (ui.loading) {
-                    Row(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(color = accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(color = ink(), strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                         Crossfade(AutoSteps[step], animationSpec = tween(350), label = "step") {
                             Text(
                                 it,
@@ -1157,56 +1079,39 @@ private fun AutoFetchSheet(
                     FoundRow(c, selected == c) { if (!applying) selected = c }
                 }
                 if (!ui.loading && ui.results.isEmpty()) {
-                    Text(
-                        "Nothing reliable found for this song. You can still fill it in yourself.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = ink(0.6f),
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                    SheetEmpty(
+                        icon = TablerIcons.Search,
+                        title = "Nothing reliable found",
+                        body = "You can still fill this song in yourself.",
                     )
                 }
             }
 
             val empty = !ui.loading && ui.results.isEmpty()
             val enabled = selected != null && !applying
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 14.dp)
-                    .pressScale(onClick = {
-                        if (empty) {
-                            onManual()
-                        } else {
-                            selected?.let { c ->
-                                if (!applying) {
-                                    applying = true
-                                    scope.launch { onApply(c) }
-                                }
+            SheetPrimaryButton(
+                text =
+                    when {
+                        empty -> "Edit manually"
+                        selected == null -> "Select a result"
+                        else -> "Use this result"
+                    },
+                onClick = {
+                    if (empty) {
+                        onManual()
+                    } else {
+                        selected?.let { c ->
+                            if (!applying) {
+                                applying = true
+                                scope.launch { onApply(c) }
                             }
                         }
-                    }, scaleDown = 0.98f)
-                    .background(if (empty || enabled || applying) ink(0.95f) else ink(0.15f), RoundedCornerShape(50))
-                    .padding(vertical = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (applying) {
-                    CircularProgressIndicator(
-                        color = if (light) Color.White else Color.Black,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(20.dp),
-                    )
-                } else {
-                    Text(
-                        when {
-                            empty -> "Edit manually"
-                            selected == null -> "Select a result"
-                            else -> "Use this result"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (empty || enabled) (if (light) Color.White else Color.Black) else ink(0.4f),
-                    )
-                }
-            }
+                    }
+                },
+                modifier = Modifier.padding(horizontal = 16.dp).padding(top = 14.dp),
+                enabled = empty || enabled,
+                loading = applying,
+            )
         }
     }
 }
@@ -1220,52 +1125,23 @@ private fun FoundRow(
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     AnimatedVisibility(shown, enter = fadeIn(tween(400)) + expandVertically(tween(400))) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .pressScale(onClick = onClick, scaleDown = 0.98f)
-                .padding(horizontal = 12.dp, vertical = 2.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (selected) ink(0.12f) else Color.Transparent)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (c.artUrl != null) {
-                CoverImage(c.artUrl, Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).thumbnailBorder(RoundedCornerShape(10.dp)))
-            } else {
-                Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(ink(0.10f)), contentAlignment = Alignment.Center) {
-                    Icon(TablerIcons.Photo, null, tint = ink(0.4f), modifier = Modifier.size(22.dp))
+        SheetCoverRow(
+            title = c.title,
+            subtitle = (listOfNotNull(c.artist, c.album).joinToString(" · ") + " · " + c.source).trimStart(' ', '·'),
+            coverUrl = c.artUrl,
+            selected = selected,
+            fallbackIcon = TablerIcons.Photo,
+            onClick = onClick,
+            trailing = {
+                Crossfade(selected, animationSpec = tween(200), label = "pick") { on ->
+                    if (on) {
+                        SheetBadge(TablerIcons.Check, size = 34.dp, fill = ink(0.2f))
+                    } else {
+                        SheetBadge(TablerIcons.CircleOutline, size = 34.dp, tint = ink(0.4f), fill = ink(0.04f))
+                    }
                 }
-            }
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(c.title, style = MaterialTheme.typography.titleMedium, color = ink(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    listOfNotNull(c.artist, c.album).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink(0.6f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    c.source,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ink(0.7f),
-                    modifier = Modifier.padding(top = 4.dp).background(ink(0.10f), CircleShape).padding(horizontal = 7.dp, vertical = 1.dp),
-                )
-            }
-            Crossfade(selected, animationSpec = tween(200), label = "pick") { on ->
-                if (on) {
-                    Icon(
-                        TablerIcons.CircleCheck,
-                        "Selected",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp),
-                    )
-                } else {
-                    Icon(TablerIcons.CircleOutline, null, tint = ink(0.35f), modifier = Modifier.size(24.dp))
-                }
-            }
-        }
+            },
+        )
     }
 }
 
@@ -1273,8 +1149,11 @@ private fun FoundRow(
 private fun SkeletonRow() {
     val t = rememberInfiniteTransition(label = "skeleton")
     val a by t.animateFloat(0.05f, 0.12f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a")
-    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(ink(a)))
+    Row(
+        Modifier.fillMaxWidth().clip(SheetCardShape).background(ink(0.06f)).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(52.dp).clip(SheetArtShape).background(ink(a)))
         Column(Modifier.padding(start = 14.dp)) {
             Box(
                 Modifier

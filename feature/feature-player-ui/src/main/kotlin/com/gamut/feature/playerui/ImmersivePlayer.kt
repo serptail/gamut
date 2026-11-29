@@ -391,20 +391,6 @@ internal fun ImmersivePlayerLayer(
                             Modifier.fillMaxWidth().padding(horizontal = edge),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            val album = track?.album.orEmpty()
-                            if (album.isNotBlank()) {
-                                Text(
-                                    text = album,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White.copy(alpha = 0.72f),
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(Modifier.height(14.dp))
-                            }
-
                             Box(Modifier.fillMaxWidth().animateContentSize()) {
                                 if (lyricsOn) {
                                     when {
@@ -696,8 +682,8 @@ private fun ImmersiveLyricsControls(
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(80.dp).bounceTap(onClick = onTogglePlay), contentAlignment = Alignment.Center) {
-                PlayPauseGlyph(isPlaying = isPlaying, loading = loading, iconSize = 56.dp, spinnerSize = 40.dp)
+            Box(Modifier.size(60.dp).bounceTap(onClick = onTogglePlay), contentAlignment = Alignment.Center) {
+                PlayPauseGlyph(isPlaying = isPlaying, loading = loading, iconSize = 42.dp, spinnerSize = 30.dp)
             }
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -909,18 +895,18 @@ private fun ImmersiveTransport(
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(52.dp).bounceTap(onClick = onPrevious), contentAlignment = Alignment.Center) {
-                DepthIcon(TablerIcons.TrackPrev, "Previous", size = 40.dp)
+            Box(Modifier.size(44.dp).bounceTap(onClick = onPrevious), contentAlignment = Alignment.Center) {
+                DepthIcon(TablerIcons.TrackPrev, "Previous", size = 30.dp)
             }
         }
         Spacer(Modifier.width(8.dp))
-        Box(playModifier.size(76.dp).bounceTap(onClick = onTogglePlay), contentAlignment = Alignment.Center) {
-            PlayPauseGlyph(isPlaying = isPlaying, loading = loading, iconSize = 56.dp, spinnerSize = 40.dp)
+        Box(playModifier.size(60.dp).bounceTap(onClick = onTogglePlay), contentAlignment = Alignment.Center) {
+            PlayPauseGlyph(isPlaying = isPlaying, loading = loading, iconSize = 42.dp, spinnerSize = 30.dp)
         }
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(52.dp).bounceTap(onClick = onNext), contentAlignment = Alignment.Center) {
-                DepthIcon(TablerIcons.TrackNext, "Next", size = 40.dp)
+            Box(Modifier.size(44.dp).bounceTap(onClick = onNext), contentAlignment = Alignment.Center) {
+                DepthIcon(TablerIcons.TrackNext, "Next", size = 30.dp)
             }
         }
     }

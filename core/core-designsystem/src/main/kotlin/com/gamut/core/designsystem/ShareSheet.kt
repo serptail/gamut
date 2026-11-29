@@ -261,12 +261,17 @@ private fun ShareSheetContent(
             open(if (app == null) Intent.createChooser(intent, null) else intent.setComponent(app.component))
         }
 
-    GamutSheet(onDismiss = onDismiss, shape = SheetShape) {
+    GamutSheet(onDismiss = onDismiss) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp),
         ) {
+            SheetHeader(
+                title = "Share",
+                subtitle = track.title,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
             Row(
-                Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ModeChip(includeImage, onClick = { includeImage = true }) {
@@ -313,7 +318,7 @@ private fun ShareSheetContent(
                 LinkPreview(track, shareUrl)
             }
 
-            HorizontalDivider(Modifier.padding(top = 16.dp), color = ink(0.1f))
+            SheetSectionLabel("Send to", Modifier.padding(start = 12.dp, top = 20.dp))
 
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
@@ -408,14 +413,15 @@ private fun LinkPreview(
     url: String,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .clip(SheetTileShape)
+            .background(ink(0.07f))
+            .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ArtImage(
-            url = remember(track.artUrl) { squareArtUrl(track.artUrl, 256) },
-            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).thumbnailBorder(RoundedCornerShape(8.dp)),
-            fallback = { Icon(TablerIcons.MusicNote, null, tint = ink(0.5f)) },
-        )
+        SheetCover(remember(track.artUrl) { squareArtUrl(track.artUrl, 256) }, size = 60.dp)
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(track.title, style = MaterialTheme.typography.titleMedium, color = ink(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(

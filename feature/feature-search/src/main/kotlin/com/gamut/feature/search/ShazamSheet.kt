@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,6 +50,14 @@ import com.gamut.core.designsystem.ArtistPickerSheet
 import com.gamut.core.designsystem.CoverPalette
 import com.gamut.core.designsystem.ErrorTick
 import com.gamut.core.designsystem.GamutSheet
+import com.gamut.core.designsystem.SheetActionRow
+import com.gamut.core.designsystem.SheetCard
+import com.gamut.core.designsystem.SheetCover
+import com.gamut.core.designsystem.SheetEmpty
+import com.gamut.core.designsystem.SheetHeader
+import com.gamut.core.designsystem.SheetPill
+import com.gamut.core.designsystem.SheetPrimaryButton
+import com.gamut.core.designsystem.sheetContent
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.R
 import com.gamut.core.designsystem.ShareSheet
@@ -191,7 +200,7 @@ private fun ListeningContent(
             color = ink(0.6f),
             modifier = Modifier.padding(top = 4.dp),
         )
-        TextButton(onClick = onCancel, modifier = Modifier.padding(top = 12.dp).bounceOnTouch()) { Text("Cancel", color = ink(0.8f)) }
+        SheetPill(TablerIcons.Close, "Cancel", onCancel, Modifier.padding(top = 16.dp))
     }
 }
 
@@ -203,29 +212,9 @@ private fun MessageContent(
     action: String,
     onAction: () -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, null, tint = ink(0.9f), modifier = Modifier.size(34.dp))
-        Spacer(Modifier.height(12.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge, color = ink(), textAlign = TextAlign.Center)
-        Text(
-            message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = ink(0.6f),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
-        )
-        Box(
-            Modifier
-                .pressScale(onClick = onAction)
-                .height(48.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(ink())
-                .padding(horizontal = 28.dp),
-            contentAlignment = Alignment.Center,
-        ) { Text(action, style = MaterialTheme.typography.labelLarge, color = LocalCoverPalette.current.base) }
+    Column(Modifier.sheetContent(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SheetEmpty(icon = icon, title = title, body = message)
+        SheetPrimaryButton(action, onAction)
     }
 }
 
@@ -248,48 +237,20 @@ private fun FoundContent(
     var artistPickOpen by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
 
-    Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(
-                model = track.albumArtUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(104.dp).clip(RoundedCornerShape(14.dp)).background(ink(0.08f)).thumbnailBorder(RoundedCornerShape(14.dp)),
-            )
-            Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                Text(
-                    track.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = ink(),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    track.artist,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = ink(0.75f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                track.album?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = ink(0.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.sheetContent(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SheetHeader(
+            title = track.title,
+            subtitle = track.artist,
+            eyebrow = track.album,
+            card = true,
+            leading = { SheetCover(track.albumArtUrl, size = 96.dp) },
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SheetPrimaryButton("Play", { onPlay(track) }, Modifier.weight(1f), icon = TablerIcons.Play)
+            Spacer(Modifier.width(10.dp))
             Box(
                 Modifier
-                    .weight(1f)
-                    .pressScale(onClick = { onPlay(track) })
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(ink()),
-                contentAlignment = Alignment.Center,
-            ) { Text("Play", style = MaterialTheme.typography.labelLarge, color = LocalCoverPalette.current.base) }
-            Spacer(Modifier.width(12.dp))
-            Box(
-                Modifier
-                    .size(48.dp)
+                    .size(56.dp)
                     .pressScale(
                         onClick = {
                             note = null
@@ -308,27 +269,26 @@ private fun FoundContent(
                     modifier = Modifier.size(24.dp),
                 )
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(10.dp))
             Box(
                 Modifier
-                    .size(48.dp)
+                    .size(56.dp)
                     .pressScale(onClick = { actionsOpen = true }, scaleDown = 0.88f)
                     .clip(CircleShape)
                     .background(ink(0.12f)),
                 contentAlignment = Alignment.Center,
             ) { Icon(TablerIcons.Dots, "More", tint = ink(), modifier = Modifier.size(24.dp)) }
         }
-        note?.let { message ->
-            Text(
-                message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = ink(0.6f),
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+        SheetCard {
+            SheetActionRow(
+                icon = TablerIcons.Playlist,
+                label = "Add to queue",
+                subtitle = note,
+                onClick = {
+                    onAddToQueue(track)
+                    note = "Added to the queue"
+                },
             )
-        }
-        ActionRow("Add to queue") {
-            onAddToQueue(track)
-            note = "Added to the queue"
         }
     }
 
@@ -383,23 +343,4 @@ private fun FoundContent(
     if (shareOpen) {
         ShareSheet(title = track.title, artist = track.artist, artUrl = track.albumArtUrl, onDismiss = { shareOpen = false })
     }
-}
-
-@Composable
-private fun ActionRow(
-    label: String,
-    onClick: () -> Unit,
-) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.bodyLarge,
-        color = ink(),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .pressScale(onClick = onClick, scaleDown = 0.98f)
-                .padding(horizontal = 24.dp, vertical = 14.dp),
-    )
 }

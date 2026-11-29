@@ -1,5 +1,8 @@
 package com.gamut.onboarding.importer
 
+import com.gamut.core.designsystem.SheetCardShape
+import com.gamut.core.designsystem.SheetPrimaryButton
+import com.gamut.core.designsystem.TablerIcons
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -205,10 +208,11 @@ private fun LinkImportSheet(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            ImportButton(
-                label = if (count > 1) "Import $count links" else "Import",
-                enabled = count > 0 && !busy,
+            SheetPrimaryButton(
+                text = if (count > 1) "Import $count links" else "Import",
                 onClick = { onImport(text) },
+                icon = TablerIcons.PackageImport,
+                enabled = count > 0 && !busy,
             )
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { footer() }
@@ -222,11 +226,11 @@ private fun LinkField(
     onChange: (String) -> Unit,
     placeholder: String,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = SheetCardShape
     Box(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 96.dp)
+            .heightIn(min = 104.dp)
             .clip(shape)
             .background(ink(0.08f))
             .padding(16.dp),
@@ -242,31 +246,6 @@ private fun LinkField(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Default),
             maxLines = 5,
             modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-@Composable
-private fun ImportButton(
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val onPrimary = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(54.dp)
-            .clip(CircleShape)
-            .background(ink(if (enabled) 0.95f else 0.12f))
-            .bounceClickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = if (enabled) onPrimary else ink(0.4f),
-            maxLines = 1,
         )
     }
 }

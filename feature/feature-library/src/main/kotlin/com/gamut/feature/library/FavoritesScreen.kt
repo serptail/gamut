@@ -1,5 +1,13 @@
 package com.gamut.feature.library
 
+import com.gamut.core.designsystem.SheetActionRow
+import com.gamut.core.designsystem.SheetArtShape
+import com.gamut.core.designsystem.SheetCard
+import com.gamut.core.designsystem.SheetCardDivider
+import com.gamut.core.designsystem.SheetHeader
+import com.gamut.core.designsystem.SheetPill
+import com.gamut.core.designsystem.SheetPrimaryButton
+import com.gamut.core.designsystem.sheetContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -1089,82 +1097,62 @@ private fun TrackActionsSheet(
         }
     }
 
-    GamutSheet(
-        onDismiss = onDismiss,
-        sheetState = sheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = ink(0.3f)) },
-        scrollable = true,
-    ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BadgedCover(local = track.isLocal) {
-                    CoverImage(track.albumArtUrl.orEmpty(), Modifier.size(52.dp).softCover(RoundedCornerShape(12.dp)))
-                }
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ExplicitMark(track.isExplicit, ink(0.6f))
-                        Text(
-                            track.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = ink(),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+    GamutSheet(onDismiss = onDismiss, sheetState = sheetState, scrollable = true) {
+        Column(Modifier.sheetContent(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SheetHeader(
+                title = track.title,
+                subtitle = track.artist,
+                eyebrow = if (track.isExplicit == true) "Explicit" else null,
+                card = true,
+                leading = {
+                    BadgedCover(local = track.isLocal) {
+                        CoverImage(track.albumArtUrl.orEmpty(), Modifier.size(64.dp).softCover(SheetArtShape))
+                    }
+                },
+            )
+            SheetPrimaryButton("Play", { close(onPlay) }, icon = TablerIcons.Play)
+
+            val downloadable = !track.isLocal && (downloadState == DownloadState.Done || downloadState == null || downloadState is DownloadState.Failed)
+            if (downloadable || onAddToPlaylist != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (downloadable) {
+                        val done = downloadState == DownloadState.Done
+                        SheetPill(
+                            icon = if (done) TablerIcons.CircleCheck else TablerIcons.CircleArrowDown,
+                            label = if (done) "Remove download" else "Download",
+                            onClick = { close(if (done) onRemoveDownload else onDownload) },
+                            modifier = Modifier.weight(1f),
+                            status = if (done) "Available offline" else null,
                         )
                     }
-                    Text(
-                        track.artist,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = ink(0.6f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (onAddToPlaylist != null) {
+                        SheetPill(TablerIcons.Plus, "Add to playlist", { close(onAddToPlaylist) }, Modifier.weight(1f))
+                    }
                 }
             }
-
-            SheetAction("Play", TablerIcons.PlayRegular) { close(onPlay) }
-            if (!track.isLocal) {
-                when (downloadState) {
-                    DownloadState.Done -> SheetAction("Remove download", TablerIcons.CircleCheck) { close(onRemoveDownload) }
-                    null, is DownloadState.Failed -> SheetAction("Download", TablerIcons.CircleArrowDown) { close(onDownload) }
-                    else -> Unit
-                }
+            SheetCard {
+                SheetActionRow(
+                    icon = TablerIcons.User,
+                    label = if (splitArtists(track.artist).size > 1) "Go to artist\u2026" else "Go to artist",
+                    onClick = { close(onGoToArtist) },
+                )
+                SheetCardDivider()
+                SheetActionRow(TablerIcons.Share, "Share", { close(onShare) })
             }
-            SheetAction(
-                if (splitArtists(track.artist).size > 1) "Go to artist\u2026" else "Go to artist",
-                TablerIcons.User,
-            ) { close(onGoToArtist) }
-            SheetAction("Share", TablerIcons.Share) { close(onShare) }
-            if (onAddToPlaylist != null) {
-                SheetAction("Add to playlist", TablerIcons.Plus) { close(onAddToPlaylist) }
-            }
-            Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp).height(0.5.dp).background(ink(0.1f)))
-            SheetAction("Remove from favorites", TablerIcons.Trash, SheetDestructive) {
-                close {
-                    onRemove()
-                    notifier.success("Removed from favorites")
-                }
+            SheetCard {
+                SheetActionRow(
+                    icon = TablerIcons.Trash,
+                    label = "Remove from favorites",
+                    onClick = {
+                        close {
+                            onRemove()
+                            notifier.success("Removed from favorites")
+                        }
+                    },
+                    danger = true,
+                )
             }
         }
-    }
-}
-
-@Composable
-private fun SheetAction(
-    label: String,
-    icon: ImageVector,
-    tint: Color = ink(),
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().pressScale(onClick = onClick, scaleDown = 0.98f).padding(horizontal = 24.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = tint, modifier = Modifier.padding(start = 16.dp))
     }
 }
 

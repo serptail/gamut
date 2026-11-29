@@ -1,24 +1,23 @@
 package com.gamut.feature.playerui
 
 import android.os.SystemClock
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.gamut.core.designsystem.GamutSheet
-import com.gamut.core.designsystem.bounceClickable
-import com.gamut.core.designsystem.ink
+import com.gamut.core.designsystem.SheetBadge
+import com.gamut.core.designsystem.SheetChip
+import com.gamut.core.designsystem.SheetHeader
+import com.gamut.core.designsystem.SheetPill
+import com.gamut.core.designsystem.TablerIcons
+import com.gamut.core.designsystem.sheetContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -65,41 +64,33 @@ internal fun SleepTimerSheet(
     onDismiss: () -> Unit,
 ) {
     val endsAt by SleepTimer.endsAt.collectAsState()
-    GamutSheet(
-        onDismiss = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        scrollable = true,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 16.dp),
-        ) {
-            Text("Sleep timer", style = MaterialTheme.typography.titleLarge, color = ink())
-            endsAt?.let { end ->
-                val left = ((end - SystemClock.elapsedRealtime()) / 60_000L + 1).coerceAtLeast(1)
-                Spacer(Modifier.height(4.dp))
-                Text("Playback pauses in about $left min", color = ink(0.6f), style = MaterialTheme.typography.bodyMedium)
-            }
-            Spacer(Modifier.height(8.dp))
-            listOf(5, 10, 15, 30, 45, 60).forEach { m ->
-                Text(
-                    "$m minutes",
-                    color = ink(),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.fillMaxWidth().bounceClickable { onPick(m) }.padding(vertical = 14.dp),
-                )
+    val left = endsAt?.let { ((it - SystemClock.elapsedRealtime()) / 60_000L + 1).coerceAtLeast(1) }
+    GamutSheet(onDismiss = onDismiss, scrollable = true) {
+        Column(Modifier.sheetContent(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SheetHeader(
+                title = "Sleep timer",
+                subtitle = left?.let { "Playback pauses in about $it min" } ?: "Pause playback after a while",
+                card = left != null,
+                leading = if (left != null) ({ SheetBadge(TablerIcons.Timer, size = 48.dp) }) else null,
+            )
+            SleepLengths.chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { m ->
+                        SheetChip(
+                            label = "$m",
+                            caption = "min",
+                            selected = false,
+                            onClick = { onPick(m) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
             if (endsAt != null) {
-                Text(
-                    "Turn off timer",
-                    color = ink(0.7f),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.fillMaxWidth().bounceClickable(onClick = onTurnOff).padding(vertical = 14.dp),
-                )
+                SheetPill(TablerIcons.Close, "Turn off timer", onTurnOff, Modifier.fillMaxWidth())
             }
         }
     }
 }
+
+private val SleepLengths = listOf(5, 10, 15, 30, 45, 60)

@@ -149,7 +149,11 @@ class AppleCatalogRepository
                     .filter { TextMatch.norm(it.name) == wanted }
                     .sortedByDescending { it.nbFan }
             val known = appleAlbumTitles.map { TextMatch.norm(it) }.filter { it.isNotBlank() }
-            if (known.isEmpty()) return candidates.singleOrNull()
+            if (known.isEmpty()) {
+                val first = candidates.firstOrNull() ?: return null
+                val next = candidates.getOrNull(1)
+                return first.takeIf { next == null || (first.nbFan ?: 0L) >= (next.nbFan ?: 0L) * 5 }
+            }
             for (candidate in candidates.take(3)) {
                 val theirs = deezer.artistAlbumTitles(candidate.id).data.map { TextMatch.norm(it.title) }
                 if (theirs.any { t -> t.isNotBlank() && known.any { k -> sameAlbum(t, k) } }) return candidate

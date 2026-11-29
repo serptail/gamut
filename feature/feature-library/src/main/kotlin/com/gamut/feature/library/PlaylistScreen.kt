@@ -1,5 +1,18 @@
 package com.gamut.feature.library
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.gamut.core.designsystem.SheetActionRow
+import com.gamut.core.designsystem.SheetArtShape
+import com.gamut.core.designsystem.SheetCard
+import com.gamut.core.designsystem.SheetCardDivider
+import com.gamut.core.designsystem.SheetCover
+import com.gamut.core.designsystem.SheetHeader
+import com.gamut.core.designsystem.SheetPill
+import com.gamut.core.designsystem.SheetPrimaryButton
+import com.gamut.core.designsystem.SheetSectionLabel
+import com.gamut.core.designsystem.SheetTile
+import com.gamut.core.designsystem.sheetContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -28,7 +41,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -643,78 +655,72 @@ fun PlaylistScreen(
 
         if (sheet == PlaylistSheet.Options) {
             val state = rememberModalBottomSheetState()
-            GamutSheet(
-                onDismiss = { sheet = PlaylistSheet.None },
-                sheetState = state,
-                dragHandle = { BottomSheetDefaults.DragHandle(color = ink(0.3f)) },
-                scrollable = true,
-            ) {
-                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (coverUrl.isNullOrBlank()) {
-                            Box(
-                                Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(sheetInk(0.08f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(TablerIcons.Vinyl, null, tint = sheetInk(0.6f), modifier = Modifier.size(24.dp))
+            GamutSheet(onDismiss = { sheet = PlaylistSheet.None }, sheetState = state, scrollable = true) {
+                Column(Modifier.sheetContent(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SheetHeader(
+                        title = name,
+                        subtitle = plural(songs.size, "song"),
+                        card = true,
+                        leading = {
+                            if (coverUrl.isNullOrBlank()) {
+                                SheetCover(null, size = 64.dp, fallbackIcon = TablerIcons.Vinyl)
+                            } else {
+                                CoverImage(
+                                    remember(coverUrl) { resolveCoverUrl(coverUrl, 160) },
+                                    Modifier.size(64.dp).clip(SheetArtShape).thumbnailBorder(SheetArtShape),
+                                )
                             }
-                        } else {
-                            CoverImage(
-                                remember(coverUrl) { resolveCoverUrl(coverUrl, 160) },
-                                Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).thumbnailBorder(RoundedCornerShape(10.dp)),
-                            )
-                        }
-                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                            Text(
-                                name,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = sheetInk(),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(plural(songs.size, "song"), style = MaterialTheme.typography.bodyMedium, color = sheetInk(0.6f))
-                        }
-                    }
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp)
-                            .height(1.dp)
-                            .background(sheetInk(0.10f)),
+                        },
                     )
-                    SheetAction(TablerIcons.Pencil, "Edit playlist") { closeSheet(state) { startEdit() } }
-                    if (songs.isNotEmpty()) {
-                        SheetAction(TablerIcons.RowInsertTop, "Manage playlist") {
-                            closeSheet(state) {
-                                showManage =
-                                    true
-                            }
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SheetTile(
+                            icon = TablerIcons.Pencil,
+                            label = "Edit playlist",
+                            onClick = { closeSheet(state) { startEdit() } },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                        if (songs.isNotEmpty()) {
+                            SheetTile(
+                                icon = TablerIcons.RowInsertTop,
+                                label = "Manage playlist",
+                                onClick = { closeSheet(state) { showManage = true } },
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                            )
                         }
                     }
-                    SheetAction(TablerIcons.Photo, "Change cover art") {
-                        pickQuickCover()
-                        closeSheet(state)
+                    SheetCard {
+                        SheetActionRow(
+                            icon = TablerIcons.Photo,
+                            label = "Change cover art",
+                            onClick = {
+                                pickQuickCover()
+                                closeSheet(state)
+                            },
+                        )
+                        if (streamedDownloaded > 0) {
+                            SheetCardDivider()
+                            SheetActionRow(
+                                icon = TablerIcons.Close,
+                                label = "Remove downloads",
+                                onClick = { closeSheet(state) { confirmRemoveDownloads = true } },
+                            )
+                        }
                     }
-                    if (streamedDownloaded >
-                        0
-                    ) {
-                        SheetAction(TablerIcons.Close, "Remove downloads") { closeSheet(state) { confirmRemoveDownloads = true } }
+                    SheetCard {
+                        SheetActionRow(
+                            icon = TablerIcons.Trash,
+                            label = "Delete playlist",
+                            onClick = { closeSheet(state) { confirmDelete = true } },
+                            danger = true,
+                        )
                     }
-                    SheetAction(TablerIcons.Trash, "Delete playlist", danger = true) { closeSheet(state) { confirmDelete = true } }
                 }
             }
         }
 
         if (sheet == PlaylistSheet.Edit) {
             val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-            GamutSheet(
-                onDismiss = { sheet = PlaylistSheet.None },
-                sheetState = state,
-                dragHandle = { BottomSheetDefaults.DragHandle(color = ink(0.3f)) },
-            ) {
+            GamutSheet(onDismiss = { sheet = PlaylistSheet.None }, sheetState = state) {
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -724,12 +730,7 @@ fun PlaylistScreen(
                         .padding(bottom = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
-                        "Edit playlist",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = sheetInk(),
-                        modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
-                    )
+                    SheetHeader(title = "Edit playlist", modifier = Modifier.padding(bottom = 16.dp))
                     val shownCover = draftCover ?: songs.lastOrNull()?.albumArtUrl
                     Box(Modifier.size(150.dp).pressScale(onClick = pickDraftCover)) {
                         if (shownCover.isNullOrBlank()) {
@@ -797,19 +798,21 @@ fun PlaylistScreen(
                         Spacer(Modifier.height(10.dp))
                         Box(Modifier.fillMaxWidth().height(1.dp).background(sheetInk(0.25f)))
                     }
-                    Text(
+                    SheetSectionLabel(
                         "Tags",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = sheetInk(),
                         modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 10.dp),
                     )
                     TagsEditor(tags = draftTags, onChange = {
                         draftTags.clear()
                         draftTags.addAll(it)
                     })
-                    Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SheetButton("Cancel", filled = false, enabled = true) { closeSheet(state) }
-                        SheetButton("Save", filled = true, enabled = draftName.isNotBlank()) { saveEdit() }
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SheetPill(TablerIcons.Close, "Cancel", { closeSheet(state) }, Modifier.height(56.dp))
+                        SheetPrimaryButton("Save", { saveEdit() }, Modifier.weight(1f), enabled = draftName.isNotBlank())
                     }
                 }
             }
@@ -1728,50 +1731,6 @@ private fun PanelAction(
     ) {
         Icon(icon, null, tint = ink(0.85f * alpha), modifier = Modifier.size(22.dp))
         Text(label, style = MaterialTheme.typography.titleMedium, color = ink(alpha), modifier = Modifier.padding(start = 16.dp))
-    }
-}
-
-@Composable
-private fun SheetAction(
-    icon: ImageVector,
-    label: String,
-    danger: Boolean = false,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .pressScale(onClick = onClick, scaleDown = 0.98f)
-            .padding(horizontal = 24.dp, vertical = 15.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = if (danger) DangerColor else sheetInk(0.85f), modifier = Modifier.size(20.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.titleMedium,
-            color = if (danger) DangerColor else sheetInk(),
-            modifier = Modifier.padding(start = 18.dp),
-        )
-    }
-}
-
-@Composable
-private fun SheetButton(
-    label: String,
-    filled: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val content = if (filled) LocalCoverPalette.current.base else ink()
-    Box(
-        Modifier
-            .then(if (enabled) Modifier.pressScale(onClick = onClick) else Modifier)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.35f }
-            .background(if (filled) sheetInk() else sheetInk(0.10f), PillShape)
-            .padding(horizontal = 30.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = MaterialTheme.typography.titleMedium, color = content)
     }
 }
 

@@ -26,7 +26,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,6 +59,9 @@ import com.gamut.core.designsystem.BounceDefaults
 import com.gamut.core.designsystem.CoverPalette
 import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.GamutSheet
+import com.gamut.core.designsystem.SheetCard
+import com.gamut.core.designsystem.SheetHeader
+import com.gamut.core.designsystem.sheetContent
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.focusRing
@@ -95,49 +97,41 @@ internal fun ModSheet(
     onDismiss: () -> Unit,
 ) {
     val state by ModController.state.collectAsState()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    GamutSheet(onDismiss = onDismiss, sheetState = sheetState) {
+    GamutSheet(onDismiss = onDismiss) {
         val tone = readableAccent(accent)
         Column(
-            Modifier
-                .softResize()
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 16.dp),
+            Modifier.softResize().sheetContent().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Mod", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = ink())
-                    Text(
-                        when (state.preset) {
-                            ModPreset.ORIGINAL -> "Pick a mod to reshape the sound"
-                            ModPreset.CUSTOM -> "Custom mix"
-                            else -> "${state.preset.label} \u00B7 ${presetHint(state.preset)}"
-                        },
-                        fontSize = 13.sp,
-                        color = ink(0.55f),
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                if (state.preset != ModPreset.ORIGINAL && state.settings != state.preset.defaults()) {
-                    Text(
-                        "Reset",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = tone,
-                        modifier =
-                            Modifier
-                                .clip(RoundedCornerShape(50))
-                                .border(1.dp, tone.copy(alpha = 0.6f), RoundedCornerShape(50))
-                                .bounceTap(onClick = ModController::reset)
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.height(16.dp))
+            SheetHeader(
+                title = "Mod",
+                subtitle =
+                    when (state.preset) {
+                        ModPreset.ORIGINAL -> "Pick a mod to reshape the sound"
+                        ModPreset.CUSTOM -> "Custom mix"
+                        else -> "${state.preset.label} \u00B7 ${presetHint(state.preset)}"
+                    },
+                trailing =
+                    if (state.preset != ModPreset.ORIGINAL && state.settings != state.preset.defaults()) {
+                        {
+                            Text(
+                                "Reset",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = tone,
+                                modifier =
+                                    Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .border(1.dp, tone.copy(alpha = 0.6f), RoundedCornerShape(50))
+                                        .bounceTap(onClick = ModController::reset)
+                                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+            )
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ModPreset.entries.chunked(3).forEach { rowPresets ->
@@ -157,16 +151,10 @@ internal fun ModSheet(
 
             val controls = ModControl.entries.filter { it in state.preset.controls }
             if (controls.isNotEmpty()) {
-                Spacer(Modifier.height(20.dp))
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(ink(0.06f))
-                        .border(1.dp, ink(0.06f), RoundedCornerShape(20.dp))
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                ) {
-                    controls.forEach { ControlRow(it, state.settings, tone) }
+                SheetCard {
+                    Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
+                        controls.forEach { ControlRow(it, state.settings, tone) }
+                    }
                 }
             }
         }

@@ -48,6 +48,9 @@ import androidx.compose.ui.unit.sp
 import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.ExplicitMark
 import com.gamut.core.designsystem.GamutSheet
+import com.gamut.core.designsystem.SheetEmpty
+import com.gamut.core.designsystem.SheetPrimaryButton
+import com.gamut.core.designsystem.SheetSectionLabel
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.ink
@@ -88,11 +91,11 @@ internal fun StationPreviewSheet(
             }
     }
 
-    GamutSheet(onDismiss = onDismiss, shape = SheetShape) {
+    GamutSheet(onDismiss = onDismiss) {
         val loaded = tracks
         LazyColumn(
             modifier = Modifier.fillMaxWidth().heightIn(max = 640.dp),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 12.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp),
         ) {
             item(key = "cover") { PreviewCover(item, cardIndex) }
             item(key = "actions") {
@@ -106,11 +109,9 @@ internal fun StationPreviewSheet(
                 )
             }
             item(key = "label") {
-                Text(
+                SheetSectionLabel(
                     "In this ${if (StationId.kindOf(item.id) == StationId.MOOD) "mood" else "station"}",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp),
-                    color = ink(0.55f),
-                    modifier = Modifier.padding(top = 22.dp, bottom = 6.dp, start = 4.dp),
+                    modifier = Modifier.padding(top = 18.dp, bottom = 4.dp),
                 )
             }
             when {
@@ -120,11 +121,10 @@ internal fun StationPreviewSheet(
 
                 failed -> {
                     item(key = "failed") {
-                        Text(
-                            "Couldn’t load the songs. Check your connection and try again.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = ink(0.6f),
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
+                        SheetEmpty(
+                            icon = TablerIcons.Refresh,
+                            title = "Couldn\u2019t load the songs",
+                            body = "Check your connection and try again.",
                         )
                     }
                 }
@@ -179,22 +179,8 @@ private fun PreviewActions(
     onAddToFavorites: () -> Unit,
     onAddToPlaylist: () -> Unit,
 ) {
-    val onPill = LocalCoverPalette.current.base
     Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier
-                .weight(1f)
-                .height(52.dp)
-                .clip(CircleShape)
-                .background(ink(if (enabled) 1f else 0.4f))
-                .bounceClick { if (enabled) onPlay() },
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(TablerIcons.Play, null, tint = onPill, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Play", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = onPill)
-        }
+        SheetPrimaryButton("Play", { onPlay() }, Modifier.weight(1f), icon = TablerIcons.Play, enabled = enabled)
         Spacer(Modifier.width(10.dp))
         RoundAction(TablerIcons.Heart, "Add songs to favorites", enabled && !busy, busy, onAddToFavorites)
         Spacer(Modifier.width(10.dp))
@@ -212,9 +198,9 @@ private fun RoundAction(
 ) {
     Box(
         Modifier
-            .size(52.dp)
+            .size(56.dp)
             .clip(CircleShape)
-            .background(ink(0.08f))
+            .background(ink(0.12f))
             .bounceClick { if (enabled) onClick() },
         contentAlignment = Alignment.Center,
     ) {

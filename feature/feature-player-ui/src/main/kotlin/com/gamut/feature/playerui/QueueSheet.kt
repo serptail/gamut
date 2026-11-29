@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,12 +21,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,20 +48,21 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import coil.compose.AsyncImage
 import com.gamut.core.designsystem.ExplicitMark
 import com.gamut.core.designsystem.GamutSheet
 import com.gamut.core.designsystem.LocalCoverPalette
+import com.gamut.core.designsystem.SheetCover
+import com.gamut.core.designsystem.SheetEmpty
+import com.gamut.core.designsystem.SheetHeader
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.ink
-import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.core.model.QueueState
 import com.gamut.core.model.Track
 
@@ -85,13 +87,12 @@ private fun entriesOf(queue: QueueState): List<QueueEntry> {
 @Composable
 internal fun QueueSheet(
     queue: QueueState,
-    accent: Color,
+    @Suppress("UNUSED_PARAMETER") accent: Color,
     onDismiss: () -> Unit,
     onPlay: (Int) -> Unit,
     onRemove: (Int) -> Unit,
     onMove: (from: Int, to: Int) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptics = LocalHapticFeedback.current
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = queue.currentIndex.coerceAtLeast(0))
 
@@ -163,34 +164,32 @@ internal fun QueueSheet(
         }
     }
 
-    GamutSheet(onDismiss = onDismiss, sheetState = sheetState) {
-        Text(
-            text = "Up next",
-            style = MaterialTheme.typography.titleLarge,
-            color = ink(),
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+    GamutSheet(onDismiss = onDismiss) {
+        SheetHeader(
+            title = "Up next",
+            subtitle =
+                if (queue.tracks.isEmpty()) {
+                    null
+                } else {
+                    val n = queue.tracks.size
+                    (if (n == 1) "1 song" else "$n songs") + " \u00B7 drag the handle to reorder"
+                },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
         if (queue.tracks.isEmpty()) {
-            Text(
-                text = "The queue is empty",
-                style = MaterialTheme.typography.bodyMedium,
-                color = ink(0.6f),
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
+            SheetEmpty(
+                icon = TablerIcons.Playlist,
+                title = "The queue is empty",
+                body = "Songs you play next or add to the queue show up here.",
+                modifier = Modifier.navigationBarsPadding(),
             )
             return@GamutSheet
         }
-        Text(
-            text = "Tap a song to play it \u00B7 drag the handle to reorder",
-            style = MaterialTheme.typography.bodyMedium,
-            color = ink(0.6f),
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
-        )
         LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 32.dp)) {
             itemsIndexed(draft, key = { _, entry -> entry.key }) { index, entry ->
                 val dragging = draggingKey == entry.key
                 QueueRow(
                     entry = entry,
-                    accent = accent,
                     dragging = dragging,
                     modifier =
                         if (dragging) {
@@ -231,7 +230,6 @@ internal fun QueueSheet(
 @Composable
 private fun QueueRow(
     entry: QueueEntry,
-    accent: Color,
     dragging: Boolean,
     modifier: Modifier,
     onPlay: () -> Unit,
@@ -245,17 +243,24 @@ private fun QueueRow(
     val start by rememberUpdatedState(onDragStart)
     val dragBy by rememberUpdatedState(onDrag)
     val end by rememberUpdatedState(onDragEnd)
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(22.dp)
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 10.dp, vertical = 2.dp)
             .graphicsLayer {
                 val s = if (dragging) 1.03f else 1f
                 scaleX = s
                 scaleY = s
             }.shadow(if (dragging) 10.dp else 0.dp, shape)
-            .background(if (dragging) lerp(LocalCoverPalette.current.base, ink(), 0.12f) else Color.Transparent, shape),
+            .background(
+                when {
+                    dragging -> lerp(LocalCoverPalette.current.base, ink(), 0.12f)
+                    isCurrent -> ink(0.1f)
+                    else -> Color.Transparent
+                },
+                shape,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -265,21 +270,24 @@ private fun QueueRow(
                 .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AsyncImage(
-                model = track.albumArtUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).thumbnailBorder(RoundedCornerShape(8.dp)),
-            )
+            SheetCover(track.albumArtUrl, size = 52.dp, shape = RoundedCornerShape(14.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                if (isCurrent) {
+                    Text(
+                        "NOW PLAYING",
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 1.sp,
+                        color = ink(0.55f),
+                    )
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ExplicitMark(track.isExplicit, ink(0.6f))
                     Text(
                         text = track.title,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isCurrent) accent else ink(),
+                        color = ink(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -296,10 +304,10 @@ private fun QueueRow(
         }
         if (!isCurrent) {
             Box(
-                Modifier.size(40.dp).bounceClickable { onRemove() },
+                Modifier.size(44.dp).clip(CircleShape).bounceClickable { onRemove() },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(TablerIcons.Close, "Remove from queue", tint = ink(0.6f), modifier = Modifier.size(20.dp))
+                Icon(TablerIcons.Close, "Remove from queue", tint = ink(0.55f), modifier = Modifier.size(20.dp))
             }
         }
         Box(
