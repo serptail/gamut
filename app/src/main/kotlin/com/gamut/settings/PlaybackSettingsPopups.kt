@@ -8,14 +8,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -90,11 +87,11 @@ internal fun PopupAction(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.35f)
             .then(if (enabled) Modifier.pressScale(onClick = onClick, scaleDown = 0.98f) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = GroupedRowInset, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(14.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(GroupedIconSize))
+        Spacer(Modifier.width(GroupedIconGap))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = tint)
             if (subtitle != null) {
@@ -109,7 +106,7 @@ internal fun InfoLine(
     label: String,
     value: String,
 ) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = GroupedRowInset, vertical = 12.dp), verticalAlignment = Alignment.Top) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = ink(0.55f))
         Spacer(Modifier.width(16.dp))
         Text(
@@ -117,8 +114,6 @@ internal fun InfoLine(
             style = MaterialTheme.typography.bodyMedium,
             color = ink(),
             textAlign = TextAlign.End,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
     }
@@ -164,11 +159,6 @@ internal fun QuickPicks(
 @Composable
 private fun onInkColor(): Color =
     if (com.gamut.core.designsystem.LocalCoverPalette.current.isLight) Color.White else Color.Black
-
-@Composable
-private fun PopupScroll(content: @Composable () -> Unit) {
-    Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) { content() }
-}
 
 @Composable
 internal fun PreloadDialog(
@@ -255,7 +245,7 @@ internal fun BitPerfectDialog(
         onDismiss = onDismiss,
         dismissLabel = null,
     ) {
-        PopupScroll {
+        Column {
             BitPerfectMode.entries.forEach { m ->
                 PopupOption(
                     title = m.label,
@@ -315,7 +305,7 @@ internal fun PipelineDialog(
         onDismiss = onDismiss,
         dismissLabel = null,
     ) {
-        PopupScroll {
+        Column {
             SoftCard {
                 rows.forEachIndexed { i, (k, v) ->
                     if (i > 0) SoftDivider()
@@ -345,7 +335,7 @@ internal fun SourceDialog(
         onDismiss = onDismiss,
         dismissLabel = null,
     ) {
-        PopupScroll {
+        Column {
             SoftCard {
                 InfoLine("Type", kindLabel)
                 SoftDivider()

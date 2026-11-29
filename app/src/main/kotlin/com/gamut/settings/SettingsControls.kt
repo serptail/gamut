@@ -4,13 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,11 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Bold
-import com.adamglin.phosphoricons.bold.Check
 import com.gamut.core.designsystem.ink
-import com.gamut.core.designsystem.pressScale
 
 @Composable
 fun SwitchCell(
@@ -85,10 +76,11 @@ fun SliderCell(
                 title,
                 style = MaterialTheme.typography.titleMedium,
                 color = ink(),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            Spacer(Modifier.width(10.dp))
             Text(valueLabel, style = MaterialTheme.typography.bodyMedium, color = ink(0.55f), maxLines = 1)
         }
         if (subtitle != null) {
@@ -122,29 +114,16 @@ fun <T> GamutChoiceDialog(
         body = note,
     ) {
         val close = LocalDialogDismiss.current
-        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-            choices.forEach { choice ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .pressScale(onClick = {
-                            onSelect(choice.value)
-                            close()
-                        }, scaleDown = 0.98f)
-                        .padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(choice.label, style = MaterialTheme.typography.titleMedium, color = ink())
-                        if (choice.hint != null) {
-                            Text(choice.hint, style = MaterialTheme.typography.bodyMedium, color = ink(0.55f))
-                        }
-                    }
-                    if (choice.value == selected) {
-                        Icon(PhosphorIcons.Bold.Check, null, tint = ink(), modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
+        choices.forEach { choice ->
+            PopupOption(
+                title = choice.label,
+                subtitle = choice.hint,
+                selected = choice.value == selected,
+                onClick = {
+                    onSelect(choice.value)
+                    close()
+                },
+            )
         }
     }
 }

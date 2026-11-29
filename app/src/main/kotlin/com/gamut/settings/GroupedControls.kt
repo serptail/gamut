@@ -40,13 +40,13 @@ private fun GroupedLead(
         Icon(icon, null, tint = ink(0.9f), modifier = Modifier.size(GroupedIconSize))
         Spacer(Modifier.width(GroupedIconGap))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = ink(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = ink(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) {
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = ink(0.55f),
-                    maxLines = 2,
+                    maxLines = SubtitleMaxLines,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 1.dp),
                 )
@@ -54,7 +54,7 @@ private fun GroupedLead(
         }
         if (value != null) {
             Spacer(Modifier.width(10.dp))
-            Text(value, style = MaterialTheme.typography.bodyLarge, color = ink(0.5f), maxLines = 1)
+            GroupedValue(value)
         }
     }
 }

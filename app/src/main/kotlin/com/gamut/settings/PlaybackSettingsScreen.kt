@@ -4,10 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -112,25 +109,23 @@ private fun BandEditorDialog(
         onDismiss = onDismiss,
         dismissLabel = null,
     ) {
-        Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
-            bands.forEachIndexed { i, b ->
-                Text("Band ${i + 1}", style = MaterialTheme.typography.titleMedium, color = ink(), modifier = Modifier.padding(top = 14.dp))
-                Column(Modifier.padding(top = 4.dp)) {
-                    SliderCell(
-                        title = "Frequency",
-                        valueLabel = hzLabel(b.freqHz.roundToInt()),
-                        value = ln(b.freqHz),
-                        range = LnMinHz..LnMaxHz,
-                        onChange = { sound.setBandFreq(i, exp(it).roundToInt().toFloat()) },
-                    )
-                    SliderCell(
-                        title = if (b.type == BandType.PEAK) "Q" else "Steepness",
-                        valueLabel = String.format(Locale.US, "%.2f", b.q),
-                        value = b.q,
-                        range = 0.3f..8f,
-                        onChange = { sound.setBandQ(i, (it * 20).roundToInt() / 20f) },
-                    )
-                }
+        bands.forEachIndexed { i, b ->
+            Text("Band ${i + 1}", style = MaterialTheme.typography.titleMedium, color = ink(), modifier = Modifier.padding(top = 14.dp))
+            Column(Modifier.padding(top = 4.dp)) {
+                SliderCell(
+                    title = "Frequency",
+                    valueLabel = hzLabel(b.freqHz.roundToInt()),
+                    value = ln(b.freqHz),
+                    range = LnMinHz..LnMaxHz,
+                    onChange = { sound.setBandFreq(i, exp(it).roundToInt().toFloat()) },
+                )
+                SliderCell(
+                    title = if (b.type == BandType.PEAK) "Q" else "Steepness",
+                    valueLabel = String.format(Locale.US, "%.2f", b.q),
+                    value = b.q,
+                    range = 0.3f..8f,
+                    onChange = { sound.setBandQ(i, (it * 20).roundToInt() / 20f) },
+                )
             }
         }
     }
@@ -173,8 +168,27 @@ fun PlaybackSettingsScreen(
             modifier = Modifier.padding(top = 4.dp, start = 4.dp),
         )
 
-        SettingsBlock {
-            GroupedHeader("Streaming")
+        if (path.known) {
+            SettingsSection("Now playing") {
+                GroupedRow(
+                    "Stream",
+                    GamutIcons.Stream,
+                    subtitle = path.summary,
+                    value = path.tierLabel,
+                    onClick = { dialog = PlaybackDialog.PIPELINE },
+                )
+                GroupedDivider()
+                GroupedRow(
+                    "Output",
+                    icons.SpeakerHifi,
+                    subtitle = path.routeName.ifEmpty { null },
+                    value = path.routeKind.label,
+                    onClick = { dialog = PlaybackDialog.PIPELINE },
+                )
+            }
+        }
+
+        SettingsSection("Streaming") {
             GroupedRow(
                 "Streaming quality",
                 GamutIcons.Stream,
@@ -190,8 +204,18 @@ fun PlaybackSettingsScreen(
                 subtitle = "Gapless transitions and instant skips",
                 onClick = { dialog = PlaybackDialog.PRELOAD },
             )
+            GroupedDivider()
+            GroupedSwitchRow(
+                "Prefer lossless",
+                GamutIcons.Lossless,
+                checked = ll.preferLossless,
+                onChange = vm.lossless::setPreferLossless,
+                subtitle =
+                    if (llOutput.capable) "Current output can carry lossless audio" else "Current output cannot carry lossless audio",
+            )
+        }
 
-            GroupedHeader("Playback")
+        SettingsSection("Playback") {
             GroupedRow(
                 "Crossfade",
                 icons.Intersect,
@@ -224,8 +248,9 @@ fun PlaybackSettingsScreen(
                 onChange = { v -> settings.update { it.copy(pauseOnUnplug = v) } },
                 subtitle = "When headphones disconnect",
             )
+        }
 
-            GroupedHeader("Equalizer")
+        SettingsSection("Equalizer") {
             GroupedSwitchRow(
                 "10-band EQ",
                 icons.Equalizer,
@@ -237,7 +262,7 @@ fun PlaybackSettingsScreen(
                 val band = activeBand?.let { snd.bands.getOrNull(it) }
                 Text(
                     if (band != null) {
-                        "${hzLabel(band.freqHz.roundToInt())}  \u00b7  ${dbLabel((band.gainDb * 100).roundToInt())}"
+                        "${hzLabel(band.freqHz.roundToInt())}  ·  ${dbLabel((band.gainDb * 100).roundToInt())}"
                     } else {
                         snd.preset
                     },
@@ -265,14 +290,18 @@ fun PlaybackSettingsScreen(
                 subtitle = "Move and reshape each band",
                 onClick = { dialog = PlaybackDialog.BANDS },
             )
+        }
 
-            GroupedHeader("Sound quality")
+        SettingsSection(
+            "Sound quality",
+            footer = "Headroom keeps boosted bands from clipping. Dither adds a whisper of noise when sound is processed.",
+        ) {
             GroupedSwitchRow(
                 "Automatic headroom",
                 icons.FlowArrow,
                 checked = snd.autoHeadroom,
                 onChange = sound::setAutoHeadroom,
-                subtitle = "Lowers level by the EQ\u2019s biggest boost",
+                subtitle = "Lowers level by the EQ’s biggest boost",
             )
             GroupedDivider()
             GroupedSwitchRow(
@@ -290,7 +319,9 @@ fun PlaybackSettingsScreen(
                 onChange = sound::setDither,
                 subtitle = "Keeps quiet detail from rounding away",
             )
-            GroupedDivider()
+        }
+
+        SettingsSection("Stereo & space", footer = "Mono helps with a single earbud or hearing differences.") {
             GroupedSegmentedRow(
                 title = "Headphone crossfeed",
                 icon = GamutIcons.Crossfeed,
@@ -336,103 +367,7 @@ fun PlaybackSettingsScreen(
                 onChange = { v -> sound.setWidth(if (abs(v - 100f) < 4f) 100 else v.roundToInt()) },
                 centered = true,
             )
-            GroupedFooter("Headroom keeps boosted bands from clipping. Dither adds a whisper of noise when sound is processed.")
-
-            GroupedHeader("Bit-perfect output")
-            GroupedRow(
-                "Bit-perfect mode",
-                bitPerfectIcon(s.bitPerfectMode),
-                value = s.bitPerfectMode.label,
-                subtitle = s.bitPerfectMode.hint,
-                onClick = { dialog = PlaybackDialog.BIT_PERFECT },
-            )
-            if (s.bitPerfectMode != BitPerfectMode.OFF && path.bitPerfectNote.isNotEmpty()) {
-                GroupedNote(
-                    when (path.bitPerfect) {
-                        BitPerfectStatus.ACTIVE -> "Bit-perfect  \u00b7  ${path.bitPerfectNote}"
-                        else -> path.bitPerfectNote
-                    },
-                )
-            }
-            GroupedFooter("Bit-perfect bypasses the equalizer, spatial audio, speed, crossfade and fades, and leaves volume to the DAC.")
-
-            GroupedHeader("Format")
-            GroupedSwitchRow(
-                "32-bit float output",
-                GamutIcons.Float32,
-                checked = s.outputPcmMode == OutputPcmMode.FLOAT_32,
-                onChange = { v -> settings.update { it.copy(outputPcmMode = if (v) OutputPcmMode.FLOAT_32 else OutputPcmMode.PCM_16) } },
-                subtitle = "Keeps 24-bit sources intact to the mixer. Applies on the next app start.",
-            )
             GroupedDivider()
-            GroupedSwitchRow(
-                "Dolby Atmos",
-                GamutIcons.DolbyAtmos,
-                checked = s.dolbyAtmos,
-                onChange = { v -> settings.update { it.copy(dolbyAtmos = v) } },
-                subtitle = "Ask sources for Atmos when this phone can decode it",
-            )
-            GroupedFooter("Atmos is immersive, not lossless, and plays through the phone\u2019s own mixer rather than bit-perfect output.")
-
-            if (path.known) {
-                GroupedHeader("Now playing")
-                GroupedRow(
-                    "Stream",
-                    GamutIcons.Stream,
-                    subtitle = path.summary,
-                    value = path.tierLabel,
-                    onClick = { dialog = PlaybackDialog.PIPELINE },
-                )
-                GroupedDivider()
-                GroupedRow(
-                    "Output",
-                    icons.SpeakerHifi,
-                    subtitle = path.routeName.ifEmpty { null },
-                    value = path.routeKind.label,
-                    onClick = { dialog = PlaybackDialog.PIPELINE },
-                )
-            }
-
-            GroupedHeader("Sources")
-            GroupedSwitchRow(
-                "Prefer lossless",
-                GamutIcons.Lossless,
-                checked = ll.preferLossless,
-                onChange = vm.lossless::setPreferLossless,
-                subtitle =
-                    if (llOutput.capable) "Current output can carry lossless audio" else "Current output cannot carry lossless audio",
-            )
-            GroupedDivider()
-            GroupedSwitchRow(
-                "JioSaavn",
-                GamutIcons.JioSaavn,
-                checked = ll.sources.any { it.kind == SourceKind.JIOSAAVN },
-                onChange = vm.lossless::setJioSaavn,
-                subtitle = "Up to 320 kbps AAC, no account. Used when it beats YouTube.",
-            )
-            customSources.forEach { src ->
-                GroupedDivider()
-                GroupedRow(
-                    src.displayName,
-                    if (src.kind.label.contains("module", ignoreCase = true)) GamutIcons.JavaScript else GamutIcons.Addons,
-                    subtitle = "${src.kind.label}  \u00b7  ${src.baseUrl}",
-                    onClick = { openSourceId = src.id },
-                )
-            }
-            GroupedDivider()
-            GroupedRow(
-                "Add a source",
-                GamutIcons.Addons,
-                subtitle = "An addon server or a module index",
-                onClick = { dialog = PlaybackDialog.ADD_SOURCE },
-            )
-            GroupedFooter(
-                "Sources are asked in this order before YouTube. A stream is used only if it is lossless, Dolby Atmos or " +
-                    "at least 256 kbps; otherwise YouTube plays, and the better stream is swapped in while the track plays. " +
-                    "Gamut ships no sources. You are responsible for what you add.",
-            )
-
-            GroupedHeader("Output")
             GroupedSwitchRow(
                 "Mono audio",
                 icons.Ear,
@@ -450,17 +385,86 @@ fun PlaybackSettingsScreen(
                 onChange = { v -> settings.update { it.copy(balance = if (abs(v) < 0.04f) 0f else v) } },
                 centered = true,
             )
-            GroupedFooter("Mono helps with a single earbud or hearing differences.")
+        }
 
-            GroupedHeader("Reset")
+        SettingsSection(
+            "Output & format",
+            footer =
+                "Bit-perfect bypasses the equalizer, spatial audio, speed, crossfade and fades, and leaves volume to the DAC. " +
+                    "Atmos is immersive, not lossless, and plays through the phone’s own mixer rather than bit-perfect output.",
+        ) {
+            GroupedRow(
+                "Bit-perfect mode",
+                bitPerfectIcon(s.bitPerfectMode),
+                value = s.bitPerfectMode.label,
+                subtitle = s.bitPerfectMode.hint,
+                onClick = { dialog = PlaybackDialog.BIT_PERFECT },
+            )
+            if (s.bitPerfectMode != BitPerfectMode.OFF && path.bitPerfectNote.isNotEmpty()) {
+                GroupedNote(
+                    when (path.bitPerfect) {
+                        BitPerfectStatus.ACTIVE -> "Bit-perfect  ·  ${path.bitPerfectNote}"
+                        else -> path.bitPerfectNote
+                    },
+                )
+            }
+            GroupedDivider()
+            GroupedSwitchRow(
+                "32-bit float output",
+                GamutIcons.Float32,
+                checked = s.outputPcmMode == OutputPcmMode.FLOAT_32,
+                onChange = { v -> settings.update { it.copy(outputPcmMode = if (v) OutputPcmMode.FLOAT_32 else OutputPcmMode.PCM_16) } },
+                subtitle = "Keeps 24-bit sources intact to the mixer. Applies on the next app start.",
+            )
+            GroupedDivider()
+            GroupedSwitchRow(
+                "Dolby Atmos",
+                GamutIcons.DolbyAtmos,
+                checked = s.dolbyAtmos,
+                onChange = { v -> settings.update { it.copy(dolbyAtmos = v) } },
+                subtitle = "Ask sources for Atmos when this phone can decode it",
+            )
+        }
+
+        SettingsSection(
+            "Sources",
+            footer =
+                "Sources are asked in this order before YouTube. A stream is used only if it is lossless, Dolby Atmos or " +
+                    "at least 256 kbps; otherwise YouTube plays, and the better stream is swapped in while the track plays. " +
+                    "Gamut ships no sources. You are responsible for what you add.",
+        ) {
+            GroupedSwitchRow(
+                "JioSaavn",
+                GamutIcons.JioSaavn,
+                checked = ll.sources.any { it.kind == SourceKind.JIOSAAVN },
+                onChange = vm.lossless::setJioSaavn,
+                subtitle = "Up to 320 kbps AAC, no account. Used when it beats YouTube.",
+            )
+            customSources.forEach { src ->
+                GroupedDivider()
+                GroupedRow(
+                    src.displayName,
+                    if (src.kind.label.contains("module", ignoreCase = true)) GamutIcons.JavaScript else GamutIcons.Addons,
+                    subtitle = "${src.kind.label}  ·  ${src.baseUrl}",
+                    onClick = { openSourceId = src.id },
+                )
+            }
+            GroupedDivider()
+            GroupedRow(
+                "Add a source",
+                GamutIcons.Addons,
+                subtitle = "An addon server or a module index",
+                onClick = { dialog = PlaybackDialog.ADD_SOURCE },
+            )
+        }
+
+        SettingsSection("Reset", footer = "Puts every option on this page back to its default and sets the equalizer to Flat.") {
             GroupedRow(
                 "Reset audio settings",
                 icons.ArrowCounterClockwise,
                 destructive = true,
                 onClick = { dialog = PlaybackDialog.RESET },
             )
-            GroupedFooter("Puts every option on this page back to its default and sets the equalizer to Flat.")
-            Spacer(Modifier.height(8.dp))
         }
     }
 

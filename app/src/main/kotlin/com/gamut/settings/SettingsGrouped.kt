@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -40,6 +42,7 @@ import com.gamut.core.designsystem.CoverPalette
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
+import com.gamut.core.designsystem.softResize
 import java.util.Locale
 
 private val BlockShape = RoundedCornerShape(22.dp)
@@ -55,8 +58,23 @@ internal fun autoSurfaceColor(dark: Boolean): Color = if (dark) Color(0xFF27272C
 private val TextInset = GroupedRowInset + GroupedIconSize + GroupedIconGap
 
 @Composable
+fun SettingsSection(
+    title: String,
+    modifier: Modifier = Modifier,
+    footer: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.fillMaxWidth().softResize()) {
+        GroupedHeader(title)
+        SettingsBlock(topPadding = 0.dp, content = content)
+        if (footer != null) GroupedFooter(footer)
+    }
+}
+
+@Composable
 fun SettingsBlock(
     modifier: Modifier = Modifier,
+    topPadding: Dp = 20.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val vm = hiltViewModel<AppearanceViewModel>()
@@ -73,7 +91,7 @@ fun SettingsBlock(
             else -> Color(picked)
         }
 
-    val shaped = modifier.fillMaxWidth().padding(top = 20.dp).clip(BlockShape)
+    val shaped = modifier.fillMaxWidth().padding(top = topPadding).clip(BlockShape)
     if (solidFill == null) {
         Column(shaped.background(ink(opacity)), content = content)
     } else {
@@ -140,6 +158,21 @@ fun GroupedDivider(start: Dp = TextInset) {
     )
 }
 
+internal const val SubtitleMaxLines = 4
+
+@Composable
+internal fun GroupedValue(value: String) {
+    Text(
+        value,
+        style = MaterialTheme.typography.bodyLarge,
+        color = ink(0.5f),
+        textAlign = TextAlign.End,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.widthIn(max = 132.dp),
+    )
+}
+
 @Composable
 fun GroupedRow(
     title: String,
@@ -175,13 +208,13 @@ fun GroupedRow(
         }
         Spacer(Modifier.width(GroupedIconGap))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = tone, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = tone, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) {
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = ink(0.55f),
-                    maxLines = 2,
+                    maxLines = SubtitleMaxLines,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 1.dp),
                 )
@@ -189,7 +222,7 @@ fun GroupedRow(
         }
         if (value != null) {
             Spacer(Modifier.width(10.dp))
-            Text(value, style = MaterialTheme.typography.bodyLarge, color = ink(0.5f), maxLines = 1)
+            GroupedValue(value)
         }
         if (trailing != null) {
             trailing()

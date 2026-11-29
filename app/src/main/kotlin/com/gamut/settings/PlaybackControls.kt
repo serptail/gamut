@@ -5,11 +5,13 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -18,14 +20,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,12 +48,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Bold
-import com.adamglin.phosphoricons.bold.CaretRight
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
@@ -63,18 +63,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val CardShape = RoundedCornerShape(26.dp)
+private val CardShape = RoundedCornerShape(22.dp)
 private val BouncySpec = spring<Float>(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium)
-
-@Composable
-fun SoftHeader(text: String) {
-    Text(
-        text,
-        style = GamutHeading.copy(fontSize = 20.sp),
-        color = ink(0.9f),
-        modifier = Modifier.padding(start = 8.dp, top = 30.dp, bottom = 10.dp),
-    )
-}
 
 @Composable
 fun SoftCard(
@@ -88,10 +78,10 @@ fun SoftCard(
 fun SoftDivider() {
     Box(
         Modifier
-            .padding(start = 20.dp)
+            .padding(start = GroupedRowInset)
             .fillMaxWidth()
-            .height(1.dp)
-            .background(ink(0.06f)),
+            .height(0.5.dp)
+            .background(ink(0.08f)),
     )
 }
 
@@ -102,7 +92,7 @@ internal fun RowText(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = ink(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = ink(), maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (subtitle != null) {
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = ink(0.55f), modifier = Modifier.padding(top = 2.dp))
         }
@@ -149,40 +139,12 @@ fun SoftSwitchRow(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.4f)
             .then(if (enabled) Modifier.pressScale(onClick = { onChange(!checked) }, scaleDown = 0.99f) else Modifier)
-            .padding(horizontal = 20.dp, vertical = 15.dp),
+            .padding(horizontal = GroupedRowInset, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RowText(title, subtitle, Modifier.weight(1f))
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(12.dp))
         PillSwitch(checked)
-    }
-}
-
-@Composable
-fun SoftValueRow(
-    title: String,
-    value: String? = null,
-    subtitle: String? = null,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().pressScale(onClick = onClick, scaleDown = 0.99f).padding(horizontal = 20.dp, vertical = 15.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RowText(title, subtitle, Modifier.weight(1f))
-        if (value != null) {
-            Spacer(Modifier.width(12.dp))
-            Text(
-                value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = ink(0.55f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 180.dp),
-            )
-        }
-        Spacer(Modifier.width(6.dp))
-        Icon(PhosphorIcons.Bold.CaretRight, null, tint = ink(0.4f), modifier = Modifier.size(16.dp))
     }
 }
 
@@ -269,18 +231,19 @@ fun SoftSliderRow(
         Modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.4f)
-            .padding(horizontal = 20.dp)
-            .padding(top = 15.dp, bottom = 12.dp),
+            .padding(horizontal = GroupedRowInset)
+            .padding(top = 14.dp, bottom = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,
                 color = ink(),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            Spacer(Modifier.width(10.dp))
             Text(valueLabel, style = MaterialTheme.typography.bodyMedium, color = ink(0.6f), maxLines = 1)
         }
         if (subtitle !=
@@ -301,6 +264,7 @@ fun <T> SegmentedControl(
     modifier: Modifier = Modifier,
 ) {
     val idx = options.indexOfFirst { it.value == selected }.coerceAtLeast(0)
+    val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -308,29 +272,66 @@ fun <T> SegmentedControl(
             .background(ink(0.07f))
             .padding(4.dp),
     ) {
-        val segW = maxWidth / options.size
-        val x by animateDpAsState(segW * idx, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium), label = "seg")
-        Box(
-            Modifier
-                .offset(x = x)
-                .width(segW)
-                .height(38.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(ink(0.16f)),
-        )
-        Row {
-            options.forEachIndexed { i, o ->
-                Box(
-                    Modifier.weight(1f).height(38.dp).pressScale(onClick = { onSelect(o.value) }, scaleDown = 0.95f),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        o.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (i == idx) ink() else ink(0.5f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+        var stacked by remember(options.map { it.label }, maxWidth, fontScale) { mutableStateOf(false) }
+
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                options.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        pair.forEach { o ->
+                            val isSelected = o.value == selected
+                            val fill by animateColorAsState(if (isSelected) ink(0.16f) else ink(0f), tween(180), label = "seg-cell")
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(fill)
+                                    .pressScale(onClick = { onSelect(o.value) }, scaleDown = 0.95f)
+                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    o.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (isSelected) ink() else ink(0.5f),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            val segW = maxWidth / options.size
+            val x by animateDpAsState(segW * idx, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium), label = "seg")
+            Box(
+                Modifier
+                    .offset(x = x)
+                    .width(segW)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(ink(0.16f)),
+            )
+            Row {
+                options.forEachIndexed { i, o ->
+                    Box(
+                        Modifier.weight(1f).height(38.dp).pressScale(onClick = { onSelect(o.value) }, scaleDown = 0.95f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            o.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (i == idx) ink() else ink(0.5f),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                            onTextLayout = { if (it.hasVisualOverflow) stacked = true },
+                        )
+                    }
                 }
             }
         }

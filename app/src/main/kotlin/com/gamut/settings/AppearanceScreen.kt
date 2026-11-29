@@ -50,9 +50,12 @@ import com.adamglin.phosphoricons.regular.Heart
 import com.adamglin.phosphoricons.regular.MonitorPlay
 import com.adamglin.phosphoricons.regular.Palette
 import com.adamglin.phosphoricons.regular.Play
+import com.adamglin.phosphoricons.regular.Playlist
+import com.adamglin.phosphoricons.regular.SkipForward
 import com.adamglin.phosphoricons.regular.Snowflake
 import com.adamglin.phosphoricons.regular.Sparkle
 import com.adamglin.phosphoricons.regular.Speedometer
+import com.adamglin.phosphoricons.regular.SquaresFour
 import com.adamglin.phosphoricons.regular.Stack
 import com.adamglin.phosphoricons.regular.User
 import com.adamglin.phosphoricons.regular.Waves
@@ -75,7 +78,6 @@ import com.gamut.core.designsystem.PlaylistStyle
 import com.gamut.core.designsystem.acrylicSource
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
-import com.gamut.core.designsystem.softResize
 import com.gamut.core.network.MotionCoverPreferences
 import com.gamut.feature.search.ArtistPhotoPreferences
 import com.gamut.feature.search.CoverArtPreferences
@@ -180,8 +182,7 @@ fun AppearanceScreen(
         )
         Preview(Modifier.padding(top = 16.dp))
 
-        SettingsBlock(Modifier.softResize()) {
-            GroupedHeader("Theme")
+        SettingsSection("Theme") {
             GroupedSegmentedRow(
                 title = "Mode",
                 icon = icons.CircleHalf,
@@ -196,8 +197,9 @@ fun AppearanceScreen(
                         AppThemeMode.Dark -> "Dark everywhere, including sheets and pop-ups."
                     },
             )
+        }
 
-            GroupedHeader("Background")
+        SettingsSection("Background") {
             GroupedSwitchRow(
                 "Adaptive background",
                 icons.Gradient,
@@ -272,176 +274,9 @@ fun AppearanceScreen(
                     }
                 }
             }
+        }
 
-            GroupedHeader("Player")
-            GroupedSegmentedRow(
-                title = "Style",
-                icon = icons.MonitorPlay,
-                options =
-                    listOf(
-                        Choice(PlayerStyle.Classic, "Classic"),
-                        Choice(PlayerStyle.Mesh, "Mesh"),
-                        Choice(PlayerStyle.Cover, "Cover"),
-                        Choice(PlayerStyle.Immersive, "Immersive"),
-                    ),
-                selected = s.playerStyle,
-                onSelect = { v -> vm.update { it.copy(playerStyle = v) } },
-                hint =
-                    when (s.playerStyle) {
-                        PlayerStyle.Classic -> "The cover blurred behind the player, with the artwork in a progress ring."
-                        PlayerStyle.Mesh -> "A plain cover that eases back when paused, with the screen below it carrying on in the cover's own colours."
-                        PlayerStyle.Cover -> "Full-screen artwork that dissolves into a blurred reflection, with flowing lyrics."
-                        PlayerStyle.Immersive -> "Artwork that melts into a slow glow of the cover's own colours, with a one-line lyric above the title and a full-bleed lyrics page."
-                    },
-            )
-            GroupedDivider()
-            GroupedSegmentedRow(
-                title = "Video view",
-                icon = icons.MonitorPlay,
-                options =
-                    listOf(
-                        Choice(VideoViewMode.Full, "Full"),
-                        Choice(VideoViewMode.Boxed, "Boxed"),
-                    ),
-                selected = s.videoViewMode,
-                onSelect = { v -> vm.update { it.copy(videoViewMode = v) } },
-                hint =
-                    when (s.videoViewMode) {
-                        VideoViewMode.Full -> "Music videos turn sideways and fill the whole screen, with the controls over the picture."
-                        VideoViewMode.Boxed -> "Music videos play upright in a box under the top bar, with their own controls and a button to expand to landscape. The player stays as it is below."
-                    },
-            )
-            GroupedDivider()
-            GroupedSwitchRow(
-                "Gestures",
-                icons.MonitorPlay,
-                checked = s.playerGestures,
-                onChange = { v -> vm.update { it.copy(playerGestures = v) } },
-                subtitle = "Swipe for volume and double-tap to skip 5 seconds on the player",
-            )
-
-            GroupedHeader("Favorites")
-            GroupedSegmentedRow(
-                title = "Layout",
-                icon = icons.Heart,
-                options =
-                    listOf(
-                        Choice(FavoritesStyle.Grouped, "List"),
-                        Choice(FavoritesStyle.Wheel, "Wheel"),
-                    ),
-                selected = favoritesStyle,
-                onSelect = { v -> vm.setFavoritesStyle(v) },
-                hint =
-                    when (favoritesStyle) {
-                        FavoritesStyle.Grouped -> "A cover mosaic on top, with your songs stacked in one block."
-                        FavoritesStyle.Wheel -> "Songs strung on a ring. Scroll to the lit slot; only that song responds to a tap."
-                    },
-            )
-
-            GroupedHeader("Album")
-            GroupedSegmentedRow(
-                title = "Layout",
-                icon = icons.Stack,
-                options =
-                    listOf(
-                        Choice(AlbumStyle.Classic, "Classic"),
-                        Choice(AlbumStyle.Soft, "Soft"),
-                        Choice(AlbumStyle.Full, "Full"),
-                    ),
-                selected = albumStyle,
-                onSelect = { v -> vm.setAlbumStyle(v) },
-                hint =
-                    when (albumStyle) {
-                        AlbumStyle.Classic -> "A large cover with the title beside a play button, and songs as flat rows."
-                        AlbumStyle.Soft -> "A centered cover over a faint glow of its colours, Play and Shuffle pills, and songs in one rounded block."
-                        AlbumStyle.Full -> "The cover fills the top edge to edge and melts into the page, with the title written over it."
-                    },
-            )
-
-            GroupedHeader("Artist")
-            GroupedSegmentedRow(
-                title = "Layout",
-                icon = icons.Stack,
-                options =
-                    listOf(
-                        Choice(ArtistStyle.Classic, "Classic"),
-                        Choice(ArtistStyle.Full, "Full"),
-                        Choice(ArtistStyle.Showcase, "Showcase"),
-                    ),
-                selected = artistStyle,
-                onSelect = { v -> vm.setArtistStyle(v) },
-                hint =
-                    when (artistStyle) {
-                        ArtistStyle.Classic -> "A round portrait with the name on top and tabs down the side."
-                        ArtistStyle.Full -> "The portrait fills the top edge to edge and melts into the page, with tab chips under it."
-                        ArtistStyle.Showcase -> "A compact header, then the albums as big swipeable covers with the songs below."
-                    },
-            )
-
-            GroupedHeader("Playlist")
-            GroupedSegmentedRow(
-                title = "Layout",
-                icon = icons.Stack,
-                options =
-                    listOf(
-                        Choice(PlaylistStyle.Classic, "Classic"),
-                        Choice(PlaylistStyle.Vinyl, "Vinyl"),
-                        Choice(PlaylistStyle.Immersive, "Immersive"),
-                    ),
-                selected = playlistStyle,
-                onSelect = { v -> vm.setPlaylistStyle(v) },
-                hint =
-                    when (playlistStyle) {
-                        PlaylistStyle.Classic -> "A centered cover with Play and Shuffle pills and a plain list of songs."
-                        PlaylistStyle.Vinyl -> "The cover as a record sleeve with a record that spins while it plays, and songs in a numbered table."
-                        PlaylistStyle.Immersive -> "A full-width cover that fades into the page, round action buttons and clean song rows."
-                    },
-            )
-
-            GroupedHeader("Cover art")
-            GroupedSwitchRow(
-                "Prefer single covers",
-                icons.Stack,
-                checked = preferSingleCovers,
-                onChange = vm::setPreferSingleCovers,
-                subtitle = "When a song is on a single and an album, search shows the single's cover",
-            )
-            GroupedDivider()
-            GroupedSwitchRow(
-                "Animated covers",
-                icons.Play,
-                checked = motionCoverEnabled,
-                onChange = vm::setMotionCoverEnabled,
-                subtitle = "In the player, play the looping video some releases have instead of the still cover",
-            )
-            AnimatedVisibility(motionCoverEnabled, enter = GamutMotion.expandIn, exit = GamutMotion.collapseOut) {
-                Column {
-                    GroupedDivider()
-                    GroupedSwitchRow(
-                        "Wi-Fi only",
-                        icons.Waves,
-                        checked = motionCoverWifiOnly,
-                        onChange = vm::setMotionCoverWifiOnly,
-                        subtitle = "Don't look up or stream animated covers on mobile data",
-                    )
-                }
-            }
-
-            GroupedHeader("Artist photos")
-            GroupedSwitchRow(
-                "YouTube Music photos",
-                icons.User,
-                checked = preferYoutubeArtistPhotos,
-                onChange = vm::setPreferYoutubeArtistPhotos,
-                subtitle =
-                    if (preferYoutubeArtistPhotos) {
-                        "Artist photos come from YouTube Music first, with Deezer when it has none"
-                    } else {
-                        "Artist photos come from Deezer first, with YouTube Music when it has none"
-                    },
-            )
-
-            GroupedHeader("Glass")
+        SettingsSection("Glass & surfaces", footer = "Turning glass off is lighter on battery.") {
             GroupedSwitchRow(
                 "Frosted glass",
                 GamutIcons.FrostedGlass,
@@ -494,17 +329,182 @@ fun AppearanceScreen(
                     )
                 }
             }
-            GroupedFooter("Turning glass off is lighter on battery.")
+        }
 
-            GroupedHeader("Reset")
+        SettingsSection("Player") {
+            GroupedSegmentedRow(
+                title = "Style",
+                icon = icons.SquaresFour,
+                options =
+                    listOf(
+                        Choice(PlayerStyle.Classic, "Classic"),
+                        Choice(PlayerStyle.Mesh, "Mesh"),
+                        Choice(PlayerStyle.Cover, "Cover"),
+                        Choice(PlayerStyle.Immersive, "Immersive"),
+                    ),
+                selected = s.playerStyle,
+                onSelect = { v -> vm.update { it.copy(playerStyle = v) } },
+                hint =
+                    when (s.playerStyle) {
+                        PlayerStyle.Classic -> "The cover blurred behind the player, with the artwork in a progress ring."
+                        PlayerStyle.Mesh -> "A plain cover that eases back when paused, with the screen below it carrying on in the cover's own colours."
+                        PlayerStyle.Cover -> "Full-screen artwork that dissolves into a blurred reflection, with flowing lyrics."
+                        PlayerStyle.Immersive -> "Artwork that melts into a slow glow of the cover's own colours, with a one-line lyric above the title and a full-bleed lyrics page."
+                    },
+            )
+            GroupedDivider()
+            GroupedSegmentedRow(
+                title = "Video view",
+                icon = icons.MonitorPlay,
+                options =
+                    listOf(
+                        Choice(VideoViewMode.Full, "Full"),
+                        Choice(VideoViewMode.Boxed, "Boxed"),
+                    ),
+                selected = s.videoViewMode,
+                onSelect = { v -> vm.update { it.copy(videoViewMode = v) } },
+                hint =
+                    when (s.videoViewMode) {
+                        VideoViewMode.Full -> "Music videos turn sideways and fill the whole screen, with the controls over the picture."
+                        VideoViewMode.Boxed -> "Music videos play upright in a box under the top bar, with their own controls and a button to expand to landscape. The player stays as it is below."
+                    },
+            )
+            GroupedDivider()
+            GroupedSwitchRow(
+                "Gestures",
+                icons.SkipForward,
+                checked = s.playerGestures,
+                onChange = { v -> vm.update { it.copy(playerGestures = v) } },
+                subtitle = "Swipe for volume and double-tap to skip 5 seconds on the player",
+            )
+        }
+
+        SettingsSection("Layouts", footer = "How each page in your library is arranged.") {
+            GroupedSegmentedRow(
+                title = "Favorites",
+                icon = icons.Heart,
+                options =
+                    listOf(
+                        Choice(FavoritesStyle.Grouped, "List"),
+                        Choice(FavoritesStyle.Wheel, "Wheel"),
+                    ),
+                selected = favoritesStyle,
+                onSelect = { v -> vm.setFavoritesStyle(v) },
+                hint =
+                    when (favoritesStyle) {
+                        FavoritesStyle.Grouped -> "A cover mosaic on top, with your songs stacked in one block."
+                        FavoritesStyle.Wheel -> "Songs strung on a ring. Scroll to the lit slot; only that song responds to a tap."
+                    },
+            )
+            GroupedDivider()
+            GroupedSegmentedRow(
+                title = "Albums",
+                icon = icons.Stack,
+                options =
+                    listOf(
+                        Choice(AlbumStyle.Classic, "Classic"),
+                        Choice(AlbumStyle.Soft, "Soft"),
+                        Choice(AlbumStyle.Full, "Full"),
+                    ),
+                selected = albumStyle,
+                onSelect = { v -> vm.setAlbumStyle(v) },
+                hint =
+                    when (albumStyle) {
+                        AlbumStyle.Classic -> "A large cover with the title beside a play button, and songs as flat rows."
+                        AlbumStyle.Soft -> "A centered cover over a faint glow of its colours, Play and Shuffle pills, and songs in one rounded block."
+                        AlbumStyle.Full -> "The cover fills the top edge to edge and melts into the page, with the title written over it."
+                    },
+            )
+            GroupedDivider()
+            GroupedSegmentedRow(
+                title = "Artists",
+                icon = icons.User,
+                options =
+                    listOf(
+                        Choice(ArtistStyle.Classic, "Classic"),
+                        Choice(ArtistStyle.Full, "Full"),
+                        Choice(ArtistStyle.Showcase, "Showcase"),
+                    ),
+                selected = artistStyle,
+                onSelect = { v -> vm.setArtistStyle(v) },
+                hint =
+                    when (artistStyle) {
+                        ArtistStyle.Classic -> "A round portrait with the name on top and tabs down the side."
+                        ArtistStyle.Full -> "The portrait fills the top edge to edge and melts into the page, with tab chips under it."
+                        ArtistStyle.Showcase -> "A compact header, then the albums as big swipeable covers with the songs below."
+                    },
+            )
+            GroupedDivider()
+            GroupedSegmentedRow(
+                title = "Playlists",
+                icon = icons.Playlist,
+                options =
+                    listOf(
+                        Choice(PlaylistStyle.Classic, "Classic"),
+                        Choice(PlaylistStyle.Vinyl, "Vinyl"),
+                        Choice(PlaylistStyle.Immersive, "Immersive"),
+                    ),
+                selected = playlistStyle,
+                onSelect = { v -> vm.setPlaylistStyle(v) },
+                hint =
+                    when (playlistStyle) {
+                        PlaylistStyle.Classic -> "A centered cover with Play and Shuffle pills and a plain list of songs."
+                        PlaylistStyle.Vinyl -> "The cover as a record sleeve with a record that spins while it plays, and songs in a numbered table."
+                        PlaylistStyle.Immersive -> "A full-width cover that fades into the page, round action buttons and clean song rows."
+                    },
+            )
+        }
+
+        SettingsSection("Artwork") {
+            GroupedSwitchRow(
+                "Prefer single covers",
+                icons.Stack,
+                checked = preferSingleCovers,
+                onChange = vm::setPreferSingleCovers,
+                subtitle = "When a song is on a single and an album, search shows the single's cover",
+            )
+            GroupedDivider()
+            GroupedSwitchRow(
+                "Animated covers",
+                icons.Play,
+                checked = motionCoverEnabled,
+                onChange = vm::setMotionCoverEnabled,
+                subtitle = "In the player, play the looping video some releases have instead of the still cover",
+            )
+            AnimatedVisibility(motionCoverEnabled, enter = GamutMotion.expandIn, exit = GamutMotion.collapseOut) {
+                Column {
+                    GroupedDivider()
+                    GroupedSwitchRow(
+                        "Wi-Fi only",
+                        icons.Waves,
+                        checked = motionCoverWifiOnly,
+                        onChange = vm::setMotionCoverWifiOnly,
+                        subtitle = "Don't look up or stream animated covers on mobile data",
+                    )
+                }
+            }
+            GroupedDivider()
+            GroupedSwitchRow(
+                "YouTube Music artist photos",
+                icons.User,
+                checked = preferYoutubeArtistPhotos,
+                onChange = vm::setPreferYoutubeArtistPhotos,
+                subtitle =
+                    if (preferYoutubeArtistPhotos) {
+                        "Artist photos come from YouTube Music first, with Deezer when it has none"
+                    } else {
+                        "Artist photos come from Deezer first, with YouTube Music when it has none"
+                    },
+            )
+        }
+
+        SettingsSection("Reset", footer = "Puts every option on this page back to its default.") {
             GroupedRow(
                 "Reset to defaults",
                 icons.ArrowCounterClockwise,
                 destructive = true,
                 onClick = { confirmReset = true },
             )
-            GroupedFooter("Puts every option on this page back to its default.")
-            Spacer(Modifier.height(8.dp))
         }
     }
 
