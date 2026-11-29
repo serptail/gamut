@@ -47,6 +47,8 @@ ICONS = {
     "RewindForward15": "rewind-forward-15", "RewindForward20": "rewind-forward-20",
     "RewindBackward5": "rewind-backward-5", "RewindBackward10": "rewind-backward-10",
     "RewindBackward15": "rewind-backward-15", "RewindBackward20": "rewind-backward-20",
+    # Stats for nerds: the warning mark on a section or note that needs a look, and copying the report.
+    "AlertTriangle": "alert-triangle", "Copy": "copy",
 }
 # Kotlin name -> Tabler file name, drawn stroke + fill
 FILLED = {"HeartFilled": "heart"}

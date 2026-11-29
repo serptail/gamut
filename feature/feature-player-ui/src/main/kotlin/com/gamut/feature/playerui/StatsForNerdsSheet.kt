@@ -20,18 +20,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -42,10 +49,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gamut.core.designsystem.GamutSheet
+import com.gamut.core.designsystem.SheetBadge
 import com.gamut.core.designsystem.SheetCard
 import com.gamut.core.designsystem.SheetCardDivider
+import com.gamut.core.designsystem.SheetFold
+import com.gamut.core.designsystem.SheetFoldInset
 import com.gamut.core.designsystem.SheetHeader
-import com.gamut.core.designsystem.SheetSectionLabel
+import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.sheetContent
@@ -55,6 +65,7 @@ import com.gamut.core.player.StatRow
 import com.gamut.core.player.StatState
 import com.gamut.core.player.StatsReport
 import com.gamut.core.player.StatsSection
+import kotlinx.coroutines.delay
 
 private val Amber = Color(0xFFFFB74D)
 
@@ -62,7 +73,11 @@ private val HeroLabels = setOf("Codec", "Bitrate", "Sample rate", "Channels", "L
 
 private val EffectSections = setOf("Sound engine", "Mod", "Transitions")
 
-private const val LONG_VALUE = 26
+private const val LONG_VALUE = 18
+private const val LONG_PAIR = 32
+
+private const val PATH = "Signal path"
+private const val NOTES = "Notes"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,38 +95,118 @@ internal fun StatsForNerdsSheet(
         onDispose { AudioPipelineInfo.watching = false }
     }
 
+    val playing = report.headline.isNotBlank()
+    val shown = remember(report) { report.sections.mapNotNull { s -> visibleRows(s).takeIf { it.isNotEmpty() }?.let { s to it } } }
+    val hasPath = playing && report.chain.isNotEmpty()
+    val hasNotes = playing && report.fallbacks.isNotEmpty()
+
+    val folds = remember { mutableStateMapOf<String, Boolean>() }
+
+    fun isOpen(key: String) = folds[key] ?: (!playing || key == PATH)
+
+    fun flip(key: String) {
+        folds[key] = !isOpen(key)
+    }
+
+    val keys =
+        buildList {
+            if (hasPath) add(PATH)
+            shown.forEach { add(it.first.title) }
+            if (hasNotes) add(NOTES)
+        }
+    val allOpen = keys.all { isOpen(it) }
+
     GamutSheet(onDismiss = onDismiss) {
         Column(
             Modifier.sheetContent().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            val playing = report.headline.isNotBlank()
             SheetHeader(
                 title = "Stats for nerds",
                 subtitle = if (playing) null else "Play a track to see its signal path",
                 trailing = {
-                    Text(
-                        "Copy",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = ink(),
-                        modifier =
-                            Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(ink(0.12f))
-                                .bounceClickable { clipboard.setText(AnnotatedString(report.asText())) }
-                                .padding(horizontal = 16.dp, vertical = 9.dp),
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (keys.size > 1) {
+                            HeaderButton(
+                                icon = if (allOpen) TablerIcons.Collapse else TablerIcons.Expand,
+                                description = if (allOpen) "Collapse all" else "Expand all",
+                                onClick = { keys.forEach { folds[it] = !allOpen } },
+                            )
+                        }
+                        CopyButton { clipboard.setText(AnnotatedString(report.asText())) }
+                    }
                 },
             )
-            if (playing) {
-                Hero(report, accent)
-                Chain(report)
+            if (playing) Hero(report, accent)
+            if (hasPath || shown.isNotEmpty()) {
+                SheetCard {
+                    if (hasPath) {
+                        SheetFold(
+                            title = PATH,
+                            icon = TablerIcons.Link,
+                            summary = "${report.chain.size} stages",
+                            expanded = isOpen(PATH),
+                            onToggle = { flip(PATH) },
+                        ) { ChainStages(report.chain) }
+                    }
+                    shown.forEachIndexed { i, (section, rows) ->
+                        if (hasPath || i > 0) SheetCardDivider(startInset = 16.dp)
+                        SheetFold(
+                            title = section.title,
+                            icon = sectionIcon(section.title),
+                            summary = summaryOf(section),
+                            expanded = isOpen(section.title),
+                            onToggle = { flip(section.title) },
+                            badge =
+                                if (section.rows.any { it.state == StatState.WARN }) {
+                                    { Icon(TablerIcons.AlertTriangle, contentDescription = "Needs a look", tint = Amber, modifier = Modifier.size(16.dp)) }
+                                } else {
+                                    null
+                                },
+                        ) { SectionBody(section, rows, accent) }
+                    }
+                }
             }
-            report.sections.forEach { Section(it, accent) }
-            if (playing && report.fallbacks.isNotEmpty()) Notes(report.fallbacks)
+            if (hasNotes) Notes(report.fallbacks, expanded = isOpen(NOTES), onToggle = { flip(NOTES) })
         }
     }
+}
+
+@Composable
+private fun HeaderButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(ink(0.1f))
+            .bounceClickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = description, tint = ink(), modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun CopyButton(onCopy: () -> Unit) {
+    var copied by remember { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1500)
+            copied = false
+        }
+    }
+    HeaderButton(
+        icon = if (copied) TablerIcons.Check else TablerIcons.Copy,
+        description = "Copy report",
+        onClick = {
+            onCopy()
+            copied = true
+        },
+    )
 }
 
 @Composable
@@ -206,58 +301,81 @@ private fun Chip(
 }
 
 @Composable
-private fun Chain(report: StatsReport) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SheetSectionLabel("Signal path")
-        SheetCard {
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-                report.chain.forEachIndexed { i, stage ->
-                    val last = i == report.chain.lastIndex
-                    Row(Modifier.height(IntrinsicSize.Min)) {
-                        Column(Modifier.width(18.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(
-                                Modifier
-                                    .padding(top = 5.dp)
-                                    .size(if (i == 0 || last) 10.dp else 8.dp)
-                                    .clip(CircleShape)
-                                    .background(ink(if (i == 0 || last) 0.9f else 0.45f)),
-                            )
-                            if (!last) {
-                                Box(Modifier.width(2.dp).weight(1f).background(ink(0.18f)))
-                            }
-                        }
-                        Text(
-                            stage,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontFamily = FontFamily.Monospace,
-                            color = ink(0.92f),
-                            modifier = Modifier.padding(start = 12.dp, bottom = if (last) 0.dp else 12.dp),
-                        )
+private fun ChainStages(stages: List<String>) {
+    Column(Modifier.padding(start = SheetFoldInset, end = 16.dp, top = 2.dp, bottom = 4.dp)) {
+        stages.forEachIndexed { i, stage ->
+            val last = i == stages.lastIndex
+            val end = i == 0 || last
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                Column(Modifier.width(18.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier
+                            .padding(top = if (end) 3.dp else 4.dp)
+                            .size(if (end) 10.dp else 8.dp)
+                            .clip(CircleShape)
+                            .background(ink(if (end) 0.9f else 0.45f)),
+                    )
+                    if (!last) {
+                        Box(Modifier.width(2.dp).weight(1f).background(ink(0.18f)))
                     }
                 }
+                Text(
+                    stage,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = ink(0.92f),
+                    modifier = Modifier.padding(start = 12.dp, bottom = if (last) 0.dp else 12.dp),
+                )
             }
         }
     }
 }
 
+private fun sectionIcon(title: String): ImageVector =
+    when (title) {
+        "Stream" -> TablerIcons.Waveform
+        "Decoder" -> TablerIcons.Box
+        "Sound engine" -> TablerIcons.Equalizer
+        "Mod" -> TablerIcons.MagicWand
+        "Transitions" -> TablerIcons.Timer
+        "Output" -> TablerIcons.Headphones
+        "Network" -> TablerIcons.World
+        else -> TablerIcons.Info
+    }
+
+private fun summaryOf(section: StatsSection): String {
+    val rows = section.rows
+
+    fun value(label: String) = rows.firstOrNull { it.label == label }?.value
+    return when (section.title) {
+        in EffectSections -> {
+            val on = rows.count { it.state == StatState.ON }
+            when {
+                on > 0 -> "$on on"
+                rows.any { it.state == StatState.WARN } -> "Skipped"
+                else -> "All off"
+            }
+        }
+        "Stream" -> listOfNotNull(value("Source"), value("Quality setting")).joinToString(" \u00B7 ")
+        "Decoder" -> value("Decoder")
+        "Output" -> value("Route")
+        "Network" -> value("Bandwidth estimate")
+        else -> null
+    } ?: rows.firstOrNull()?.value.orEmpty()
+}
+
 @Composable
-private fun Section(
+private fun SectionBody(
     section: StatsSection,
+    rows: List<StatRow>,
     accent: Color,
 ) {
-    val rows = visibleRows(section)
-    if (rows.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SheetSectionLabel(section.title)
-        SheetCard {
-            if (section.title in EffectSections) {
-                EffectRows(rows, accent)
-            } else {
-                rows.forEachIndexed { i, row ->
-                    if (i > 0) SheetCardDivider(startInset = 16.dp)
-                    StatLine(row, accent)
-                }
-            }
+    if (section.title in EffectSections) {
+        EffectRows(rows, accent)
+    } else {
+        rows.forEachIndexed { i, row ->
+            if (i > 0) SheetCardDivider(startInset = SheetFoldInset)
+            StatLine(row, accent)
         }
     }
 }
@@ -286,13 +404,16 @@ private fun EffectRows(
     val active = rows.filter { it.state == StatState.ON }
     val idle = rows.filter { it.state != StatState.ON }.groupBy(::idleReason)
     active.forEachIndexed { i, row ->
-        if (i > 0) SheetCardDivider(startInset = 16.dp)
+        if (i > 0) SheetCardDivider(startInset = SheetFoldInset)
         StatLine(row, accent)
     }
     idle.entries.forEachIndexed { i, (reason, group) ->
-        if (active.isNotEmpty() || i > 0) SheetCardDivider(startInset = 16.dp)
+        if (active.isNotEmpty() || i > 0) SheetCardDivider(startInset = SheetFoldInset)
         val warn = group.first().state == StatState.WARN
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(start = SheetFoldInset, end = 16.dp, top = 10.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Text(reason, style = MaterialTheme.typography.labelMedium, color = if (warn) Amber else ink(0.5f))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 group.forEach { Chip(it.label, warn = warn) }
@@ -317,19 +438,23 @@ private fun StatLine(
             StatState.OFF -> ink(0.45f)
             else -> ink(0.95f)
         }
-    val frame = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
-    if (row.value.length > LONG_VALUE) {
-        Column(frame, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    val frame = Modifier.fillMaxWidth().padding(start = SheetFoldInset, end = 16.dp, top = 9.dp, bottom = 9.dp)
+    val stacked = row.value.length > LONG_VALUE || row.label.length + row.value.length > LONG_PAIR
+    val on = row.state == StatState.ON
+    if (stacked) {
+        Column(frame, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(row.label, style = MaterialTheme.typography.bodySmall, color = ink(0.5f))
-            Text(row.value, style = MaterialTheme.typography.bodyMedium, color = valueColor)
+            Row(verticalAlignment = Alignment.Top) {
+                if (on) Icon(TablerIcons.Check, contentDescription = null, tint = accent, modifier = Modifier.padding(top = 3.dp, end = 6.dp).size(14.dp))
+                Text(row.value, style = MaterialTheme.typography.bodyMedium, color = valueColor)
+            }
         }
     } else {
         Row(frame, verticalAlignment = Alignment.Top) {
-            Text(row.label, style = MaterialTheme.typography.bodyMedium, color = ink(0.55f), modifier = Modifier.weight(0.4f))
-            Row(Modifier.weight(0.6f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Top) {
-                if (row.state == StatState.ON) {
-                    Box(Modifier.padding(top = 7.dp, end = 8.dp).size(6.dp).clip(CircleShape).background(accent))
-                }
+            Text(row.label, style = MaterialTheme.typography.bodyMedium, color = ink(0.55f))
+            Spacer(Modifier.width(12.dp))
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Top) {
+                if (on) Icon(TablerIcons.Check, contentDescription = null, tint = accent, modifier = Modifier.padding(top = 3.dp, end = 6.dp).size(14.dp))
                 Text(row.value, style = MaterialTheme.typography.bodyMedium, color = valueColor, textAlign = TextAlign.End)
             }
         }
@@ -337,18 +462,47 @@ private fun StatLine(
 }
 
 @Composable
-private fun Notes(items: List<String>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SheetSectionLabel("Notes")
-        SheetCard(fill = Amber.copy(alpha = 0.10f)) {
-            items.forEachIndexed { i, text ->
-                if (i > 0) Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(Amber.copy(alpha = 0.18f)))
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
-                    Box(Modifier.padding(top = 7.dp).size(6.dp).clip(CircleShape).background(Amber))
-                    Spacer(Modifier.width(12.dp))
-                    Text(text, style = MaterialTheme.typography.bodyMedium, color = ink(0.85f))
+private fun Notes(
+    items: List<String>,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    SheetCard(fill = Amber.copy(alpha = 0.10f)) {
+        SheetFold(
+            title = if (items.size == 1) "1 note" else "${items.size} notes",
+            icon = TablerIcons.AlertTriangle,
+            iconTint = Amber,
+            expanded = expanded,
+            onToggle = onToggle,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items.forEach { text ->
+                    Row(verticalAlignment = Alignment.Top) {
+                        SheetBadge(noteIcon(text), tint = Amber, size = 28.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ink(0.85f),
+                            modifier = Modifier.weight(1f).padding(top = 4.dp),
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+private fun noteIcon(text: String): ImageVector {
+    val t = text.lowercase()
+    return when {
+        "resamples" in t -> TablerIcons.Waveform
+        "speed and pitch" in t || "fades" in t -> TablerIcons.Timer
+        "bit-perfect" in t || "android 14" in t -> TablerIcons.Usb
+        "sound engine" in t || "reverb" in t -> TablerIcons.Equalizer
+        "spatial" in t || "atmos" in t -> TablerIcons.Headphones
+        "decoder" in t -> TablerIcons.Box
+        "ran dry" in t || "quality" in t -> TablerIcons.World
+        else -> TablerIcons.Info
     }
 }

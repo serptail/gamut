@@ -103,5 +103,7 @@ object TablerIcons {
     val RewindBackward10: ImageVector by lazy { icon("RewindBackward10", "M7 9l-3 -3l3 -3", "M15.997 17.918a6.002 6.002 0 0 0 -.997 -11.918h-11", "M6 14v6", "M9 15.5v3a1.5 1.5 0 0 0 3 0v-3a1.5 1.5 0 0 0 -3 0") }
     val RewindBackward15: ImageVector by lazy { icon("RewindBackward15", "M8 20h2a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-2v-3h3", "M15 18a6 6 0 1 0 0 -12h-11", "M5 14v6", "M7 9l-3 -3l3 -3") }
     val RewindBackward20: ImageVector by lazy { icon("RewindBackward20", "M19.007 16.466a6 6 0 0 0 -4.007 -10.466h-11", "M7 9l-3 -3l3 -3", "M12 15.5v3a1.5 1.5 0 0 0 3 0v-3a1.5 1.5 0 0 0 -3 0", "M6 14h2a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-1a1 1 0 0 0 -1 1v1a1 1 0 0 0 1 1h2") }
+    val AlertTriangle: ImageVector by lazy { icon("AlertTriangle", "M12 9v4", "M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0", "M12 16h.01") }
+    val Copy: ImageVector by lazy { icon("Copy", "M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666", "M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1") }
     val HeartFilled: ImageVector by lazy { icon("HeartFilled", "M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572Z", filled = true) }
 }

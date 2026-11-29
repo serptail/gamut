@@ -1,6 +1,8 @@
 package com.gamut.core.designsystem
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,12 +33,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -164,6 +170,63 @@ fun SheetCard(
 @Composable
 fun SheetCardDivider(startInset: Dp = 68.dp) {
     Box(Modifier.fillMaxWidth().padding(start = startInset).height(1.dp).background(ink(0.08f)))
+}
+
+val SheetFoldInset = 56.dp
+
+@Composable
+fun SheetFold(
+    title: String,
+    icon: ImageVector,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    iconTint: Color = ink(0.75f),
+    badge: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val turn by animateFloatAsState(
+        if (expanded) 180f else 0f,
+        tween(GamutMotion.EXPAND_MS, easing = GamutMotion.Standard),
+        label = "sheet-fold-chevron",
+    )
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .bounceClickable(role = Role.Button, onClick = onToggle)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SheetBadge(icon, tint = iconTint, size = 28.dp)
+            Spacer(Modifier.width(12.dp))
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = ink(), maxLines = 1)
+            if (summary != null) {
+                Text(
+                    summary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink(0.5f),
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 12.dp),
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            if (badge != null) {
+                Spacer(Modifier.width(8.dp))
+                badge()
+            }
+            Spacer(Modifier.width(8.dp))
+            Icon(TablerIcons.ChevronDown, contentDescription = null, tint = ink(0.45f), modifier = Modifier.size(20.dp).rotate(turn))
+        }
+        AnimatedVisibility(visible = expanded, enter = GamutMotion.expandIn, exit = GamutMotion.collapseOut) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), content = content)
+        }
+    }
 }
 
 @Composable
