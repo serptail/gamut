@@ -2,6 +2,7 @@ package com.gamut.feature.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gamut.core.common.TrackIdentity
 import com.gamut.core.model.Track
 import com.gamut.feature.resolver.PrefetchCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,12 +20,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 data class SearchUiState(
@@ -47,6 +50,7 @@ private const val PREFETCH_LIMIT = 5
 private const val MIN_QUERY_LENGTH = 2
 private const val DISCOVER_ERROR = "Discover is unavailable. Check your connection and try again."
 
+private const val SUGGESTION_PLAY_TIMEOUT_MS = 6_000L
 private val DISCOVER_RETRY_DELAYS_MS = longArrayOf(4_000L, 12_000L, 30_000L)
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -115,6 +119,36 @@ class SearchViewModel
                     }
                 }
         }
+
+        fun playSuggestedSong(
+            song: Suggestion.Song,
+            onReady: (Track, List<Track>) -> Unit,
+            onFailed: () -> Unit,
+        ) {
+            suggestionJob?.cancel()
+            suggestionJob =
+                viewModelScope.launch {
+                    val tracks =
+                        try {
+                            withTimeoutOrNull(SUGGESTION_PLAY_TIMEOUT_MS) {
+                                repository.search(song.searchText).first { it.isFinal }.tracks
+                            }.orEmpty()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                    val title = TrackIdentity.fold(song.title)
+                    val artist = TrackIdentity.fold(song.artist)
+                    val match =
+                        tracks.firstOrNull { TrackIdentity.fold(it.title) == title && TrackIdentity.fold(it.artist).contains(artist) }
+                            ?: tracks.firstOrNull { TrackIdentity.fold(it.title).contains(title) && TrackIdentity.fold(it.artist).contains(artist) }
+                            ?: tracks.firstOrNull()
+                    if (match != null) onReady(match, listOf(match)) else onFailed()
+                }
+        }
+
+        private var suggestionJob: Job? = null
 
         suspend fun albumTracks(item: DiscoverItem): List<Track>? = discoverRepository.album(item)?.tracks
 

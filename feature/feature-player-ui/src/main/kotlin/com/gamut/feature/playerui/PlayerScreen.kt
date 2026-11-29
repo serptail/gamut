@@ -82,6 +82,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.gamut.core.cast.CastController
+import com.gamut.core.cast.CastState
 import com.gamut.core.designsystem.AcrylicHost
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.AdaptiveLayout
@@ -233,6 +235,10 @@ fun PlayerScreen(
     var showEq by remember { mutableStateOf(false) }
     var showStats by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
+    val cast = remember { CastController.get(context) }
+    val castState by cast.state.collectAsState()
+    var showCast by remember { mutableStateOf(false) }
+    LaunchedEffect(cast) { cast.ensureInitialized() }
     var showMore by remember { mutableStateOf(false) }
     val pipelineDetails by AudioPipelineInfo.details.collectAsState()
     var showShare by remember { mutableStateOf(false) }
@@ -1067,8 +1073,23 @@ fun PlayerScreen(
                 },
             downloadStatus = track?.let(downloadStatusOf),
             accent = accent,
+            onCast =
+                if (castState !is CastState.Unavailable) {
+                    {
+                        showMore = false
+                        showCast = true
+                    }
+                } else {
+                    null
+                },
+            castStatus =
+                when (val s = castState) {
+                    is CastState.Connected -> s.deviceName
+                    is CastState.Connecting -> "Connecting\u2026"
+                    else -> null
+                },
             onUpgradeQuality =
-                track?.let {
+                track?.takeIf { castState !is CastState.Connected }?.let {
                     {
                         if (pipelineDetails.upgradeSearch != AudioPipelineInfo.UPGRADE_SEARCHING) player.upgradeQuality()
                     }
@@ -1136,6 +1157,7 @@ fun PlayerScreen(
             },
         )
     }
+    if (showCast) CastSheet(accent, onDismiss = { showCast = false })
     if (showEq) EqualizerSheet(eq, accent, onDismiss = { showEq = false })
     if (showStats) StatsForNerdsSheet(accent, onDismiss = { showStats = false })
     if (showMod) ModSheet(accent, onDismiss = { showMod = false })

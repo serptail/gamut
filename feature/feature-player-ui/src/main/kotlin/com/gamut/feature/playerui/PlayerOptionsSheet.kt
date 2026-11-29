@@ -50,6 +50,8 @@ internal fun PlayerOptionsSheet(
     upgradeStatus: String? = null,
     onDownload: (() -> Unit)? = null,
     downloadStatus: String? = null,
+    onCast: (() -> Unit)? = null,
+    castStatus: String? = null,
     @Suppress("UNUSED_PARAMETER") accent: Color = MaterialTheme.colorScheme.primary,
 ) {
     val tiles =
@@ -93,6 +95,10 @@ internal fun PlayerOptionsSheet(
             SheetCard {
                 SheetActionRow(TablerIcons.Share, "Share", onShare)
                 SheetCardDivider()
+                if (onCast != null) {
+                    SheetActionRow(TablerIcons.Cast, "Cast", onCast, subtitle = castStatus)
+                    SheetCardDivider()
+                }
                 SheetActionRow(
                     TablerIcons.Heart,
                     if (isFavorite) "Remove from favorites" else "Add to favorites",

@@ -56,6 +56,7 @@ sealed interface Suggestion {
         val title: String,
         val artist: String,
         val imageUrl: String?,
+        val albumId: Long,
     ) : Suggestion {
         override val key: String get() = "album:" + TrackIdentity.fold("$title $artist")
 
@@ -179,6 +180,7 @@ class SuggestionEngine
                                         title = title,
                                         artist = it.artist?.name.orEmpty(),
                                         imageUrl = it.coverBig ?: it.coverXl,
+                                        albumId = it.id,
                                     ),
                                 )
                             }

@@ -43,6 +43,8 @@ internal fun SuggestionPanel(
     typed: String,
     suggestions: List<Suggestion>,
     onArtist: (Suggestion.Artist) -> Unit,
+    onSong: (Suggestion.Song) -> Unit,
+    onAlbum: (Suggestion.Album) -> Unit,
     onSearch: (String) -> Unit,
     onFill: (String) -> Unit,
 ) {
@@ -79,7 +81,7 @@ internal fun SuggestionPanel(
                             imageUrl = suggestion.imageUrl,
                             circle = false,
                             verified = false,
-                            onClick = { onSearch(suggestion.searchText) },
+                            onClick = { onSong(suggestion) },
                         )
                     }
 
@@ -91,7 +93,7 @@ internal fun SuggestionPanel(
                             imageUrl = suggestion.imageUrl,
                             circle = false,
                             verified = false,
-                            onClick = { onSearch(suggestion.searchText) },
+                            onClick = { onAlbum(suggestion) },
                         )
                     }
 

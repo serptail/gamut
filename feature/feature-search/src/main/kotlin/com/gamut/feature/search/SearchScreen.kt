@@ -149,7 +149,10 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val HeaderCircle = 24.dp * (29.992f / 32f)
+internal val HeaderButton = 44.dp
+internal val HeaderIcon = 27.dp
+
+private val HeaderCircle = HeaderIcon * (29.992f / 32f) + 2.dp
 
 internal val TextPrimary: Color
     @Composable @ReadOnlyComposable
@@ -338,29 +341,29 @@ fun SearchScreen(
                     }
                     if (showingDiscover && LocalInputModeManager.current.inputMode == InputMode.Keyboard) {
                         Box(
-                            Modifier.size(40.dp).pressScale(onClick = { viewModel.refreshDiscover() }).semantics {
+                            Modifier.size(HeaderButton).pressScale(onClick = { viewModel.refreshDiscover() }).semantics {
                                 contentDescription =
                                     "Refresh Discover"
                             },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(TablerIcons.Refresh, null, tint = ink(0.9f), modifier = Modifier.size(24.dp))
+                            Icon(TablerIcons.Refresh, null, tint = ink(0.9f), modifier = Modifier.size(HeaderIcon))
                         }
                     }
                     headerExtra()
                     Box(
-                        Modifier.size(40.dp).pressScale(onClick = onShazam, scaleDown = 0.92f),
+                        Modifier.size(HeaderButton).pressScale(onClick = onShazam, scaleDown = 0.92f),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             painterResource(com.gamut.core.designsystem.R.drawable.ic_shazam),
                             "Identify a song",
                             tint = ink(0.9f),
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(HeaderIcon),
                         )
                     }
                     Box(
-                        Modifier.size(40.dp).then(profileModifier).pressScale(onClick = onProfile).semantics {
+                        Modifier.size(HeaderButton).then(profileModifier).pressScale(onClick = onProfile).semantics {
                             contentDescription =
                                 "Profile"
                         },
@@ -623,6 +626,31 @@ fun SearchScreen(
                                                 openArtistItem(
                                                     DiscoverItem(id = "suggest-${artist.name}", title = artist.name, subtitle = "", imageUrl = artist.imageUrl.orEmpty()),
                                                 )
+                                            },
+                                            onSong = { song ->
+                                                saveRecent(song.searchText)
+                                                keyboard?.hide()
+                                                viewModel.playSuggestedSong(
+                                                    song,
+                                                    onReady = { first, queue -> onTrackSelected(first, queue) },
+                                                    onFailed = { viewModel.updateQuery(song.searchText) },
+                                                )
+                                            },
+                                            onAlbum = { album ->
+                                                saveRecent(album.searchText)
+                                                keyboard?.hide()
+                                                if (album.albumId > 0) {
+                                                    onAlbumSelected(
+                                                        DiscoverItem(
+                                                            id = FeedRepository.DEEZER_ALBUM_PREFIX + album.albumId,
+                                                            title = album.title,
+                                                            subtitle = album.artist,
+                                                            imageUrl = album.imageUrl.orEmpty(),
+                                                        ),
+                                                    )
+                                                } else {
+                                                    viewModel.updateQuery(album.searchText)
+                                                }
                                             },
                                             onSearch = { picked ->
                                                 saveRecent(picked)

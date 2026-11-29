@@ -41,6 +41,12 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import com.gamut.core.cast.CastController
+import com.gamut.core.cast.CastEvent
+import com.gamut.core.cast.CastItem
+import com.gamut.core.cast.CastState
+import com.gamut.core.cast.RemoteState
+import com.gamut.core.cast.RemoteStatus
 import com.gamut.core.model.LocalCovers
 import com.gamut.core.model.PlaybackState
 import com.gamut.core.model.QueueState
@@ -66,6 +72,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -124,6 +132,7 @@ class Media3MusicPlayer
         private val sound = SoundSettings.get(context)
         private val spatialEngine = SpatialEngineSettings.get(context)
         private val router = AudioOutputRouter(context)
+        private val cast = CastController.get(context)
         private var bitPerfect = settings.state.value.bitPerfect
         private var lastMode = settings.state.value.bitPerfectMode
         private var mixerMode = settings.state.value.bitPerfectMode == BitPerfectMode.USB_ANDROID
@@ -157,6 +166,7 @@ class Media3MusicPlayer
             activeSlot = slot
             startSettingsObservers()
             startNetworkWatcher()
+            startCastWatcher()
             return slot
         }
 
@@ -419,7 +429,7 @@ class Media3MusicPlayer
 
         internal val sessionPlayer: ExoPlayer get() = player
 
-        internal val mediaSessionPlayer: Player get() = queueForwardingPlayer(player)
+        internal val mediaSessionPlayer: Player get() = currentSessionPlayer()
 
         internal var onSessionPlayerChanged: ((Player) -> Unit)? = null
 
@@ -574,8 +584,8 @@ class Media3MusicPlayer
         override val streamDurationMs: StateFlow<Long> = streamDuration
 
         private fun publishStreamDuration() {
-            val d = player.duration
-            val ok = d != C.TIME_UNSET && d > 0 && player.currentMediaItem?.mediaId == currentTrack?.isrc
+            val d = outputDurationMs()
+            val ok = d != C.TIME_UNSET && d > 0 && outputItemId() == currentTrack?.isrc
             streamDuration.value = if (ok) d else 0L
         }
 
@@ -593,15 +603,15 @@ class Media3MusicPlayer
         override fun currentPositionMs(): Long {
             val track = currentTrack ?: return -1L
             if (activeSlot == null || transitioning || state.value is PlaybackState.Loading) return -1L
-            if (player.currentMediaItem?.mediaId != track.isrc) return -1L
-            return player.currentPosition.coerceAtLeast(0L)
+            if (outputItemId() != track.isrc) return -1L
+            return outputPositionMs().coerceAtLeast(0L)
         }
 
         override fun sourceUrlFor(isrc: String): String? = synchronized(sourceUrls) { sourceUrls[isrc] }
 
         private fun updateAwaiting() {
             awaiting.value = transitioning || state.value is PlaybackState.Loading || pendingResume != null ||
-                (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
+                outputBuffering()
             loadingFlow.value = transitioning || state.value is PlaybackState.Loading
         }
 
@@ -846,6 +856,13 @@ class Media3MusicPlayer
         private fun pausePlayer() {
             fadeJob?.cancel()
             abortCrossfade(keepVolume = true)
+            if (casting) {
+                cast.pause()
+                (state.value as? PlaybackState.Playing)?.let { playing ->
+                    state.value = PlaybackState.Paused(outputPositionMs().coerceAtLeast(0L), playing.track)
+                }
+                return
+            }
             if (fadeMs <= 0 || !player.isPlaying) {
                 player.volume = 1f
                 player.pause()
@@ -862,6 +879,11 @@ class Media3MusicPlayer
 
         private fun resumePlayer() {
             fadeJob?.cancel()
+            if (casting) {
+                cast.play()
+                (state.value as? PlaybackState.Paused)?.let { state.value = PlaybackState.Playing(it.positionMs, it.track) }
+                return
+            }
             if (fadeMs <= 0) {
                 player.volume = 1f
                 player.play()
@@ -938,7 +960,7 @@ class Media3MusicPlayer
         }
 
         override fun seekTo(positionMs: Long) {
-            if (!transitioning) player.seekTo(positionMs)
+            if (!transitioning) seekOutput(positionMs)
         }
 
         override fun skipNext() {
@@ -971,15 +993,15 @@ class Media3MusicPlayer
         }
 
         override fun skipPrevious() {
-            if (!transitioning && player.currentPosition > RESTART_THRESHOLD_MS) {
-                player.seekTo(0L)
+            if (!transitioning && outputPositionMs() > RESTART_THRESHOLD_MS) {
+                seekOutput(0L)
                 return
             }
             val previous = prevPos()
             if (previous != null) {
                 loadAtPos(previous)
             } else if (!transitioning) {
-                player.seekTo(0L)
+                seekOutput(0L)
             }
         }
 
@@ -1063,6 +1085,7 @@ class Media3MusicPlayer
             force: Boolean = false,
         ) {
             val up = upgrader ?: return
+            if (casting) return
             if (!force && upgradedIsrc == track.isrc) return
             upgradeJob?.cancel()
             upgradeJob =
@@ -1170,6 +1193,7 @@ class Media3MusicPlayer
             p: Int,
             startPositionMs: Long = 0L,
             forceRefresh: Boolean = false,
+            autoplay: Boolean = true,
         ) {
             val track = trackAt(p) ?: return
             loadJob?.cancel()
@@ -1180,9 +1204,10 @@ class Media3MusicPlayer
             publishQueue()
             streamDuration.value = 0L
             transitioning = true
-            state.value = PlaybackState.Playing(startPositionMs, track)
+            state.value = if (autoplay) PlaybackState.Playing(startPositionMs, track) else PlaybackState.Paused(startPositionMs, track)
             resetVolume()
-            player.pause()
+            remoteLoadIssued = false
+            holdOutput()
 
             if (resolver == null) {
                 transitioning = false
@@ -1207,7 +1232,7 @@ class Media3MusicPlayer
                     } else {
                         pendingResume = null
                         raiseProgress(RESOLVE_END)
-                        startMedia(track, url, soft = true, startPositionMs = startPositionMs)
+                        startMedia(track, url, soft = true, startPositionMs = startPositionMs, autoplay = autoplay)
                     }
                 }
         }
@@ -1238,6 +1263,7 @@ class Media3MusicPlayer
             url: String,
             soft: Boolean = false,
             startPositionMs: Long = 0L,
+            autoplay: Boolean = true,
         ) {
             currentTrack = track
             loadedIsrc = track.isrc
@@ -1247,9 +1273,13 @@ class Media3MusicPlayer
                 state.value = PlaybackState.Loading
             }
             resetVolume()
+            if (casting) {
+                startRemote(track, url, startPositionMs, autoplay)
+                return
+            }
             player.setMediaItem(buildMediaItem(track, url), startPositionMs)
             player.prepare()
-            player.play()
+            if (autoplay) player.play() else player.pause()
             trackBuffering()
             updateAwaiting()
             upgradedIsrc = null
@@ -1306,6 +1336,208 @@ class Media3MusicPlayer
                 }
         }
 
+        private val casting: Boolean get() = cast.isActive
+
+        private class Handoff(
+            val positionMs: Long,
+            val playing: Boolean,
+        )
+
+        private var handoff: Handoff? = null
+        private var remoteLoadIssued = false
+        private var castSessionPlayer: CastSessionPlayer? = null
+
+        private fun currentSessionPlayer(): Player =
+            if (casting) {
+                castSessionPlayer ?: CastSessionPlayer(this, cast).also { castSessionPlayer = it }
+            } else {
+                queueForwardingPlayer(player)
+            }
+
+        private fun outputPlaying(): Boolean = if (casting) cast.status.value.state == RemoteState.PLAYING else player.isPlaying
+
+        private fun outputBuffering(): Boolean =
+            if (casting) {
+                cast.status.value.state == RemoteState.BUFFERING
+            } else {
+                player.playWhenReady && player.playbackState == Player.STATE_BUFFERING
+            }
+
+        private fun outputPositionMs(): Long = if (casting) cast.positionMs() else player.currentPosition
+
+        private fun outputItemId(): String? = if (casting) cast.status.value.itemId else player.currentMediaItem?.mediaId
+
+        private fun outputDurationMs(): Long =
+            if (casting) {
+                cast.status.value.durationMs
+                    .takeIf { it > 0L } ?: C.TIME_UNSET
+            } else {
+                player.duration
+            }
+
+        private fun holdOutput() {
+            if (casting) cast.pause() else player.pause()
+        }
+
+        private fun seekOutput(positionMs: Long) {
+            if (!casting) {
+                player.seekTo(positionMs)
+                return
+            }
+            cast.seekTo(positionMs)
+            val track = currentTrack ?: return
+            state.value =
+                if (state.value is PlaybackState.Playing) {
+                    PlaybackState.Playing(positionMs, track)
+                } else {
+                    PlaybackState.Paused(positionMs, track)
+                }
+        }
+
+        private fun startRemote(
+            track: Track,
+            url: String,
+            startPositionMs: Long,
+            autoplay: Boolean,
+        ) {
+            runCatching {
+                player.stop()
+                player.clearMediaItems()
+            }
+            synchronized(sourceUrls) { sourceUrls[track.isrc] = url }
+            upgradedIsrc = null
+            remoteLoadIssued = true
+            cast.load(
+                CastItem(
+                    id = track.isrc,
+                    url = url,
+                    title = track.title,
+                    artist = track.artist,
+                    album = track.album,
+                    artworkUrl = track.albumArtUrl,
+                    durationMs = track.durationMs,
+                ),
+                positionMs = startPositionMs,
+                autoplay = autoplay,
+            )
+            updateAwaiting()
+        }
+
+        private fun startCastWatcher() {
+            scope.launch {
+                cast.state
+                    .map { it is CastState.Connected }
+                    .distinctUntilChanged()
+                    .collect { connected -> if (connected) onCastConnected() }
+            }
+            scope.launch { cast.status.collect(::onRemoteStatus) }
+            scope.launch { cast.events.collect(::onCastEvent) }
+        }
+
+        private fun onCastConnected() {
+            onSessionPlayerChanged?.invoke(currentSessionPlayer())
+            val track = currentTrack ?: return
+            val carried = handoff
+            handoff = null
+            val localHasTrack = player.currentMediaItem?.mediaId == track.isrc
+            val wasPlaying = carried?.playing ?: (state.value is PlaybackState.Playing)
+            val at =
+                carried?.positionMs ?: when {
+                    localHasTrack -> player.currentPosition
+                    else -> (state.value as? PlaybackState.Playing)?.positionMs ?: (state.value as? PlaybackState.Paused)?.positionMs ?: 0L
+                }
+            runCatching {
+                player.stop()
+                player.clearMediaItems()
+            }
+            loadAtPos(pos, startPositionMs = at.coerceAtLeast(0L), autoplay = wasPlaying)
+        }
+
+        private fun onRemoteStatus(status: RemoteStatus) {
+            if (!casting || !remoteLoadIssued) return
+            val track = currentTrack ?: return
+            if (status.itemId != track.isrc) return
+            when (status.state) {
+                RemoteState.PLAYING -> {
+                    if (healthySinceMs == 0L) healthySinceMs = SystemClock.elapsedRealtime()
+                    pendingResume = null
+                    transitioning = false
+                    progressJob?.cancel()
+                    raiseProgress(1f)
+                    learnDuration()
+                    publishStreamDuration()
+                    state.value = PlaybackState.Playing(status.positionMs, currentTrack ?: track)
+                    startPositionUpdates()
+                    if (prefetchedFor != track.isrc) {
+                        prefetchedFor = track.isrc
+                        schedulePrefetch(PREFETCH_DELAY_MS)
+                    }
+                }
+
+                RemoteState.PAUSED -> {
+                    positionJob?.cancel()
+                    transitioning = false
+                    progressJob?.cancel()
+                    raiseProgress(1f)
+                    learnDuration()
+                    publishStreamDuration()
+                    state.value = PlaybackState.Paused(status.positionMs, currentTrack ?: track)
+                }
+
+                RemoteState.BUFFERING, RemoteState.IDLE -> {
+                    Unit
+                }
+            }
+            updateAwaiting()
+        }
+
+        private fun onCastEvent(event: CastEvent) {
+            when (event) {
+                is CastEvent.ItemFinished -> if (event.id == currentTrack?.isrc) onRemoteFinished()
+                is CastEvent.ItemFailed -> if (event.id == currentTrack?.isrc) onRemoteFailed()
+                is CastEvent.Disconnected -> onCastDisconnected(event)
+            }
+        }
+
+        private fun onRemoteFinished() {
+            if (repeat.value == RepeatMode.ONE) {
+                loadAtPos(pos)
+                return
+            }
+            val next = nextPos()
+            if (next != null) {
+                loadAtPos(next)
+                return
+            }
+            loadedIsrc = null
+            positionJob?.cancel()
+            currentTrack?.let { state.value = PlaybackState.Paused(0L, it) }
+            updateAwaiting()
+        }
+
+        private fun onRemoteFailed() {
+            val track = currentTrack ?: return
+            if (recover(track, cast.status.value.positionMs)) return
+            transitioning = false
+            state.value = PlaybackState.Error("Playback could not start")
+            updateAwaiting()
+        }
+
+        private fun onCastDisconnected(event: CastEvent.Disconnected) {
+            onSessionPlayerChanged?.invoke(currentSessionPlayer())
+            val last = event.last
+            val wasPlaying = last.state == RemoteState.PLAYING || last.state == RemoteState.BUFFERING
+            if (event.switching) {
+                handoff = Handoff(last.positionMs, wasPlaying)
+                return
+            }
+            val track = currentTrack ?: return
+            val at = if (last.itemId == track.isrc) last.positionMs else 0L
+            loadedIsrc = null
+            positionJob?.cancel()
+            loadAtPos(pos, startPositionMs = at, autoplay = event.byUser && wasPlaying)
+        }
+
         private var crossfadeMs = 0
         private var armedIsrc: String? = null
         private var armedPos = -1
@@ -1314,7 +1546,7 @@ class Media3MusicPlayer
         private var crossfadeJob: Job? = null
         private var rampJob: Job? = null
 
-        private fun crossfadeActive() = crossfadeMs > 0 && repeat.value != RepeatMode.ONE
+        private fun crossfadeActive() = crossfadeMs > 0 && repeat.value != RepeatMode.ONE && !casting
 
         private fun crossfading() = outgoingSlot != null
 
@@ -1492,6 +1724,10 @@ class Media3MusicPlayer
                 scope.launch {
                     delay(delayMs)
                     if (!prefetchAllowed()) return@launch
+                    if (casting) {
+                        upcomingTracks(1).firstOrNull()?.let { resolveUrl(it, forceRefresh = false) }
+                        return@launch
+                    }
                     val upcoming = upcomingTracks(if (isCharging()) 2 else 1)
                     upcoming.forEachIndexed { index, track ->
                         val url = resolveUrl(track, forceRefresh = false) ?: return@forEachIndexed
@@ -1582,8 +1818,8 @@ class Media3MusicPlayer
 
         private fun learnDuration() {
             val track = currentTrack ?: return
-            if (track.durationMs > 0 || player.currentMediaItem?.mediaId != track.isrc) return
-            val duration = player.duration
+            if (track.durationMs > 0 || outputItemId() != track.isrc) return
+            val duration = outputDurationMs()
             if (duration == C.TIME_UNSET || duration <= 0) return
             val fixed = track.copy(durationMs = duration)
             currentTrack = fixed
@@ -1677,13 +1913,13 @@ class Media3MusicPlayer
                     while (isActive) {
                         val track = currentTrack
                         if (track != null && !transitioning && state.value !is PlaybackState.Loading &&
-                            player.isPlaying && player.currentMediaItem?.mediaId == track.isrc
+                            outputPlaying() && outputItemId() == track.isrc
                         ) {
                             if (streamDuration.value == 0L) {
                                 learnDuration()
                                 publishStreamDuration()
                             }
-                            state.value = PlaybackState.Playing(player.currentPosition, track)
+                            state.value = PlaybackState.Playing(outputPositionMs(), track)
                         }
                         delay(if (powerManager.isInteractive) 500L else 2_000L)
                     }

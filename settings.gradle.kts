@@ -22,6 +22,7 @@ rootProject.name = "Gamut"
 
 include(":app")
 include(":baselineprofile")
+include(":core:core-cast")
 include(":core:core-common")
 include(":core:core-database")
 include(":core:core-network")

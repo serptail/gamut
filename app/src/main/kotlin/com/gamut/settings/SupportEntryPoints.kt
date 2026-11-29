@@ -127,13 +127,13 @@ fun SupportHeartButton(onClick: () -> Unit) {
     val fill by animateFloatAsState(if (filled) 1f else 0f, tween(220), label = "heart")
     Box(
         Modifier
-            .size(40.dp)
+            .size(44.dp)
             .pressScale(onClick = onClick)
             .semantics { contentDescription = "Support Gamut" },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(TablerIcons.Heart, null, tint = ink(0.9f * (1f - fill)), modifier = Modifier.size(24.dp))
-        Icon(TablerIcons.HeartFilled, null, tint = KoFiPink.copy(alpha = fill), modifier = Modifier.size(24.dp))
+        Icon(TablerIcons.Heart, null, tint = ink(0.9f * (1f - fill)), modifier = Modifier.size(27.dp))
+        Icon(TablerIcons.HeartFilled, null, tint = KoFiPink.copy(alpha = fill), modifier = Modifier.size(27.dp))
     }
 }
 

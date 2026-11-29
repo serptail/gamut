@@ -40,6 +40,8 @@ googleid = "1.1.1"
 security-crypto = "1.1.0-alpha06"
 innertubex = "v0.7.0"
 quickjs = "1.0.14"
+mediarouter = "1.8.1" # same as media3 1.11.0
+cast-framework = "22.3.1" # same as media3 1.11.0
 
 
 [libraries]
@@ -103,6 +105,8 @@ kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutine
 androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
 androidx-credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
+androidx-mediarouter = { module = "androidx.mediarouter:mediarouter", version.ref = "mediarouter" }
+gms-play-services-cast-framework = { module = "com.google.android.gms:play-services-cast-framework", version.ref = "cast-framework" }
 androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "security-crypto" }
 
 

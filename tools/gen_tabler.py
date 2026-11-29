@@ -26,7 +26,7 @@ ICONS = {
     "MusicNote": "music", "Microphone": "microphone-2", "Video": "video",
     "CircleUser": "user-circle", "Timer": "stopwatch", "SquareArrowUp": "square-arrow-up",
     "Equalizer": "adjustments", "Bluetooth": "bluetooth", "BluetoothConnected": "bluetooth-connected",
-    "BluetoothOff": "bluetooth-off", "Devices": "devices",
+    "BluetoothOff": "bluetooth-off", "Devices": "devices", "Cast": "cast",
     # Connect sheet: what kind of output a device is.
     "DeviceMobile": "device-mobile", "DeviceTv": "device-tv", "Usb": "usb",
     "Vinyl": "disc", "Headphones": "headphones", "Waveform": "wave-sine", "Box": "box",

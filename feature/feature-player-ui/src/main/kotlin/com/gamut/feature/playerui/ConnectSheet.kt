@@ -10,7 +10,7 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.provider.Settings
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
@@ -19,6 +19,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -193,7 +198,14 @@ private fun RouteHero(route: Route) {
             Modifier.size(HeroDisc).clip(CircleShape).background(disc).border(1.dp, ink(0.14f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Crossfade(icon, animationSpec = tween(GamutMotion.CONTENT_MS * 2), label = "hero-icon") { shown ->
+            AnimatedContent(
+                targetState = icon,
+                transitionSpec = {
+                    (fadeIn(tween(260, delayMillis = 90)) + scaleIn(tween(260, delayMillis = 90), initialScale = 0.82f))
+                        .togetherWith(fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.82f))
+                },
+                label = "hero-icon",
+            ) { shown ->
                 Icon(
                     shown,
                     contentDescription = null,
@@ -214,14 +226,14 @@ private fun RouteRings(
     val animate = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f }
     val inkColor = ink()
     val accent = LocalCoverPalette.current.accent
-    val tint by animateColorAsState(if (route == Route.Connected) accent else inkColor, tween(400), label = "ring-tint")
+    val tint by animateColorAsState(if (route == Route.Connected) accent else inkColor, tween(500), label = "ring-tint")
     val strength by animateFloatAsState(
         when (route) {
             Route.Connected -> 1f
-            Route.Ready -> 0.5f
+            Route.Ready -> 0.55f
             Route.Off -> 0f
         },
-        tween(400),
+        tween(500),
         label = "ring-strength",
     )
     val phaseState: State<Float> =
@@ -229,7 +241,7 @@ private fun RouteRings(
             rememberInfiniteTransition(label = "connect-rings").animateFloat(
                 initialValue = 0f,
                 targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(if (route == Route.Connected) 2600 else 3800, easing = LinearEasing)),
+                animationSpec = infiniteRepeatable(tween(if (route == Route.Connected) 3600 else 5400, easing = LinearEasing)),
                 label = "ring-phase",
             )
         } else {
@@ -238,24 +250,30 @@ private fun RouteRings(
 
     Canvas(modifier) {
         val phase = phaseState.value
-        val minR = HeroDisc.toPx() / 2f + 2.dp.toPx()
+        val minR = HeroDisc.toPx() / 2f + 1.dp.toPx()
         val maxR = size.height / 2f
         listOf(0.0f, 0.5f, 1f).forEach { f ->
-            drawCircle(inkColor.copy(alpha = 0.07f), radius = mix(minR, maxR, f), center = center, style = Stroke(1.dp.toPx()))
+            drawCircle(inkColor.copy(alpha = 0.06f), radius = mix(minR, maxR, f), center = center, style = Stroke(1.dp.toPx()))
         }
         if (strength > 0.01f) {
             for (i in 0..2) {
                 val p = (phase + i / 3f) % 1f
-                val fade = (1f - p) * (1f - p)
+                val travel = 1f - (1f - p) * (1f - p)
+                val alpha = smooth(p / 0.14f) * (1f - smooth(p)) * 0.6f * strength
                 drawCircle(
-                    tint.copy(alpha = (0.55f * fade * strength).coerceIn(0f, 1f)),
-                    radius = mix(minR, maxR, p),
+                    tint.copy(alpha = alpha.coerceIn(0f, 1f)),
+                    radius = mix(minR, maxR, travel),
                     center = center,
-                    style = Stroke(mix(2.5f, 1f, p).dp.toPx()),
+                    style = Stroke(mix(1.75f, 1f, p).dp.toPx()),
                 )
             }
         }
     }
+}
+
+private fun smooth(x: Float): Float {
+    val t = x.coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }
 
 @Composable
