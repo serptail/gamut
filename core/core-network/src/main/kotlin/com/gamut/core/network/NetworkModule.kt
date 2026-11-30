@@ -84,6 +84,11 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    @Named("tidal")
+    fun tidalClient(): OkHttpClient = baseClient()
+
+    @Provides
+    @Singleton
     @Named("billboard")
     fun billboardClient(
         @Named("catalog-cache") cache: Cache,

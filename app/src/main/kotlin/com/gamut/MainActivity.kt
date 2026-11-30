@@ -125,7 +125,7 @@ import com.gamut.core.designsystem.rememberNotifier
 import com.gamut.core.designsystem.squareArtUrl
 import com.gamut.core.model.PlaybackState
 import com.gamut.core.model.Track
-import com.gamut.core.network.AppleMotionCoverSource
+import com.gamut.core.network.MotionCoverResolver
 import com.gamut.core.player.MusicPlayer
 import com.gamut.feature.library.CreatePlaylistScreen
 import com.gamut.feature.library.EmptyStateArtistCovers
@@ -217,7 +217,7 @@ class MainActivity : FragmentActivity() {
 
     @Inject lateinit var videoStreams: VideoStreamRepository
 
-    @Inject lateinit var motionCovers: AppleMotionCoverSource
+    @Inject lateinit var motionCovers: MotionCoverResolver
 
     @Inject lateinit var downloadIndex: DownloadIndex
 
@@ -330,7 +330,7 @@ private fun GamutApp(
     telemetry: TelemetryCollector,
     discoverRepository: DiscoverRepository,
     videoStreams: VideoStreamRepository,
-    motionCovers: AppleMotionCoverSource,
+    motionCovers: MotionCoverResolver,
     incomingAudio: kotlinx.coroutines.flow.StateFlow<IncomingAudio?>,
     onIncomingHandled: () -> Unit,
 ) {
