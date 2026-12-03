@@ -24,6 +24,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.hilt.android)
     implementation(libs.coil.compose)
+    implementation(libs.androidx.palette.ktx)
     implementation(libs.amplituda)
     ksp(libs.hilt.compiler)
 }

@@ -119,7 +119,7 @@ private const val GLOW_LOOP_MS = 22_000f
 private const val GLOW_COLORS = 6
 private const val BANNER_FRACTION = 0.68f
 
-private const val BANNER_FADE_FRACTION = 0.75f
+internal const val BANNER_FADE_FRACTION = 0.75f
 
 private val GlowFloor = Color(0xFF070707)
 private val LyricsFloor = Color(0xFF050505)
@@ -127,7 +127,7 @@ private val ImmersiveFavorite = Color(0xFFFF4D6D)
 private val ActionFill = Color.White.copy(alpha = 0.20f)
 private val LyricsActionFill = Color.White.copy(alpha = 0.18f)
 
-private val BannerMask =
+internal val BannerMask =
     arrayOf(
         0.00f to Color.Black,
         0.25f to Color.Black,
@@ -203,7 +203,7 @@ private fun glowTone(color: Color): Color {
     return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
-private fun glowColors(palette: CoverPalette): List<Color> {
+internal fun glowColors(palette: CoverPalette): List<Color> {
     val a = glowTone(palette.primary)
     val b = glowTone(palette.secondary)
     val c = glowTone(palette.tertiary)
@@ -211,8 +211,7 @@ private fun glowColors(palette: CoverPalette): List<Color> {
 }
 
 @Composable
-private fun rememberGlowColors(palette: CoverPalette): List<Color> {
-    val target = remember(palette) { glowColors(palette) }
+internal fun rememberGlowColors(target: List<Color>): List<Color> {
     val spec = tween<Color>(1200)
     val c0 by animateColorAsState(target[0], spec, label = "immersive-glow-0")
     val c1 by animateColorAsState(target[1], spec, label = "immersive-glow-1")
@@ -233,6 +232,17 @@ private fun rotatedGlow(
     val from = floor(at).toInt() % size
     val to = (from + 1) % size
     return lerp(colors[from], colors[to], at - floor(at))
+}
+
+@Composable
+internal fun rememberImmersiveGlow(
+    url: String?,
+    motionActive: Boolean,
+): List<Color> {
+    val coverPalette = rememberCoverPalette(url)
+    val fallbackGlow = remember(coverPalette) { glowColors(coverPalette) }
+    val extracted by rememberImmersiveGlowSource(url, motionActive = motionActive, fallback = coverPalette.primary)
+    return rememberGlowColors(extracted ?: fallbackGlow)
 }
 
 private fun immersiveBannerModel(url: String?): String? = url?.let { youtubeThumbCandidates(it)?.firstOrNull() ?: squareArtUrl(it, 1200) ?: it }
@@ -281,10 +291,12 @@ internal fun ImmersivePlayerLayer(
     volumeHud: VolumeHud,
     coverFocus: FocusRequester,
     extras: @Composable () -> Unit,
+    highlight: Color = Color.White,
+    waveform: FloatArray = FloatArray(0),
     motion: MotionCover? = null,
 ) {
     val bannerModel = remember(rawArt) { immersiveBannerModel(rawArt) }
-    val glow = rememberGlowColors(rememberCoverPalette(blurArt ?: rawArt))
+    val glow = rememberImmersiveGlow(blurArt ?: rawArt, motionActive = motion != null)
     val lyricsBackdropImage = rememberFullArtworkBlurImage(blurArt, prepare = active)
     val gutter = adaptiveGutter(AdaptiveLayout.PlayerMaxWidth)
 
@@ -365,7 +377,7 @@ internal fun ImmersivePlayerLayer(
                                 edge = edge,
                                 onSeekToMs = onSeekToMs,
                                 onRetry = onRetryLyrics,
-                                highlight = Color.White,
+                                highlight = highlight,
                             )
                         }
                     } else {
@@ -381,6 +393,7 @@ internal fun ImmersivePlayerLayer(
                             progress = progress,
                             onScrub = onScrub,
                             onSeekFraction = onSeekFraction,
+                            waveform = waveform,
                             onTogglePlay = onTogglePlay,
                             onMore = onMore,
                             onClose = { onLyricsOpenChange(false) },
@@ -401,6 +414,7 @@ internal fun ImmersivePlayerLayer(
                                                 playhead = playhead,
                                                 isPlaying = live,
                                                 onClick = { onLyricsOpenChange(true) },
+                                                highlight = highlight,
                                                 modifier = Modifier.padding(bottom = 22.dp),
                                             )
                                         }
@@ -441,6 +455,7 @@ internal fun ImmersivePlayerLayer(
                                 durationMs = durationMs,
                                 onScrub = onScrub,
                                 onSeekFraction = onSeekFraction,
+                                waveform = waveform,
                             )
                             Spacer(Modifier.height(16.dp))
 
@@ -546,7 +561,7 @@ private fun ImmersiveBackdrop(
 }
 
 @Composable
-private fun ImmersiveGlow(
+internal fun ImmersiveGlow(
     colors: List<Color>,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
@@ -675,6 +690,7 @@ private fun ImmersiveLyricsControls(
     progress: () -> Float,
     onScrub: (Float?) -> Unit,
     onSeekFraction: (Float) -> Unit,
+    waveform: FloatArray,
     onTogglePlay: () -> Unit,
     onMore: () -> Unit,
     onClose: () -> Unit,
@@ -697,6 +713,7 @@ private fun ImmersiveLyricsControls(
                 hitHeight = 28.dp,
                 trackColor = Color.White.copy(alpha = 0.28f),
                 fillColor = Color.White.copy(alpha = 0.94f),
+                waveform = waveform,
             )
             Spacer(Modifier.width(10.dp))
             LyricsHeaderButton(TablerIcons.Dots, "More", onMore)
@@ -729,11 +746,13 @@ private fun ImmersiveLyricLine(
     playhead: FlowPlayhead,
     isPlaying: Boolean,
     onClick: () -> Unit,
+    highlight: Color,
     modifier: Modifier = Modifier,
 ) {
     val clock = rememberFlowClock(trackKey, playhead, isPlaying)
     val index by remember(lines) { derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } } }
-    val text = lines.getOrNull(index)?.text?.trim().orEmpty()
+    val current = lines.getOrNull(index)
+    val text = current?.text?.trim().orEmpty()
     val style =
         MaterialTheme.typography.titleMedium.copy(
             fontWeight = FontWeight.Bold,
@@ -755,21 +774,37 @@ private fun ImmersiveLyricLine(
                 contentAlignment = Alignment.BottomStart,
             ) {
                 AnimatedContent(
-                    targetState = text,
+                    targetState = index to current,
                     transitionSpec = {
                         (slideInVertically(tween(250)) { it / 3 } + fadeIn(tween(250))) togetherWith
                             (slideOutVertically(tween(250)) { -it / 3 } + fadeOut(tween(200)))
                     },
                     label = "immersiveLyricLine",
-                ) { line ->
-                    Text(
-                        text = line,
-                        style = style,
-                        color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                ) { (_, item) ->
+                    val itemText = item?.text?.trim().orEmpty()
+                    if (item != null && item.isWordSynced && itemText.isNotEmpty()) {
+                        SweptFlowLine(
+                            line = item,
+                            clock = clock,
+                            style = flowVoiceStyle(style, item.text),
+                            dimAlpha = UNSUNG_ALPHA_STRIP,
+                            color = highlight,
+                            dimColor = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            rise = false,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        Text(
+                            text = itemText,
+                            style = style,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
@@ -847,6 +882,7 @@ private fun ImmersiveProgress(
     durationMs: Long,
     onScrub: (Float?) -> Unit,
     onSeekFraction: (Float) -> Unit,
+    waveform: FloatArray,
 ) {
     Column(Modifier.fillMaxWidth()) {
         MeshScrubber(
@@ -858,6 +894,7 @@ private fun ImmersiveProgress(
             hitHeight = 28.dp,
             trackColor = Color.White.copy(alpha = 0.28f),
             fillColor = Color.White.copy(alpha = 0.88f),
+            waveform = waveform,
         )
         Spacer(Modifier.height(4.dp))
         ImmersiveTimeRow(positionMs, durationMs)

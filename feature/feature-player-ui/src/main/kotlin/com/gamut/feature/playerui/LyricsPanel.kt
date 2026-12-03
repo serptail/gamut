@@ -264,6 +264,7 @@ internal fun FullLyricsPanel(
     onNext: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    waveform: FloatArray = FloatArray(0),
 ) {
     val soft = lerp(Color.White, tint.bottom, 0.55f)
     Box(
@@ -346,7 +347,7 @@ internal fun FullLyricsPanel(
             }
 
             Column(Modifier.padding(horizontal = 28.dp)) {
-                MeshScrubber(progress = progress, onScrub = onScrub, onSeekFraction = onSeekFraction)
+                MeshScrubber(progress = progress, onScrub = onScrub, onSeekFraction = onSeekFraction, waveform = waveform)
                 TimeRow(labelPositionMs, durationMs)
             }
             MeshTransport(

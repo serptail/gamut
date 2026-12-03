@@ -80,19 +80,12 @@ import com.gamut.feature.playerui.components.youtubeThumbCandidates
 import kotlinx.coroutines.delay
 import com.gamut.core.model.RepeatMode as PlaybackRepeatMode
 
-private const val COVER_FADE_FRACTION = 0.42f
+private const val COVER_FADE_FRACTION = BANNER_FADE_FRACTION
 private val COVER_FADE_MIN = 96.dp
 
 private const val BACKDROP_STRENGTH = 1f
 
 private val HeaderInkShadow = Shadow(color = Color.Black.copy(alpha = 0.30f), blurRadius = 9f)
-
-private fun smootherStep(t: Float): Float {
-    val x = t.coerceIn(0f, 1f)
-    return x * x * x * (x * (x * 6f - 15f) + 10f)
-}
-
-private const val FADE_CURVE_STOPS = 16
 
 private val StyledTitleStyle: TextStyle
     @Composable get() = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp)
@@ -145,6 +138,7 @@ internal fun StyledPlayerLayer(
     coverFocus: FocusRequester,
     extras: @Composable () -> Unit,
     highlight: Color,
+    waveform: FloatArray = FloatArray(0),
     motion: MotionCover? = null,
 ) {
     if (style == PlayerStyle.Immersive) {
@@ -191,6 +185,8 @@ internal fun StyledPlayerLayer(
             volumeHud = volumeHud,
             coverFocus = coverFocus,
             extras = extras,
+            highlight = highlight,
+            waveform = waveform,
             motion = motion,
         )
         return
@@ -198,6 +194,7 @@ internal fun StyledPlayerLayer(
     val bannerModel = remember(rawArt) { coverBannerModel(rawArt) }
     val backdropBlur = rememberArtworkBlurSet(if (style == PlayerStyle.Cover) bannerModel else blurArt, prepare = true)
     val lyricsBackdropImage = rememberFullArtworkBlurImage(blurArt, prepare = active)
+    val glow = if (style == PlayerStyle.Cover) rememberImmersiveGlow(blurArt ?: rawArt, motionActive = motion != null) else null
     val density = LocalDensity.current
     val gutter = adaptiveGutter(AdaptiveLayout.PlayerMaxWidth)
     val edge = 24.dp + gutter
@@ -240,7 +237,7 @@ internal fun StyledPlayerLayer(
                 fallbackBanner
             }
         val bannerPx = with(density) { bannerHeight.toPx() }
-        val coverFade = (bannerHeight * COVER_FADE_FRACTION).coerceAtLeast(COVER_FADE_MIN).coerceAtMost(bannerHeight / 2)
+        val coverFade = (bannerHeight * COVER_FADE_FRACTION).coerceAtLeast(COVER_FADE_MIN).coerceAtMost(bannerHeight)
         val coverFadePx = with(density) { coverFade.toPx() }
         val screenPx = with(density) { height.toPx() }
         val scrollPx = remember(scroll) { { scroll.value.toFloat() } }
@@ -252,6 +249,8 @@ internal fun StyledPlayerLayer(
                 artPx = if (cover) bannerPx else screenPx,
                 fadePx = if (cover) coverFadePx else screenPx,
                 scroll = scrollPx,
+                glow = glow,
+                glowPlaying = isPlaying && active,
             )
         }
         if (lyricsBackdrop && blurArt != null) {
@@ -427,7 +426,7 @@ internal fun StyledPlayerLayer(
                             }
                         }
                     }
-                    MeshScrubber(progress = progress, onScrub = onScrub, onSeekFraction = onSeekFraction)
+                    MeshScrubber(progress = progress, onScrub = onScrub, onSeekFraction = onSeekFraction, waveform = waveform)
                     Box(Modifier.padding(top = 2.dp)) { TimeRow(positionMs, durationMs) }
                     MeshTransport(
                         isPlaying = isPlaying,
@@ -527,13 +526,6 @@ private fun CoverBanner(
 ) {
     val model = remember(url) { coverBannerModel(url) }
     var motionFailed by remember(motion?.videoUrl) { mutableStateOf(false) }
-    val curve =
-        remember {
-            Array(FADE_CURVE_STOPS + 1) { i ->
-                val t = i / FADE_CURVE_STOPS.toFloat()
-                t to Color.Black.copy(alpha = 1f - smootherStep(t))
-            }
-        }
     Box(
         modifier
             .fillMaxWidth()
@@ -543,15 +535,7 @@ private fun CoverBanner(
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
-                drawRect(
-                    brush =
-                        Brush.verticalGradient(
-                            colorStops = curve,
-                            startY = size.height - fade.toPx(),
-                            endY = size.height,
-                        ),
-                    blendMode = BlendMode.DstIn,
-                )
+                drawRect(brush = Brush.verticalGradient(colorStops = BannerMask), blendMode = BlendMode.DstIn)
             },
     ) {
         if (model != null) {

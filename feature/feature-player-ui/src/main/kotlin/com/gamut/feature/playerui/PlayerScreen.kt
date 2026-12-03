@@ -558,6 +558,7 @@ fun PlayerScreen(
                     coverFocus = coverFocus,
                     extras = extrasContent,
                     highlight = lyricHighlight,
+                    waveform = waveform,
                 )
                 VolumeHudOverlay(volumeHud, preview = tutorialVolume)
                 DoubleTapSeekOverlay(volumeHud, doubleTapSeek)
@@ -687,6 +688,7 @@ fun PlayerScreen(
                             onScrub = { scrubFraction = it },
                             onSeekFraction = seekToFraction,
                             seekStep = seekStep,
+                            waveform = waveform,
                         )
                         TimeRow(positionProvider, effectiveDurationMs)
                         Spacer(Modifier.height(6.dp))
@@ -834,6 +836,7 @@ fun PlayerScreen(
                                             onScrub = { scrubFraction = it },
                                             onSeekFraction = seekToFraction,
                                             seekStep = seekStep,
+                                            waveform = waveform,
                                         )
                                         TimeRow(positionProvider, effectiveDurationMs)
                                         Spacer(Modifier.height(6.dp))
@@ -873,6 +876,7 @@ fun PlayerScreen(
                                             onScrub = { scrubFraction = it },
                                             onSeekFraction = seekToFraction,
                                             seekStep = seekStep,
+                                            waveform = waveform,
                                         )
                                         TimeRow(positionProvider, effectiveDurationMs)
                                         Spacer(Modifier.height(12.dp))
@@ -1037,6 +1041,7 @@ fun PlayerScreen(
                         onPrevious = player::skipPrevious,
                         onNext = player::skipNext,
                         onRetry = { lyricsRetry++ },
+                        waveform = waveform,
                     )
                 }
             }
