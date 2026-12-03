@@ -2,6 +2,7 @@ package com.gamut.feature.playerui.components
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.util.Log
 import android.view.TextureView
 import android.view.ViewGroup
 import androidx.compose.animation.core.animateFloatAsState
@@ -89,6 +90,7 @@ internal fun MotionCoverLayer(
             if (player.rendered.value || player.failed.value) return@LaunchedEffect
             if (allowPlay) waited += 500L
         }
+        Log.w("GamutMotionCover", "no first frame within ${FIRST_FRAME_TIMEOUT_MS} ms, keeping the still: $url")
         reportFailed()
     }
 

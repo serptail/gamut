@@ -1,6 +1,7 @@
 package com.gamut.core.network
 
 import android.util.Base64
+import android.util.Log
 import com.gamut.core.common.TextMatch
 import com.gamut.core.model.MotionCover
 import com.gamut.core.model.Track
@@ -65,6 +66,16 @@ class AppleMotionCoverSource
                         artists = { listOf(it.artist) },
                         hasVideo = { it.motionUrl != null },
                     )
+                Log.d(
+                    TAG,
+                    "apple albums for \"$artist $album\": ${albums.size} results, ${ranked.size} match" +
+                        ranked.take(MAX_ALBUMS_TRIED).joinToString(prefix = " [", postfix = "]") {
+                            "\"${it.name}\" video=${it.motionUrl != null}"
+                        },
+                )
+                if (albums.isNotEmpty() && ranked.isEmpty()) {
+                    Log.d(TAG, "apple saw only: " + albums.joinToString { "\"${it.name}\" by ${it.artist}" })
+                }
                 for (candidate in ranked.take(MAX_ALBUMS_TRIED)) {
                     candidate.toMotionCover()?.let { return it }
                     fetchAlbum(storefront, candidate.id)?.toMotionCover()?.let { return it }
@@ -88,6 +99,7 @@ class AppleMotionCoverSource
                     .mapNotNull { it.albumId }
                     .filterNot { it.startsWith("pl.") }
                     .distinct()
+            Log.d(TAG, "apple songs for \"$artist ${track.title}\": ${songs.size} results, ${albumIds.size} albums to try")
             for (id in albumIds.take(MAX_ALBUMS_TRIED)) {
                 fetchAlbum(storefront, id)?.toMotionCover()?.let { return it }
             }
@@ -110,7 +122,7 @@ class AppleMotionCoverSource
                 "$AMP_BASE$path".toHttpUrl().newBuilder().apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
             var rejected: String? = null
             repeat(2) {
-                val bearer = token(rejected) ?: return null
+                val bearer = token(rejected) ?: throw IOException("no Apple Music web-player token")
                 val request =
                     Request
                         .Builder()
@@ -126,18 +138,30 @@ class AppleMotionCoverSource
                             rejected = bearer.value
                             token = null
                         }
-                        !response.isSuccessful -> return null
+                        response.code == 404 -> return null
+                        !response.isSuccessful -> throw IOException("apple catalogue answered HTTP ${response.code} for $path")
                         else -> return json.parseToJsonElement(response.body?.string().orEmpty())
                     }
                 }
             }
-            return null
+            throw IOException("apple catalogue refused the web-player token twice for $path")
         }
 
         private suspend fun token(rejected: String?): AmpToken? =
             tokenLock.withLock {
                 token?.takeIf { it.value != rejected && it.expiresAtEpochSeconds > nowSeconds() + 60 }?.let { return it }
-                fetchToken(rejected).also { token = it }
+                val started = now()
+                fetchToken(rejected).also {
+                    token = it
+                    Log.d(
+                        TAG,
+                        if (it != null) {
+                            "apple web-player token ready after ${now() - started} ms"
+                        } else {
+                            "apple: no web-player token found after ${now() - started} ms"
+                        },
+                    )
+                }
             }
 
         private suspend fun fetchToken(rejected: String?): AmpToken? {
@@ -176,6 +200,7 @@ class AppleMotionCoverSource
         private fun nowSeconds() = now() / 1_000L
 
         private companion object {
+            const val TAG = "GamutMotionCover"
             const val MAX_ALBUMS_TRIED = 3
             const val AMP_BASE = "https://amp-api.music.apple.com"
             const val WEB_ORIGIN = "https://music.apple.com"

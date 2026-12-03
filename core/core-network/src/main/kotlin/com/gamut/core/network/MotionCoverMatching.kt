@@ -55,6 +55,11 @@ internal fun <T> rankAlbumCandidates(
             ),
         )
 
+private val TITLE_FEATURING =
+    Regex("""\s*[(\[]\s*(?:feat|ft|featuring|with)\b[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
+
+internal fun titleKey(title: String): String = TextMatch.norm(title.replace(TITLE_FEATURING, " "))
+
 private val SEARCH_NOISE =
     Regex(
         """\[[^]]*]|\((?:official|lyrics?|audio|video|visualizer|hd|hq)[^)]*\)|\s+-\s+topic$""",

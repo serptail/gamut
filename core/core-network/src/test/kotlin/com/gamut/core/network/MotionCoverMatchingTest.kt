@@ -107,4 +107,15 @@ class MotionCoverMatchingTest {
         assertEquals("The Weeknd", cleanSearchTerm("The Weeknd - Topic"))
         assertEquals("Starboy (feat. Daft Punk)", cleanSearchTerm("Starboy (feat. Daft Punk)"))
     }
+
+    @Test fun `a featured credit does not make a title differ from the catalogue's`() {
+        assertEquals(titleKey("Starboy"), titleKey("Starboy (feat. Daft Punk)"))
+        assertEquals(titleKey("Starboy"), titleKey("Starboy [ft. Daft Punk]"))
+        assertEquals(titleKey("Blinding Lights"), titleKey("Blinding Lights (with Someone)"))
+    }
+
+    @Test fun `other brackets still tell recordings apart`() {
+        assertFalse(titleKey("Starboy") == titleKey("Starboy (Remix)"))
+        assertFalse(titleKey("Starboy") == titleKey("Starboy (Live)"))
+    }
 }

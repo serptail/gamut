@@ -89,6 +89,11 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    @Named("community")
+    fun communityClient(): OkHttpClient = baseClient()
+
+    @Provides
+    @Singleton
     @Named("billboard")
     fun billboardClient(
         @Named("catalog-cache") cache: Cache,
