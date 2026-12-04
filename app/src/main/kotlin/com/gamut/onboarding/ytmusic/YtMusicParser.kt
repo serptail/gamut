@@ -40,6 +40,31 @@ object YtMusicParser {
         return TrackPage(tracks, scope?.let(::continuationToken), skipped)
     }
 
+    data class SearchHit(
+        val videoId: String,
+        val track: ImportTrack,
+        val coverUrl: String?,
+        val isExplicit: Boolean,
+    )
+
+    fun parseSearchHits(root: Any?): List<SearchHit> {
+        val seen = HashSet<String>()
+        return collect(root, "musicResponsiveListItemRenderer").mapNotNull { row ->
+            val (videoId, track) = parseRow(row) ?: return@mapNotNull null
+            if (!seen.add(videoId)) return@mapNotNull null
+            val cover =
+                row
+                    .obj("thumbnail")
+                    .obj("musicThumbnailRenderer")
+                    .obj("thumbnail")
+                    .arr("thumbnails")
+                    ?.lastOrNull()
+                    .str("url")
+            val explicit = row.arr("badges")?.any { findString(it, "iconType") == "MUSIC_EXPLICIT_BADGE" } == true
+            SearchHit(videoId, track, cover, explicit)
+        }
+    }
+
     fun parsePlaylistTitle(root: Any?): String? {
         for (header in HEADER_RENDERERS) {
             val title =

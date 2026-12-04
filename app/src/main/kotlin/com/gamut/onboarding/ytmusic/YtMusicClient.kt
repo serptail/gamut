@@ -30,6 +30,15 @@ class YtMusicClient(
 
     fun browse(browseId: String): Any? = post("browse", emptyMap()) { put("browseId", browseId) }
 
+    fun search(
+        query: String,
+        params: String,
+    ): Any? =
+        post("search", emptyMap()) {
+            put("query", query)
+            put("params", params)
+        }
+
     fun continuation(token: String): Any? =
         post(
             "browse",
