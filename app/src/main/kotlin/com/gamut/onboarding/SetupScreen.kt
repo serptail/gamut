@@ -134,6 +134,7 @@ import com.gamut.core.designsystem.collectIsPulsedAsState
 import com.gamut.core.designsystem.focusRing
 import com.gamut.core.designsystem.ink
 import com.gamut.onboarding.applemusic.AppleMusicLinks
+import com.gamut.onboarding.deezer.DeezerLinks
 import com.gamut.onboarding.importer.ImportState
 import com.gamut.onboarding.spotify.SpotifyLinks
 import com.gamut.onboarding.ytmusic.YtMusicLoginScreen
@@ -175,6 +176,8 @@ fun SetupScreen(vm: SetupViewModel = hiltViewModel()) {
     var pasted by rememberSaveable { mutableStateOf("") }
     var appleOpen by rememberSaveable { mutableStateOf(false) }
     var applePasted by rememberSaveable { mutableStateOf("") }
+    var deezerOpen by rememberSaveable { mutableStateOf(false) }
+    var deezerPasted by rememberSaveable { mutableStateOf("") }
     val importState by vm.importState.collectAsState()
     val busy = importState is ImportState.Reading || importState is ImportState.Matching
     val keyboard = WindowInsets.isImeVisible
@@ -183,6 +186,7 @@ fun SetupScreen(vm: SetupViewModel = hiltViewModel()) {
         if (busy) {
             spotifyOpen = false
             appleOpen = false
+            deezerOpen = false
         }
     }
 
@@ -192,7 +196,9 @@ fun SetupScreen(vm: SetupViewModel = hiltViewModel()) {
     }
     BackHandler(enabled = spotifyOpen) { spotifyOpen = false }
     BackHandler(enabled = appleOpen) { appleOpen = false }
-    BackHandler(enabled = pager.currentPage > 0 && !showYouTubeLogin && !spotifyOpen && !appleOpen) { goTo(pager.currentPage - 1) }
+    BackHandler(enabled = deezerOpen) { deezerOpen = false }
+    val sheetOpen = spotifyOpen || appleOpen || deezerOpen
+    BackHandler(enabled = pager.currentPage > 0 && !showYouTubeLogin && !sheetOpen) { goTo(pager.currentPage - 1) }
 
     LaunchedEffect(pager.settledPage) {
         if (pager.settledPage != PAGE_NAME) {
@@ -252,6 +258,7 @@ fun SetupScreen(vm: SetupViewModel = hiltViewModel()) {
                                             onYouTube = { showYouTubeLogin = true },
                                             onSpotify = { spotifyOpen = true },
                                             onAppleMusic = { appleOpen = true },
+                                            onDeezer = { deezerOpen = true },
                                         )
                                     }
 
@@ -311,6 +318,17 @@ fun SetupScreen(vm: SetupViewModel = hiltViewModel()) {
                 onClose = {
                     focus.clearFocus()
                     appleOpen = false
+                },
+            )
+
+            DeezerSheet(
+                visible = deezerOpen,
+                text = deezerPasted,
+                onText = { deezerPasted = it },
+                onImport = { vm.startDeezerLinks(deezerPasted) },
+                onClose = {
+                    focus.clearFocus()
+                    deezerOpen = false
                 },
             )
 
@@ -477,6 +495,7 @@ private fun ImportPage(
     onYouTube: () -> Unit,
     onSpotify: () -> Unit,
     onAppleMusic: () -> Unit,
+    onDeezer: () -> Unit,
 ) {
     val state by vm.importState.collectAsState()
     val busy = state is ImportState.Reading || state is ImportState.Matching
@@ -532,6 +551,16 @@ private fun ImportPage(
         ) {
             AppleMusicLogo(Modifier.fillMaxWidth())
         }
+        SourceTile(
+            Modifier.fillMaxWidth(),
+            description = "Paste links to public playlists and albums.",
+            label = "Paste links",
+            enabled = !busy,
+            appearDelay = 270,
+            onClick = onDeezer,
+        ) {
+            DeezerLogo(Modifier.fillMaxWidth())
+        }
     }
     ImportStatus(state, onCancel = vm::cancelImport)
 }
@@ -546,6 +575,18 @@ private fun AppleMusicLogo(modifier: Modifier = Modifier) {
             modifier = Modifier.height(18.dp),
         )
     }
+}
+
+@Composable
+private fun DeezerLogo(modifier: Modifier = Modifier) {
+    val light = LocalCoverPalette.current.isLight
+    Image(
+        painterResource(if (light) R.drawable.ic_deezer_full else R.drawable.ic_deezer_full_dark),
+        contentDescription = "Deezer",
+        modifier = modifier.height(30.dp),
+        contentScale = ContentScale.Fit,
+        alignment = Alignment.CenterStart,
+    )
 }
 
 @Composable
@@ -842,6 +883,29 @@ private fun AppleMusicSheet(
         onClose = onClose,
         logo = {
             AppleMusicLogo(Modifier.weight(1f))
+        },
+    )
+}
+
+@Composable
+private fun DeezerSheet(
+    visible: Boolean,
+    text: String,
+    onText: (String) -> Unit,
+    onImport: () -> Unit,
+    onClose: () -> Unit,
+) {
+    LinkSheet(
+        visible = visible,
+        text = text,
+        onText = onText,
+        count = remember(text) { DeezerLinks.parse(text).size + DeezerLinks.shortLinks(text).size },
+        placeholder = "https://www.deezer.com/playlist/\u2026",
+        hint = "Public playlists and albums only. One link per line, or paste several at once.",
+        onImport = onImport,
+        onClose = onClose,
+        logo = {
+            DeezerLogo(Modifier.weight(1f))
         },
     )
 }

@@ -57,6 +57,7 @@ import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.ink
 import com.gamut.onboarding.applemusic.AppleMusicLinks
+import com.gamut.onboarding.deezer.DeezerLinks
 import com.gamut.onboarding.spotify.SpotifyLinks
 import com.gamut.onboarding.ytmusic.YtMusicLinks
 
@@ -148,6 +149,34 @@ fun AppleMusicImportSheet(
         placeholder = "https://music.apple.com/us/playlist/\u2026",
         hint = "Public playlists and albums only. One link per line, or paste several at once.",
         countLinks = { AppleMusicLinks.parse(it).size },
+        onImport = onImportLinks,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+fun DeezerImportSheet(
+    visible: Boolean,
+    busy: Boolean,
+    onImportLinks: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val light = LocalCoverPalette.current.isLight
+    LinkImportSheet(
+        visible = visible,
+        busy = busy,
+        logo = {
+            Image(
+                painterResource(if (light) R.drawable.ic_deezer_full else R.drawable.ic_deezer_full_dark),
+                contentDescription = "Deezer",
+                modifier = Modifier.weight(1f).height(28.dp),
+                alignment = Alignment.CenterStart,
+                contentScale = ContentScale.Fit,
+            )
+        },
+        placeholder = "https://www.deezer.com/playlist/\u2026",
+        hint = "Public playlists and albums only. One link per line, or paste several at once.",
+        countLinks = { DeezerLinks.parse(it).size + DeezerLinks.shortLinks(it).size },
         onImport = onImportLinks,
         onDismiss = onDismiss,
     )

@@ -9,6 +9,7 @@ import com.gamut.feature.library.LibraryRepository
 import com.gamut.feature.resolver.ApplicationScope
 import com.gamut.feature.search.SearchRepository
 import com.gamut.onboarding.applemusic.AppleMusicLinks
+import com.gamut.onboarding.deezer.DeezerLinks
 import com.gamut.onboarding.spotify.ExportFile
 import com.gamut.onboarding.spotify.SpotifyExportParser
 import com.gamut.onboarding.spotify.SpotifyLinks
@@ -46,7 +47,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class ImportSource { Spotify, YouTubeMusic, AppleMusic }
+enum class ImportSource { Spotify, YouTubeMusic, AppleMusic, Deezer }
 
 sealed interface ImportState {
     data object Idle : ImportState
@@ -289,6 +290,59 @@ class LibraryImporter
                         run(
                             ImportLibrary(playlists, emptyList()),
                             ImportSource.AppleMusic,
+                            emptyMessage = "Those playlists are empty.",
+                            unreadable = unreadable,
+                        )
+                    }.also(::resetReadingOnCancel)
+        }
+
+        fun startFromDeezerLinks(text: String) {
+            if (job?.isActive == true) return
+            val direct = DeezerLinks.parse(text)
+            val short = DeezerLinks.shortLinks(text)
+            if (direct.isEmpty() && short.isEmpty()) {
+                mutableState.value =
+                    ImportState.Failed(
+                        "No Deezer links found. Paste links that look like deezer.com/playlist/\u2026",
+                        ImportSource.Deezer,
+                    )
+                return
+            }
+            mutableState.value = ImportState.Reading("your Deezer links", ImportSource.Deezer)
+            job =
+                appScope
+                    .launch(Dispatchers.IO) {
+                        val refs = LinkedHashMap<String, DeezerLinks.Ref>()
+                        direct.forEach { refs.putIfAbsent(it.kind.path + it.id, it) }
+                        var unreadable = 0
+                        for (link in short) {
+                            ensureActive()
+                            val ref = resolveDeezerShortLink(link)
+                            if (ref == null) unreadable++ else refs.putIfAbsent(ref.kind.path + ref.id, ref)
+                        }
+                        val playlists = ArrayList<ImportPlaylist>()
+                        refs.values.forEachIndexed { index, ref ->
+                            ensureActive()
+                            mutableState.value =
+                                ImportState.Reading(
+                                    if (refs.size == 1) "your playlist" else "playlist ${index + 1} of ${refs.size}",
+                                    ImportSource.Deezer,
+                                )
+                            val playlist = fetchDeezerPlaylist(ref)
+                            if (playlist == null) unreadable++ else playlists += playlist
+                        }
+                        if (playlists.isEmpty()) {
+                            mutableState.value =
+                                ImportState.Failed(
+                                    "Couldn\u2019t read ${if (unreadable == 1) "that link" else "those links"}. " +
+                                        "Only public playlists and albums can be imported from a link, and you need to be online.",
+                                    ImportSource.Deezer,
+                                )
+                            return@launch
+                        }
+                        run(
+                            ImportLibrary(playlists, emptyList()),
+                            ImportSource.Deezer,
                             emptyMessage = "Those playlists are empty.",
                             unreadable = unreadable,
                         )
@@ -590,6 +644,47 @@ class LibraryImporter
             return ids.mapNotNull { byId[it] }
         }
 
+        private fun fetchDeezerJson(url: String): String? {
+            repeat(2) {
+                try {
+                    val body =
+                        http.newCall(browserRequest(url)).execute().use { response ->
+                            if (response.isSuccessful) response.body?.string() else null
+                        }
+                    if (body != null) return body
+                } catch (_: IOException) {
+                }
+            }
+            return null
+        }
+
+        private fun fetchDeezerPlaylist(ref: DeezerLinks.Ref): ImportPlaylist? {
+            val header = DeezerLinks.parseHeader(fetchDeezerJson(ref.apiUrl) ?: return null) ?: return null
+            val fallbackName = if (ref.kind == DeezerLinks.Kind.Album) "Deezer album" else "Deezer playlist"
+            val tracks = ArrayList<ImportTrack>()
+            var index = 0
+            while (index < DEEZER_MAX_TRACKS) {
+                val page = DeezerLinks.parseTracks(fetchDeezerJson(ref.tracksUrl(index)) ?: break, header.name) ?: break
+                if (page.rawCount == 0) break
+                tracks += page.tracks
+                index += page.rawCount
+                val total = page.total ?: header.trackCount
+                if (total != null && index >= total) break
+            }
+            if (tracks.isEmpty()) return null
+            return ImportPlaylist(header.name ?: fallbackName, tracks)
+        }
+
+        private fun resolveDeezerShortLink(link: String): DeezerLinks.Ref? =
+            try {
+                http.newCall(browserRequest(link)).execute().use { response ->
+                    DeezerLinks.parse(response.request.url.toString()).firstOrNull()
+                        ?: DeezerLinks.parse(response.body?.string().orEmpty()).firstOrNull()
+                }
+            } catch (_: IOException) {
+                null
+            }
+
         private fun resolveShortLink(link: String): SpotifyLinks.Ref? =
             try {
                 http.newCall(browserRequest(link)).execute().use { response ->
@@ -656,6 +751,7 @@ class LibraryImporter
             const val CANDIDATES = 15
 
             const val APPLE_LOOKUP_CHUNK = 150
+            const val DEEZER_MAX_TRACKS = 5_000
             const val SEARCH_TIMEOUT_MS = 12_000L
             const val MAX_FILE_BYTES = 64 * 1024 * 1024
             const val BROWSER_USER_AGENT =

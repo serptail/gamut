@@ -33,6 +33,8 @@ class ImportProgressViewModel
 
         fun importAppleMusicLinks(text: String) = importer.startFromAppleMusicLinks(text)
 
+        fun importDeezerLinks(text: String) = importer.startFromDeezerLinks(text)
+
         fun dismiss() = importer.acknowledge()
 
         private fun toUi(state: ImportState): ImportProgressUi? =
@@ -98,6 +100,7 @@ class ImportProgressViewModel
                 ImportSource.Spotify -> ImportSourceUi.Spotify
                 ImportSource.YouTubeMusic -> ImportSourceUi.YouTubeMusic
                 ImportSource.AppleMusic -> ImportSourceUi.AppleMusic
+                ImportSource.Deezer -> ImportSourceUi.Deezer
                 null -> null
             }
     }

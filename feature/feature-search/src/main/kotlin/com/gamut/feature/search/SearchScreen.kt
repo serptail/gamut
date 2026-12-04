@@ -56,6 +56,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -153,6 +155,8 @@ internal val HeaderButton = 44.dp
 internal val HeaderIcon = 27.dp
 
 private val HeaderCircle = HeaderIcon * (29.992f / 32f) + 2.dp
+
+private val GuestProfileIcon = HeaderIcon * (29.992f / 32f) * (24f / 20f)
 
 internal val TextPrimary: Color
     @Composable @ReadOnlyComposable
@@ -369,13 +373,22 @@ fun SearchScreen(
                         },
                         contentAlignment = Alignment.Center,
                     ) {
-                        ProfileAvatar(
-                            name = profileName,
-                            seed = profileSeed,
-                            size = HeaderCircle,
-                            guestIcon = PhosphorIcons.Regular.User,
-                            image = profileImage,
-                        )
+                        if (profileSeed == null && profileImage == null) {
+                            Icon(
+                                Icons.Rounded.AccountCircle,
+                                null,
+                                tint = ink(0.9f),
+                                modifier = Modifier.size(GuestProfileIcon),
+                            )
+                        } else {
+                            ProfileAvatar(
+                                name = profileName,
+                                seed = profileSeed,
+                                size = HeaderCircle,
+                                guestIcon = PhosphorIcons.Regular.User,
+                                image = profileImage,
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(16.dp))

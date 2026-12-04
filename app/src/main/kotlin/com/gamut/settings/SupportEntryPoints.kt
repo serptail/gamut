@@ -25,6 +25,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,7 +63,6 @@ import com.adamglin.phosphoricons.Bold
 import com.adamglin.phosphoricons.bold.TipJar
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.LocalNotifier
-import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 
@@ -132,8 +134,8 @@ fun SupportHeartButton(onClick: () -> Unit) {
             .semantics { contentDescription = "Support Gamut" },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(TablerIcons.Heart, null, tint = ink(0.9f * (1f - fill)), modifier = Modifier.size(27.dp))
-        Icon(TablerIcons.HeartFilled, null, tint = KoFiPink.copy(alpha = fill), modifier = Modifier.size(27.dp))
+        Icon(Icons.Rounded.FavoriteBorder, null, tint = ink(0.9f * (1f - fill)), modifier = Modifier.size(30.dp))
+        Icon(Icons.Rounded.Favorite, null, tint = KoFiPink.copy(alpha = fill), modifier = Modifier.size(30.dp))
     }
 }
 

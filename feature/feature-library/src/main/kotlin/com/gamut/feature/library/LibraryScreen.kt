@@ -115,7 +115,7 @@ data class LibraryArtist(
     val imageUrl: String? = null,
 )
 
-enum class ImportSourceUi { Spotify, YouTubeMusic, AppleMusic }
+enum class ImportSourceUi { Spotify, YouTubeMusic, AppleMusic, Deezer }
 
 sealed interface ImportProgressUi {
     val source: ImportSourceUi?
@@ -154,6 +154,7 @@ fun LibraryScreen(
     onImportSpotify: () -> Unit = {},
     onImportYouTubeMusic: () -> Unit = {},
     onImportAppleMusic: () -> Unit = {},
+    onImportDeezer: () -> Unit = {},
     artists: List<LibraryArtist> = emptyList(),
     artistsLoading: Boolean = false,
     onOpenArtist: (String) -> Unit = {},
@@ -223,6 +224,7 @@ fun LibraryScreen(
                                 onImportSpotify = onImportSpotify,
                                 onImportYouTubeMusic = onImportYouTubeMusic,
                                 onImportAppleMusic = onImportAppleMusic,
+                                onImportDeezer = onImportDeezer,
                             )
                         }
                     }
@@ -542,6 +544,7 @@ private fun AddMenu(
     onImportSpotify: () -> Unit,
     onImportYouTubeMusic: () -> Unit,
     onImportAppleMusic: () -> Unit,
+    onImportDeezer: () -> Unit,
 ) {
     val visibleState = remember { MutableTransitionState(false) }
     visibleState.targetState = expanded
@@ -610,6 +613,12 @@ private fun AddMenu(
                 }) {
                     Icon(painterResource(R.drawable.ic_applemusic_mono), null, tint = ink(0.85f), modifier = Modifier.size(22.dp))
                 }
+                AddMenuItem("Import from Deezer", onClick = {
+                    onDismiss()
+                    onImportDeezer()
+                }) {
+                    Icon(painterResource(R.drawable.ic_deezer_mono), null, tint = ink(0.85f), modifier = Modifier.size(22.dp))
+                }
             }
         }
     }
@@ -647,6 +656,7 @@ private fun ImportSourceLogo(source: ImportSourceUi?) {
             ImportSourceUi.Spotify -> R.drawable.ic_spotify_mono to "Spotify"
             ImportSourceUi.YouTubeMusic -> R.drawable.ic_ytmusic_mono to "YouTube Music"
             ImportSourceUi.AppleMusic -> R.drawable.ic_applemusic_mono to "Apple Music"
+            ImportSourceUi.Deezer -> R.drawable.ic_deezer_mono to "Deezer"
             null -> return
         }
     Icon(painterResource(icon), name, tint = ink(0.85f), modifier = Modifier.padding(end = 12.dp).size(26.dp))

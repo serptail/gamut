@@ -169,6 +169,7 @@ import com.gamut.feature.search.ShazamState
 import com.gamut.feature.search.ShazamViewModel
 import com.gamut.feature.search.TrackPlaylistOption
 import com.gamut.onboarding.importer.AppleMusicImportSheet
+import com.gamut.onboarding.importer.DeezerImportSheet
 import com.gamut.onboarding.importer.SpotifyImportSheet
 import com.gamut.onboarding.importer.YouTubeMusicImportSheet
 import com.gamut.settings.AboutScreen
@@ -1452,6 +1453,7 @@ private fun HomeTabs(
     var spotifySheetOpen by rememberSaveable { mutableStateOf(false) }
     var youTubeSheetOpen by rememberSaveable { mutableStateOf(false) }
     var appleMusicSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var deezerSheetOpen by rememberSaveable { mutableStateOf(false) }
     val tracksByPlaylist by libraryVm.tracksByPlaylist.collectAsState()
     val playlistOptions =
         remember(libraryPlaylists, playlistInfo, tracksByPlaylist) {
@@ -1580,6 +1582,7 @@ private fun HomeTabs(
                         onImportSpotify = { spotifySheetOpen = true },
                         onImportYouTubeMusic = { youTubeSheetOpen = true },
                         onImportAppleMusic = { appleMusicSheetOpen = true },
+                        onImportDeezer = { deezerSheetOpen = true },
                         importProgress = importProgress,
                         onCancelImport = importVm::cancel,
                         onDismissImport = importVm::dismiss,
@@ -1661,6 +1664,15 @@ private fun HomeTabs(
                 appleMusicSheetOpen = false
             },
             onDismiss = { appleMusicSheetOpen = false },
+        )
+        DeezerImportSheet(
+            visible = deezerSheetOpen,
+            busy = importRunning,
+            onImportLinks = {
+                importVm.importDeezerLinks(it)
+                deezerSheetOpen = false
+            },
+            onDismiss = { deezerSheetOpen = false },
         )
     }
 }

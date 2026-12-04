@@ -84,6 +84,8 @@ class SetupViewModel
 
         fun startAppleMusicLinks(text: String) = importer.startFromAppleMusicLinks(text)
 
+        fun startDeezerLinks(text: String) = importer.startFromDeezerLinks(text)
+
         fun cancelImport() = importer.cancel()
 
         fun signIn(activityContext: Context) {
