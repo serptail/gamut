@@ -10,6 +10,7 @@ data class ImportTrack(
 data class ImportPlaylist(
     val name: String,
     val tracks: List<ImportTrack>,
+    val skipped: Int = 0,
 )
 
 data class ImportLibrary(
@@ -20,8 +21,15 @@ data class ImportLibrary(
     val isEmpty: Boolean get() = trackCount == 0
 }
 
+enum class MissReason {
+    NotFound,
+
+    CouldntCheck,
+}
+
 data class MissedTrack(
     val title: String,
     val artist: String,
     val playlist: String? = null,
+    val reason: MissReason = MissReason.NotFound,
 )

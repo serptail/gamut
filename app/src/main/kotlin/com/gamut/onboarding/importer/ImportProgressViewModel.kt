@@ -84,12 +84,17 @@ class ImportProgressViewModel
                             },
                         detail =
                             buildList {
-                                if (state.missed > 0) add("${state.missed} songs weren\u2019t found.")
+                                val unchecked = state.missedTracks.count { it.reason == MissReason.CouldntCheck }
+                                val notFound = state.missed - unchecked
+                                if (notFound > 0) add("$notFound songs weren\u2019t found.")
+                                if (unchecked > 0) add("$unchecked couldn\u2019t be checked. Try again.")
+                                if (state.repeated > 0) add("${state.repeated} repeats skipped.")
+                                if (state.unavailable > 0) add("${state.unavailable} unavailable at the source.")
                                 if (state.unreadable > 0) add("${state.unreadable} links couldn\u2019t be read.")
                             }.joinToString(" ").ifEmpty { null },
                         isError = state.songs == 0,
                         source = state.source.toUi(),
-                        missing = state.missedTracks.map { MissingSongUi(it.title, it.artist, it.playlist) },
+                        missing = state.missedTracks.map { MissingSongUi(it.title, it.artist, it.playlist, it.reason == MissReason.CouldntCheck) },
                     )
                 }
 
@@ -120,7 +125,9 @@ class ImportReportViewModel
                     source = report.source.toUi(),
                     requested = report.requested,
                     added = report.added,
-                    missing = report.missed.map { MissingSongUi(it.title, it.artist) },
+                    missing = report.missed.map { MissingSongUi(it.title, it.artist, unchecked = it.reason == MissReason.CouldntCheck) },
+                    repeated = report.repeated,
+                    unavailable = report.unavailable,
                 )
             }
 

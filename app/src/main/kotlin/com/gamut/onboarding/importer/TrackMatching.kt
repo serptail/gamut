@@ -76,7 +76,7 @@ object TrackMatching {
 
     private fun tokens(title: String): Set<String> = TextMatch.toks(cleanTitle(title))
 
-    private fun cleanTitle(title: String): String =
+    internal fun cleanTitle(title: String): String =
         title
             .replace(Regex("""\s*[(\[]\s*(feat|ft|with)\b[^)\]]*[)\]]""", RegexOption.IGNORE_CASE), "")
             .replace(

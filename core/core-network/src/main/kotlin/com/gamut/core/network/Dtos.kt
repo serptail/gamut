@@ -154,6 +154,14 @@ data class DeezerPlaylistDto(
 @Serializable
 data class DeezerTrackResponse(
     val data: List<DeezerTrackDto> = emptyList(),
+    val error: DeezerErrorDto? = null,
+)
+
+@Serializable
+data class DeezerErrorDto(
+    val type: String? = null,
+    val message: String? = null,
+    val code: Int? = null,
 )
 
 @Serializable

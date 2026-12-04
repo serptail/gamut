@@ -4,6 +4,8 @@ import com.gamut.onboarding.importer.ImportLibrary
 import com.gamut.onboarding.importer.ImportPlaylist
 import com.gamut.onboarding.importer.ImportTrack
 import com.gamut.onboarding.importer.MiniJson
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -181,35 +183,52 @@ class YtMusicLibraryReader(
     }
 
     suspend fun readPlaylist(playlistId: String): ImportPlaylist? {
-        val (title, tracks) = readPages("VL$playlistId")
-        return if (tracks.isEmpty()) null else ImportPlaylist(title ?: DEFAULT_TITLE, tracks)
+        val read = readPages("VL$playlistId")
+        return if (read.tracks.isEmpty()) null else ImportPlaylist(read.title ?: DEFAULT_TITLE, read.tracks, read.skipped)
     }
 
-    private suspend fun tracksOf(browseId: String): List<ImportTrack> = readPages(browseId).second
+    private suspend fun tracksOf(browseId: String): List<ImportTrack> = readPages(browseId).tracks
 
-    private suspend fun readPages(browseId: String): Pair<String?, List<ImportTrack>> {
+    private class PagesRead(
+        val title: String?,
+        val tracks: List<ImportTrack>,
+        val skipped: Int,
+    )
+
+    private suspend fun readPages(browseId: String): PagesRead {
         val out = ArrayList<ImportTrack>()
+        var skipped = 0
         coroutineContext.ensureActive()
         val first = client.browse(browseId)
         val title = YtMusicParser.parsePlaylistTitle(first)
         var page = YtMusicParser.parseTrackPage(first)
         out += page.tracks
+        skipped += page.skipped
         val seen = HashSet<String>()
         var pages = 1
         while (pages < MAX_PAGES) {
             val token = page.continuation ?: break
             if (!seen.add(token)) break
             coroutineContext.ensureActive()
-            page =
-                try {
-                    YtMusicParser.parseTrackPage(client.continuation(token))
-                } catch (_: IOException) {
-                    break
-                }
+            page = continuationWithRetry(token) ?: break
             out += page.tracks
+            skipped += page.skipped
             pages++
         }
-        return title to out
+        return PagesRead(title, out, skipped)
+    }
+
+    private suspend fun continuationWithRetry(token: String): YtMusicParser.TrackPage? {
+        repeat(CONTINUATION_ATTEMPTS) { attempt ->
+            try {
+                return YtMusicParser.parseTrackPage(client.continuation(token))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: IOException) {
+                if (attempt < CONTINUATION_ATTEMPTS - 1) delay(CONTINUATION_RETRY_MS * (attempt + 1))
+            }
+        }
+        return null
     }
 
     private suspend fun playlistRefs(): List<YtMusicParser.PlaylistRef> {
@@ -237,6 +256,8 @@ class YtMusicLibraryReader(
 
     private companion object {
         const val MAX_PAGES = 300
+        const val CONTINUATION_ATTEMPTS = 3
+        const val CONTINUATION_RETRY_MS = 700L
         const val MAX_PLAYLISTS = 150
         const val DEFAULT_TITLE = "YouTube Music playlist"
     }

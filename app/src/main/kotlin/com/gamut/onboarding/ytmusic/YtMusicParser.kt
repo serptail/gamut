@@ -6,6 +6,7 @@ object YtMusicParser {
     data class TrackPage(
         val tracks: List<ImportTrack>,
         val continuation: String?,
+        val skipped: Int = 0,
     )
 
     data class PlaylistRef(
@@ -26,12 +27,17 @@ object YtMusicParser {
                 ?: root.obj("continuationContents")
         val rows = collect(scope ?: root, "musicResponsiveListItemRenderer")
         val seen = HashSet<String>()
+        var skipped = 0
         val tracks =
             rows.mapNotNull { row ->
-                val parsed = parseRow(row) ?: return@mapNotNull null
+                val parsed =
+                    parseRow(row) ?: run {
+                        if (isSong(row)) skipped++
+                        return@mapNotNull null
+                    }
                 if (parsed.first in seen) null else parsed.also { seen += it.first }.second
             }
-        return TrackPage(tracks, scope?.let(::continuationToken))
+        return TrackPage(tracks, scope?.let(::continuationToken), skipped)
     }
 
     fun parsePlaylistTitle(root: Any?): String? {
@@ -73,6 +79,8 @@ object YtMusicParser {
         }
         return PlaylistPage(out.values.toList(), continuationToken(root))
     }
+
+    private fun isSong(row: Map<*, *>): Boolean = row.arr("flexColumns") != null && findString(row, "musicVideoType") != "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
 
     private fun parseRow(row: Map<*, *>): Pair<String, ImportTrack>? {
         if (row.str("musicItemRendererDisplayPolicy")?.contains("GREY_OUT") == true) return null

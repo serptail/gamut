@@ -846,7 +846,11 @@ private fun ImportStatus(
                                     )
                                     val detail =
                                         buildList {
-                                            if (state.missed > 0) add("${state.missed} not found")
+                                            val unchecked = state.missedTracks.count { it.reason == com.gamut.onboarding.importer.MissReason.CouldntCheck }
+                                            if (state.missed - unchecked > 0) add("${state.missed - unchecked} not found")
+                                            if (unchecked > 0) add("$unchecked couldn\u2019t be checked")
+                                            if (state.repeated > 0) add("${state.repeated} repeats skipped")
+                                            if (state.unavailable > 0) add("${state.unavailable} unavailable")
                                             if (state.unreadable > 0) add("${state.unreadable} unreadable")
                                         }.joinToString(" \u00B7 ")
                                     if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = ink(0.6f))
@@ -858,7 +862,7 @@ private fun ImportStatus(
                             }
                             if (showMissed && state.missedTracks.isNotEmpty()) {
                                 Spacer(Modifier.height(14.dp))
-                                MissingSongsList(state.missedTracks.map { MissingSongUi(it.title, it.artist, it.playlist) })
+                                MissingSongsList(state.missedTracks.map { MissingSongUi(it.title, it.artist, it.playlist, it.reason == com.gamut.onboarding.importer.MissReason.CouldntCheck) })
                             }
                         }
 
