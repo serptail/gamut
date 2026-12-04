@@ -6,7 +6,6 @@ import com.gamut.core.designsystem.TablerIcons
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,9 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -79,15 +76,7 @@ fun SpotifyImportSheet(
     LinkImportSheet(
         visible = visible,
         busy = busy,
-        logo = {
-            Image(
-                painterResource(R.drawable.ic_spotify_full),
-                contentDescription = "Spotify",
-                modifier = Modifier.weight(1f).height(28.dp),
-                alignment = Alignment.CenterStart,
-                contentScale = ContentScale.Fit,
-            )
-        },
+        logo = { SourceMark(R.drawable.ic_spotify_mono, "Spotify", Modifier.weight(1f)) },
         placeholder = "https://open.spotify.com/playlist/\u2026",
         hint = "Public playlists and albums only. One link per line, or paste several at once.",
         countLinks = { SpotifyLinks.parse(it).size + SpotifyLinks.shortLinks(it).size },
@@ -107,19 +96,10 @@ fun YouTubeMusicImportSheet(
     onImportLinks: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val light = LocalCoverPalette.current.isLight
     LinkImportSheet(
         visible = visible,
         busy = busy,
-        logo = {
-            Image(
-                painterResource(if (light) R.drawable.ic_ytmusic_full else R.drawable.ic_ytmusic_full_dark),
-                contentDescription = "YouTube Music",
-                modifier = Modifier.weight(1f).height(28.dp),
-                alignment = Alignment.CenterStart,
-                contentScale = ContentScale.Fit,
-            )
-        },
+        logo = { SourceMark(R.drawable.ic_ytmusic_mono, "YouTube Music", Modifier.weight(1f)) },
         placeholder = "https://music.youtube.com/playlist?list=\u2026",
         hint = "Public or unlisted playlists, no sign-in needed. One link per line, or paste several at once.",
         countLinks = { YtMusicLinks.parse(it).size },
@@ -138,14 +118,7 @@ fun AppleMusicImportSheet(
     LinkImportSheet(
         visible = visible,
         busy = busy,
-        logo = {
-            Icon(
-                painterResource(R.drawable.ic_applemusic_full),
-                contentDescription = "Apple Music",
-                tint = ink(0.9f),
-                modifier = Modifier.height(20.dp),
-            )
-        },
+        logo = { SourceMark(R.drawable.ic_applemusic_mono, "Apple Music", Modifier.weight(1f)) },
         placeholder = "https://music.apple.com/us/playlist/\u2026",
         hint = "Public playlists and albums only. One link per line, or paste several at once.",
         countLinks = { AppleMusicLinks.parse(it).size },
@@ -161,25 +134,29 @@ fun DeezerImportSheet(
     onImportLinks: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val light = LocalCoverPalette.current.isLight
     LinkImportSheet(
         visible = visible,
         busy = busy,
-        logo = {
-            Image(
-                painterResource(if (light) R.drawable.ic_deezer_full else R.drawable.ic_deezer_full_dark),
-                contentDescription = "Deezer",
-                modifier = Modifier.weight(1f).height(28.dp),
-                alignment = Alignment.CenterStart,
-                contentScale = ContentScale.Fit,
-            )
-        },
+        logo = { SourceMark(R.drawable.ic_deezer_mono, "Deezer", Modifier.weight(1f)) },
         placeholder = "https://www.deezer.com/playlist/\u2026",
         hint = "Public playlists and albums only. One link per line, or paste several at once.",
         countLinks = { DeezerLinks.parse(it).size + DeezerLinks.shortLinks(it).size },
         onImport = onImportLinks,
         onDismiss = onDismiss,
     )
+}
+
+@Composable
+private fun SourceMark(
+    icon: Int,
+    name: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), contentDescription = null, tint = ink(0.92f), modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = ink(), maxLines = 1)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

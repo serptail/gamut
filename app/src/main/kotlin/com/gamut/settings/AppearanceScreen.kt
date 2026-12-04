@@ -261,13 +261,18 @@ fun AppearanceScreen(
                     )
                 }
             }
-            AnimatedVisibility(!s.adaptive, enter = GamutMotion.expandIn, exit = GamutMotion.collapseOut) {
+            run {
                 Column {
                     GroupedDivider()
                     GroupedRow(
                         "Color",
                         icons.Palette,
-                        subtitle = "Fixed colors in light and dark. They don't change with the music.",
+                        subtitle =
+                            if (s.adaptive) {
+                                "Shown while nothing is playing. Album colors take over when music starts."
+                            } else {
+                                "Fixed colors in light and dark. They don't change with the music."
+                            },
                     )
                     Column(Modifier.padding(horizontal = GroupedRowInset).padding(top = 2.dp, bottom = 16.dp)) {
                         PresetGrid(selectedId = s.preset, dark = showDark) { id -> vm.update { it.copy(preset = id) } }

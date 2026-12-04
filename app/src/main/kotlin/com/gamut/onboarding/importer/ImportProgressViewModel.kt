@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gamut.feature.library.ImportProgressUi
 import com.gamut.feature.library.ImportSourceUi
+import com.gamut.feature.library.ImportSummaryUi
+import com.gamut.feature.library.MissingSongUi
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -87,6 +89,7 @@ class ImportProgressViewModel
                             }.joinToString(" ").ifEmpty { null },
                         isError = state.songs == 0,
                         source = state.source.toUi(),
+                        missing = state.missedTracks.map { MissingSongUi(it.title, it.artist, it.playlist) },
                     )
                 }
 
@@ -94,13 +97,32 @@ class ImportProgressViewModel
                     ImportProgressUi.Finished(title = state.message, detail = null, isError = true, source = state.source.toUi())
                 }
             }
+    }
 
-        private fun ImportSource?.toUi(): ImportSourceUi? =
-            when (this) {
-                ImportSource.Spotify -> ImportSourceUi.Spotify
-                ImportSource.YouTubeMusic -> ImportSourceUi.YouTubeMusic
-                ImportSource.AppleMusic -> ImportSourceUi.AppleMusic
-                ImportSource.Deezer -> ImportSourceUi.Deezer
-                null -> null
+internal fun ImportSource?.toUi(): ImportSourceUi? =
+    when (this) {
+        ImportSource.Spotify -> ImportSourceUi.Spotify
+        ImportSource.YouTubeMusic -> ImportSourceUi.YouTubeMusic
+        ImportSource.AppleMusic -> ImportSourceUi.AppleMusic
+        ImportSource.Deezer -> ImportSourceUi.Deezer
+        null -> null
+    }
+
+@HiltViewModel
+class ImportReportViewModel
+    @Inject
+    constructor(
+        private val store: ImportReportStore,
+    ) : ViewModel() {
+        fun summary(playlistId: Long): ImportSummaryUi? =
+            store.pending(playlistId)?.let { report ->
+                ImportSummaryUi(
+                    source = report.source.toUi(),
+                    requested = report.requested,
+                    added = report.added,
+                    missing = report.missed.map { MissingSongUi(it.title, it.artist) },
+                )
             }
+
+        fun markSeen(playlistId: Long) = store.clear(playlistId)
     }

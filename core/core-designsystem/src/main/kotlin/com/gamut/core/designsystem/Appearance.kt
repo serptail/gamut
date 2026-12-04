@@ -30,6 +30,8 @@ data class AppearanceSettings(
     val videoViewMode: VideoViewMode = VideoViewMode.Full,
     val playerGestures: Boolean = true,
 ) {
+    val hasAccent: Boolean get() = preset != "graphite"
+
     val effectiveMode: AppThemeMode get() = if (mode == AppThemeMode.Auto && !adaptive) AppThemeMode.System else mode
 
     fun resolvedDark(systemDark: Boolean): Boolean? =
@@ -46,6 +48,7 @@ data class AppearanceSettings(
         val dark = resolvedDark(systemDark)
         return when {
             !adaptive -> staticPalette(dark ?: systemDark)
+            hasAccent -> staticPalette(dark != false)
             dark == false -> CoverPalette.NeutralLight
             else -> CoverPalette.Neutral
         }
@@ -131,6 +134,14 @@ object AppColorPresets {
 }
 
 @Composable
+fun controlOn(): Color {
+    val appearance = LocalAppearance.current
+    if (!appearance.hasAccent) return ink(0.95f)
+    val preset = AppColorPresets.byId(appearance.preset)
+    return (if (LocalCoverPalette.current.isLight) preset.light else preset.dark).accent
+}
+
+@Composable
 fun rememberAppPalette(
     artUrl: String?,
     settings: AppearanceSettings = LocalAppearance.current,
@@ -138,7 +149,11 @@ fun rememberAppPalette(
     val systemDark = isSystemInDarkTheme()
     val dark = settings.resolvedDark(systemDark)
     val cover = rememberCoverPalette(if (settings.adaptive) artUrl else null, forceLight = dark?.not())
-    return if (settings.adaptive) cover else settings.staticPalette(dark ?: systemDark)
+    return when {
+        !settings.adaptive -> settings.staticPalette(dark ?: systemDark)
+        artUrl == null && settings.hasAccent -> settings.neutralPalette(systemDark)
+        else -> cover
+    }
 }
 
 @Composable

@@ -65,12 +65,12 @@ class SetupViewModel
 
         fun setMode(mode: AppThemeMode) = appearanceStore.update { it.copy(mode = mode) }
 
-        fun useAdaptive() = appearanceStore.update { it.copy(adaptive = true) }
-
-        fun usePreset(id: String) =
+        fun setAdaptive(on: Boolean) =
             appearanceStore.update {
-                it.copy(adaptive = false, preset = id, mode = if (it.mode == AppThemeMode.Auto) AppThemeMode.System else it.mode)
+                it.copy(adaptive = on, mode = if (!on && it.mode == AppThemeMode.Auto) AppThemeMode.System else it.mode)
             }
+
+        fun usePreset(id: String) = appearanceStore.update { it.copy(preset = id) }
 
         fun chooseFolder(tree: Uri): Boolean = storage.adopt(tree)
 
@@ -79,6 +79,8 @@ class SetupViewModel
         fun startFileImport(uris: List<Uri>) = importer.startFromFiles(uris)
 
         fun startYouTubeImport(session: YtSession) = importer.startFromYouTubeMusic(session)
+
+        fun startYouTubeLinks(text: String) = importer.startFromYouTubeLinks(text)
 
         fun startSpotifyLinks(text: String) = importer.startFromSpotifyLinks(text)
 

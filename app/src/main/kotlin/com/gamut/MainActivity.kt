@@ -1058,8 +1058,17 @@ private fun GamutApp(
                                             val favoriteIsrcs by appLibraryVm.favoriteIsrcs.collectAsState()
                                             val id = entry.arguments?.getString("id").orEmpty()
                                             val playlistStyle by hiltViewModel<AppearanceViewModel>().playlistStyle.collectAsState()
+                                            val importReports = hiltViewModel<com.gamut.onboarding.importer.ImportReportViewModel>()
+                                            val importedId = id.toLongOrNull()
+                                            var importSummary by remember(id) { mutableStateOf(importedId?.let(importReports::summary)) }
+                                            DisposableEffect(id) { onDispose { importedId?.let(importReports::markSeen) } }
                                             Settled {
                                                 PlaylistScreen(
+                                                    importSummary = importSummary,
+                                                    onDismissImportSummary = {
+                                                        importSummary = null
+                                                        importedId?.let(importReports::markSeen)
+                                                    },
                                                     playlistId = id,
                                                     style = playlistStyle,
                                                     title = allPlaylists.firstOrNull { it.id.toString() == id }?.name ?: "Playlist",

@@ -1,5 +1,14 @@
 package com.gamut.onboarding
 
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.res.colorResource
+import com.gamut.core.designsystem.CoverTheme
+import com.gamut.core.designsystem.TransparentStatusBar
+import com.gamut.feature.library.MissingSongUi
+import com.gamut.feature.library.MissingSongsList
+import com.gamut.onboarding.ytmusic.YtMusicLinks
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -85,13 +94,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -99,7 +103,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -148,15 +151,41 @@ private const val PAGE_IMPORT = 3
 private const val PAGE_ACCOUNT = 4
 
 private const val NAME_LIMIT = 40
+private val EYEBROWS = listOf("PROFILE", "APPEARANCE", "STORAGE", "LIBRARY", "ACCOUNT")
 private val BUTTON_HEIGHT = 58.dp
 private const val SPOTIFY_DATA_URL = "https://www.spotify.com/account/privacy/"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SetupScreen(vm: SetupViewModel = hiltViewModel()) {
+    val brand = colorResource(R.color.ic_launcher_background)
     val appearance by vm.appearance.collectAsState()
+    val systemDark = isSystemInDarkTheme()
+    val dark =
+        when (appearance.mode) {
+            AppThemeMode.Light -> false
+            AppThemeMode.Dark -> true
+            AppThemeMode.System -> systemDark
+            AppThemeMode.Auto -> true
+        }
+    val preset = AppColorPresets.byId(appearance.preset)
+    val palette =
+        remember(brand, preset, dark) {
+            when {
+                !dark -> preset.light
+                preset.id == "graphite" -> preset.dark.copy(base = brand)
+                else -> preset.dark
+            }
+        }
+    TransparentStatusBar(darkIcons = palette.isLight)
+    CoverTheme(palette) { SetupContent(vm) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SetupContent(vm: SetupViewModel) {
     val palette = LocalCoverPalette.current
-    val light = palette.isLight
+    val base by animateColorAsState(palette.base, tween(450), label = "setupBase")
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val view = LocalView.current
@@ -170,8 +199,11 @@ fun SetupScreen(vm: SetupViewModel = hiltViewModel()) {
 
     val pageCount = if (vm.syncAvailable) 5 else 4
     val pager = rememberPagerState(pageCount = { pageCount })
+    var introDone by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf(vm.initialName) }
     var showYouTubeLogin by rememberSaveable { mutableStateOf(false) }
+    var youtubeOpen by rememberSaveable { mutableStateOf(false) }
+    var youtubePasted by rememberSaveable { mutableStateOf("") }
     var spotifyOpen by rememberSaveable { mutableStateOf(false) }
     var pasted by rememberSaveable { mutableStateOf("") }
     var appleOpen by rememberSaveable { mutableStateOf(false) }
@@ -184,6 +216,7 @@ fun SetupScreen(vm: SetupViewModel = hiltViewModel()) {
 
     LaunchedEffect(busy) {
         if (busy) {
+            youtubeOpen = false
             spotifyOpen = false
             appleOpen = false
             deezerOpen = false
@@ -194,10 +227,11 @@ fun SetupScreen(vm: SetupViewModel = hiltViewModel()) {
         focus.clearFocus()
         scope.launch { pager.animateScrollToPage(page.coerceIn(0, pageCount - 1)) }
     }
+    BackHandler(enabled = youtubeOpen) { youtubeOpen = false }
     BackHandler(enabled = spotifyOpen) { spotifyOpen = false }
     BackHandler(enabled = appleOpen) { appleOpen = false }
     BackHandler(enabled = deezerOpen) { deezerOpen = false }
-    val sheetOpen = spotifyOpen || appleOpen || deezerOpen
+    val sheetOpen = youtubeOpen || spotifyOpen || appleOpen || deezerOpen
     BackHandler(enabled = pager.currentPage > 0 && !showYouTubeLogin && !sheetOpen) { goTo(pager.currentPage - 1) }
 
     LaunchedEffect(pager.settledPage) {
@@ -207,13 +241,6 @@ fun SetupScreen(vm: SetupViewModel = hiltViewModel()) {
         }
     }
 
-    val tint: Color? =
-        if (appearance.adaptive) {
-            null
-        } else {
-            AppColorPresets.byId(appearance.preset).let { if (light) it.light else it.dark }.accent
-        }
-
     val handle = ink()
     val selection = remember(handle) { TextSelectionColors(handleColor = handle, backgroundColor = handle.copy(alpha = 0.25f)) }
 
@@ -221,76 +248,84 @@ fun SetupScreen(vm: SetupViewModel = hiltViewModel()) {
         AcrylicHost(
             Modifier
                 .fillMaxSize()
-                .background(palette.base)
+                .background(base)
                 .pointerInput(Unit) { detectTapGestures { focus.clearFocus() } },
         ) {
-            GamutBackground(page = pager.currentPage, tint = tint, modifier = Modifier.acrylicSource())
+            Box(Modifier.fillMaxSize().background(base).acrylicSource())
 
-            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-                ProgressDots(current = pager.currentPage, count = pageCount, onSelect = ::goTo)
+            AnimatedVisibility(visible = !introDone, exit = fadeOut(tween(500))) {
+                OobeIntro(onFinished = { introDone = true })
+            }
 
-                HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), key = { it }) { page ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        BoxWithConstraints(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
-                            val top by animateDpAsState(
-                                if (keyboard) 16.dp else (maxHeight * 0.12f).coerceAtLeast(28.dp),
-                                tween(200),
-                                label = "pageTop",
-                            )
-                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp)) {
-                                Spacer(Modifier.height(top))
-                                when (page) {
-                                    PAGE_NAME -> {
-                                        NamePage(name, onNameChange = { name = it.take(NAME_LIMIT) })
+            AnimatedVisibility(visible = introDone, enter = fadeIn(tween(600))) {
+                Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                    StepIndicator(current = pager.currentPage, count = pageCount, onSelect = ::goTo)
+
+                    HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), key = { it }) { page ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            BoxWithConstraints(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+                                val top by animateDpAsState(
+                                    if (keyboard) 16.dp else (maxHeight * 0.12f).coerceAtLeast(28.dp),
+                                    tween(200),
+                                    label = "pageTop",
+                                )
+                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp)) {
+                                    Spacer(Modifier.height(top))
+                                    Eyebrow(EYEBROWS[page.coerceIn(0, EYEBROWS.lastIndex)])
+                                    when (page) {
+                                        PAGE_NAME -> {
+                                            NamePage(name, onNameChange = { name = it.take(NAME_LIMIT) })
+                                        }
+
+                                        PAGE_LOOK -> {
+                                            LookPage(vm)
+                                        }
+
+                                        PAGE_FOLDER -> {
+                                            FolderPage(vm)
+                                        }
+
+                                        PAGE_IMPORT -> {
+                                            ImportPage(
+                                                vm,
+                                                onYouTube = { youtubeOpen = true },
+                                                onSpotify = { spotifyOpen = true },
+                                                onAppleMusic = { appleOpen = true },
+                                                onDeezer = { deezerOpen = true },
+                                            )
+                                        }
+
+                                        else -> {
+                                            AccountPage(vm)
+                                        }
                                     }
-
-                                    PAGE_LOOK -> {
-                                        LookPage(vm)
-                                    }
-
-                                    PAGE_FOLDER -> {
-                                        FolderPage(vm)
-                                    }
-
-                                    PAGE_IMPORT -> {
-                                        ImportPage(
-                                            vm,
-                                            onYouTube = { showYouTubeLogin = true },
-                                            onSpotify = { spotifyOpen = true },
-                                            onAppleMusic = { appleOpen = true },
-                                            onDeezer = { deezerOpen = true },
-                                        )
-                                    }
-
-                                    else -> {
-                                        AccountPage(vm)
-                                    }
+                                    Spacer(Modifier.height(24.dp))
                                 }
-                                Spacer(Modifier.height(24.dp))
                             }
                         }
                     }
-                }
 
-                AnimatedVisibility(visible = !keyboard) {
-                    val page = pager.currentPage
-                    if (vm.syncAvailable && page == PAGE_ACCOUNT) {
-                        AccountActions(vm, onBack = { goTo(page - 1) })
-                    } else {
-                        val isLast = page == pageCount - 1
-                        val nothingImported = page == PAGE_IMPORT && (importState is ImportState.Idle || importState is ImportState.Failed)
-                        NavBar(
-                            showBack = page > 0,
-                            label =
-                                when {
-                                    isLast && nothingImported -> "Skip and finish"
-                                    isLast -> "Finish setup"
-                                    nothingImported -> "Skip for now"
-                                    else -> "Continue"
-                                },
-                            onBack = { goTo(page - 1) },
-                            onNext = { if (isLast) vm.finish() else goTo(page + 1) },
-                        )
+                    AnimatedVisibility(visible = !keyboard) {
+                        val page = pager.currentPage
+                        if (vm.syncAvailable && page == PAGE_ACCOUNT) {
+                            AccountActions(vm, onBack = { goTo(page - 1) })
+                        } else {
+                            val isLast = page == pageCount - 1
+                            val nothingImported = page == PAGE_IMPORT && (importState is ImportState.Idle || importState is ImportState.Failed)
+                            NavBar(
+                                showBack = page > 0,
+                                label =
+                                    when {
+                                        isLast && nothingImported -> "Skip and finish"
+                                        isLast -> "Finish setup"
+                                        nothingImported -> "Skip for now"
+                                        else -> "Continue"
+                                    },
+                                onBack = { goTo(page - 1) },
+                                onNext = { if (isLast) vm.finish() else goTo(page + 1) },
+                                arrow = !isLast,
+                            )
+                        }
                     }
                 }
             }
@@ -332,6 +367,22 @@ fun SetupScreen(vm: SetupViewModel = hiltViewModel()) {
                 },
             )
 
+            YouTubeSheet(
+                visible = youtubeOpen,
+                text = youtubePasted,
+                onText = { youtubePasted = it },
+                onImport = { vm.startYouTubeLinks(youtubePasted) },
+                onSignIn = {
+                    focus.clearFocus()
+                    youtubeOpen = false
+                    showYouTubeLogin = true
+                },
+                onClose = {
+                    focus.clearFocus()
+                    youtubeOpen = false
+                },
+            )
+
             if (showYouTubeLogin) {
                 YtMusicLoginScreen(
                     onCaptured = { session ->
@@ -367,10 +418,10 @@ private fun NamePage(
 @Composable
 private fun LookPage(vm: SetupViewModel) {
     val appearance by vm.appearance.collectAsState()
-    val dark = !LocalCoverPalette.current.isLight
+    val previewDark = appearance.mode != AppThemeMode.Light
     PageTitle("Pick your palette")
     Spacer(Modifier.height(14.dp))
-    PageBody("Everything you see here restyles as you choose. You can change it any time in Settings, then Appearance.")
+    PageBody("Choose a theme and an accent. You can change both any time in Settings, then Appearance.")
     Spacer(Modifier.height(28.dp))
 
     Sheet {
@@ -386,33 +437,69 @@ private fun LookPage(vm: SetupViewModel) {
         Segmented(modes.map { it.second }, selected = modes.indexOfFirst { it.first == appearance.mode }) { vm.setMode(modes[it].first) }
 
         Spacer(Modifier.height(24.dp))
-        SheetLabel("COLOR")
+        SheetLabel("ACCENT")
         Spacer(Modifier.height(12.dp))
-        val tiles: List<@Composable (Modifier) -> Unit> =
-            buildList {
-                add { modifier -> AdaptiveTile(modifier, selected = appearance.adaptive, onClick = vm::useAdaptive) }
-                AppColorPresets.all.forEach { preset ->
-                    add { modifier ->
-                        PresetTile(
-                            modifier,
-                            preset,
-                            dark,
-                            selected = !appearance.adaptive && appearance.preset == preset.id,
-                            onClick = { vm.usePreset(preset.id) },
-                        )
-                    }
-                }
-            }
-        tiles.chunked(5).forEachIndexed { rowIndex, rowTiles ->
+        AppColorPresets.all.chunked(4).forEachIndexed { rowIndex, row ->
             if (rowIndex > 0) Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                rowTiles.forEach { tile -> tile(Modifier.weight(1f)) }
-                repeat(5 - rowTiles.size) { Spacer(Modifier.weight(1f)) }
+                row.forEach { preset ->
+                    PresetTile(
+                        Modifier.weight(1f),
+                        preset,
+                        previewDark,
+                        selected = appearance.preset == preset.id,
+                        onClick = { vm.usePreset(preset.id) },
+                    )
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
+
+        Spacer(Modifier.height(24.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { vm.setAdaptive(!appearance.adaptive) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Adaptive background",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = ink(),
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "Colors flow from the album you\u2019re playing.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink(0.55f),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = appearance.adaptive,
+                onCheckedChange = vm::setAdaptive,
+                colors =
+                    SwitchDefaults.colors(
+                        checkedThumbColor = LocalCoverPalette.current.base,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        checkedBorderColor = Color.Transparent,
+                        uncheckedThumbColor = ink(0.6f),
+                        uncheckedTrackColor = ink(0.14f),
+                        uncheckedBorderColor = Color.Transparent,
+                    ),
+            )
         }
     }
     Spacer(Modifier.height(12.dp))
-    PageBody(if (appearance.adaptive) "Follows the album that\u2019s playing." else "One fixed color everywhere.")
+    PageBody(
+        if (appearance.adaptive) {
+            "Your accent shows while nothing is playing. Album colors take over when music starts."
+        } else {
+            "One fixed color everywhere, whatever is playing."
+        },
+    )
 }
 
 @Composable
@@ -499,7 +586,6 @@ private fun ImportPage(
 ) {
     val state by vm.importState.collectAsState()
     val busy = state is ImportState.Reading || state is ImportState.Matching
-    val light = LocalCoverPalette.current.isLight
 
     PageTitle("Bring your music along")
     Spacer(Modifier.height(14.dp))
@@ -509,84 +595,61 @@ private fun ImportPage(
     Spacer(Modifier.height(28.dp))
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-        SourceTile(
-            Modifier.fillMaxWidth(),
-            description = "Sign in with Google to import your liked songs and playlists.",
-            label = "Sign in",
-            enabled = !busy,
-            appearDelay = 0,
-            onClick = onYouTube,
-        ) {
-            Image(
-                painterResource(if (light) R.drawable.ic_ytmusic_full else R.drawable.ic_ytmusic_full_dark),
-                contentDescription = "YouTube Music",
-                modifier = Modifier.fillMaxWidth().height(30.dp),
-                contentScale = ContentScale.Fit,
-                alignment = Alignment.CenterStart,
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            SourceCard(
+                Modifier.weight(1f),
+                icon = R.drawable.ic_ytmusic_mono,
+                name = "YouTube Music",
+                caption = "Links or sign in",
+                enabled = !busy,
+                appearDelay = 0,
+                onClick = onYouTube,
+            )
+            SourceCard(
+                Modifier.weight(1f),
+                icon = R.drawable.ic_spotify_mono,
+                name = "Spotify",
+                caption = "Links or data file",
+                enabled = !busy,
+                appearDelay = 70,
+                onClick = onSpotify,
             )
         }
-        SourceTile(
-            Modifier.fillMaxWidth(),
-            description = "Paste playlist links, or use your Spotify data download.",
-            label = "Paste links",
-            enabled = !busy,
-            appearDelay = 90,
-            onClick = onSpotify,
-        ) {
-            Image(
-                painterResource(R.drawable.ic_spotify_full),
-                contentDescription = "Spotify",
-                modifier = Modifier.fillMaxWidth().height(30.dp),
-                contentScale = ContentScale.Fit,
-                alignment = Alignment.CenterStart,
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            SourceCard(
+                Modifier.weight(1f),
+                icon = R.drawable.ic_applemusic_mono,
+                name = "Apple Music",
+                caption = "Playlist links",
+                enabled = !busy,
+                appearDelay = 140,
+                onClick = onAppleMusic,
             )
-        }
-        SourceTile(
-            Modifier.fillMaxWidth(),
-            description = "Paste links to public playlists and albums.",
-            label = "Paste links",
-            enabled = !busy,
-            appearDelay = 180,
-            onClick = onAppleMusic,
-        ) {
-            AppleMusicLogo(Modifier.fillMaxWidth())
-        }
-        SourceTile(
-            Modifier.fillMaxWidth(),
-            description = "Paste links to public playlists and albums.",
-            label = "Paste links",
-            enabled = !busy,
-            appearDelay = 270,
-            onClick = onDeezer,
-        ) {
-            DeezerLogo(Modifier.fillMaxWidth())
+            SourceCard(
+                Modifier.weight(1f),
+                icon = R.drawable.ic_deezer_mono,
+                name = "Deezer",
+                caption = "Playlist links",
+                enabled = !busy,
+                appearDelay = 210,
+                onClick = onDeezer,
+            )
         }
     }
     ImportStatus(state, onCancel = vm::cancelImport)
 }
 
 @Composable
-private fun AppleMusicLogo(modifier: Modifier = Modifier) {
-    Box(modifier.height(30.dp), contentAlignment = Alignment.CenterStart) {
-        Icon(
-            painterResource(R.drawable.ic_applemusic_full),
-            contentDescription = "Apple Music",
-            tint = ink(0.9f),
-            modifier = Modifier.height(18.dp),
-        )
+private fun SourceMark(
+    icon: Int,
+    name: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), contentDescription = null, tint = ink(0.92f), modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = ink(), maxLines = 1)
     }
-}
-
-@Composable
-private fun DeezerLogo(modifier: Modifier = Modifier) {
-    val light = LocalCoverPalette.current.isLight
-    Image(
-        painterResource(if (light) R.drawable.ic_deezer_full else R.drawable.ic_deezer_full_dark),
-        contentDescription = "Deezer",
-        modifier = modifier.height(30.dp),
-        contentScale = ContentScale.Fit,
-        alignment = Alignment.CenterStart,
-    )
 }
 
 @Composable
@@ -604,39 +667,37 @@ private fun AccountPage(vm: SetupViewModel) {
 }
 
 @Composable
-private fun SourceTile(
+private fun SourceCard(
     modifier: Modifier,
-    description: String,
-    label: String,
+    icon: Int,
+    name: String,
+    caption: String,
     enabled: Boolean,
     appearDelay: Int,
     onClick: () -> Unit,
-    logo: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
-    val scale by animateFloatAsState(if (pulsed) 0.96f else 1f, spring(stiffness = 900f), label = "tileScale")
+    val scale by animateFloatAsState(if (pulsed) 0.96f else 1f, spring(stiffness = 900f), label = "cardScale")
     val appear = rememberAppear(appearDelay)
     Panel(
         modifier =
             modifier
-                .heightIn(min = 96.dp)
+                .aspectRatio(1.08f)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
                     alpha = appear.value * (if (enabled) 1f else 0.5f)
-                    translationY = (1f - appear.value) * 40f
+                    translationY = (1f - appear.value) * 32f
                 }.clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
         cornerRadius = 26.dp,
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                logo()
-                Spacer(Modifier.height(8.dp))
-                Text(description, style = MaterialTheme.typography.bodySmall, color = ink(0.62f))
-            }
-            Spacer(Modifier.width(16.dp))
-            Pill(label)
+        Column(Modifier.fillMaxSize().padding(18.dp)) {
+            Icon(painterResource(icon), contentDescription = null, tint = ink(0.95f), modifier = Modifier.size(34.dp))
+            Spacer(Modifier.weight(1f))
+            Text(name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = ink(), maxLines = 1)
+            Spacer(Modifier.height(3.dp))
+            Text(caption, style = MaterialTheme.typography.bodySmall, color = ink(0.55f), maxLines = 1)
         }
     }
 }
@@ -737,7 +798,7 @@ private fun ImportStatus(
                                     .clip(CircleShape)
                                     .background(ink(0.12f)),
                             ) {
-                                Box(Modifier.fillMaxWidth(bar.coerceAtLeast(0.02f)).fillMaxHeight().background(ink(0.95f), CircleShape))
+                                Box(Modifier.fillMaxWidth(bar.coerceAtLeast(0.02f)).fillMaxHeight().background(MaterialTheme.colorScheme.primary, CircleShape))
                             }
                             state.current?.let {
                                 Spacer(Modifier.height(10.dp))
@@ -758,6 +819,7 @@ private fun ImportStatus(
                         }
 
                         is ImportState.Done -> {
+                            var showMissed by rememberSaveable { mutableStateOf(false) }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (state.songs > 0) {
                                     CheckBadge()
@@ -788,7 +850,15 @@ private fun ImportStatus(
                                             if (state.unreadable > 0) add("${state.unreadable} unreadable")
                                         }.joinToString(" \u00B7 ")
                                     if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = ink(0.6f))
+                                    if (state.missedTracks.isNotEmpty()) {
+                                        Spacer(Modifier.height(10.dp))
+                                        Pill(if (showMissed) "Hide list" else "See which", onClick = { showMissed = !showMissed })
+                                    }
                                 }
+                            }
+                            if (showMissed && state.missedTracks.isNotEmpty()) {
+                                Spacer(Modifier.height(14.dp))
+                                MissingSongsList(state.missedTracks.map { MissingSongUi(it.title, it.artist, it.playlist) })
                             }
                         }
 
@@ -806,7 +876,7 @@ private fun ImportStatus(
 private fun CheckBadge() {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) { progress.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 300f)) }
-    val fill = ink(0.95f)
+    val fill = MaterialTheme.colorScheme.primary
     val tick = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
     Canvas(Modifier.size(34.dp)) {
         val p = progress.value.coerceIn(0f, 1.2f)
@@ -823,6 +893,29 @@ private fun CheckBadge() {
             style = Stroke(size.width * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
     }
+}
+
+@Composable
+private fun YouTubeSheet(
+    visible: Boolean,
+    text: String,
+    onText: (String) -> Unit,
+    onImport: () -> Unit,
+    onSignIn: () -> Unit,
+    onClose: () -> Unit,
+) {
+    LinkSheet(
+        visible = visible,
+        text = text,
+        onText = onText,
+        count = remember(text) { YtMusicLinks.parse(text).size },
+        placeholder = "https://music.youtube.com/playlist?list=\u2026",
+        hint = "Public or unlisted playlists, no sign-in needed. One link per line, or paste several at once.",
+        onImport = onImport,
+        onClose = onClose,
+        logo = { SourceMark(R.drawable.ic_ytmusic_mono, "YouTube Music", Modifier.weight(1f)) },
+        footer = { SetupLink("Sign in for liked songs and private playlists", onSignIn) },
+    )
 }
 
 @Composable
@@ -848,15 +941,7 @@ private fun SpotifySheet(
         hint = "Public playlists and albums only. One link per line, or paste several at once.",
         onImport = onImport,
         onClose = onClose,
-        logo = {
-            Image(
-                painterResource(R.drawable.ic_spotify_full),
-                contentDescription = "Spotify",
-                modifier = Modifier.weight(1f).height(28.dp),
-                contentScale = ContentScale.Fit,
-                alignment = Alignment.CenterStart,
-            )
-        },
+        logo = { SourceMark(R.drawable.ic_spotify_mono, "Spotify", Modifier.weight(1f)) },
         footer = {
             SetupLink("Choose data files") { files.launch(arrayOf("*/*")) }
             SetupLink("Where to find it") { links.openUri(SPOTIFY_DATA_URL) }
@@ -881,9 +966,7 @@ private fun AppleMusicSheet(
         hint = "Public playlists and albums only. One link per line, or paste several at once.",
         onImport = onImport,
         onClose = onClose,
-        logo = {
-            AppleMusicLogo(Modifier.weight(1f))
-        },
+        logo = { SourceMark(R.drawable.ic_applemusic_mono, "Apple Music", Modifier.weight(1f)) },
     )
 }
 
@@ -904,9 +987,7 @@ private fun DeezerSheet(
         hint = "Public playlists and albums only. One link per line, or paste several at once.",
         onImport = onImport,
         onClose = onClose,
-        logo = {
-            DeezerLogo(Modifier.weight(1f))
-        },
+        logo = { SourceMark(R.drawable.ic_deezer_mono, "Deezer", Modifier.weight(1f)) },
     )
 }
 
@@ -1115,44 +1196,38 @@ private fun PhosphorGlyph(
 }
 
 @Composable
-private fun ProgressDots(
+private fun StepIndicator(
     current: Int,
     count: Int,
     onSelect: (Int) -> Unit,
 ) {
-    Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.TopCenter) {
+        Row(
+            Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 28.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             repeat(count) { index ->
-                val width by animateDpAsState(
-                    if (index ==
-                        current
-                    ) {
-                        26.dp
-                    } else {
-                        8.dp
-                    },
-                    spring(dampingRatio = 0.8f, stiffness = 500f),
-                    label = "dotWidth$index",
-                )
-                val color by animateColorAsState(if (index <= current) ink(1f) else ink(0.22f), tween(300), label = "dotColor$index")
+                val fill by animateFloatAsState(if (index <= current) 1f else 0f, tween(420), label = "step$index")
                 Box(
                     Modifier
-                        .height(40.dp)
-                        .bounceClickable(scaleDown = 0.7f) { onSelect(index) }
-                        .padding(horizontal = 7.dp),
+                        .weight(1f)
+                        .height(28.dp)
+                        .bounceClickable(scaleDown = 0.9f) { onSelect(index) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        Modifier
-                            .width(width)
-                            .height(8.dp)
-                            .clip(CircleShape)
-                            .background(color),
-                    )
+                    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(ink(0.14f))) {
+                        Box(Modifier.fillMaxWidth(fill).fillMaxHeight().background(MaterialTheme.colorScheme.primary, CircleShape))
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun Eyebrow(text: String) {
+    SheetLabel(text)
+    Spacer(Modifier.height(18.dp))
 }
 
 @Composable
@@ -1188,9 +1263,10 @@ private fun NavBar(
     label: String,
     onBack: () -> Unit,
     onNext: () -> Unit,
+    arrow: Boolean = false,
 ) {
     BarFrame {
-        BarRow(showBack, onBack) { modifier -> PrimaryButton(label, onNext, modifier) }
+        BarRow(showBack, onBack) { modifier -> PrimaryButton(label, onNext, modifier, arrow = arrow) }
     }
 }
 
@@ -1298,26 +1374,12 @@ private fun NameField(
 }
 
 @Composable
-private fun Modifier.chrome(shape: Shape): Modifier {
-    val light = LocalCoverPalette.current.isLight
-    val top = if (light) Color(0xFF494B54) else Color.White
-    val bottom = if (light) Color(0xFF0E0E10) else Color(0xFFD3D6DF)
-    val rim =
-        Brush.linearGradient(
-            listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = 0.25f)),
-        )
-    return this
-        .clip(shape)
-        .background(Brush.verticalGradient(listOf(top, bottom)))
-        .border(0.75.dp, rim, shape)
-}
-
-@Composable
-private fun PrimaryButton(
+internal fun PrimaryButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    arrow: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
@@ -1330,15 +1392,41 @@ private fun PrimaryButton(
                 scaleX = scale
                 scaleY = scale
             }.focusRing(CircleShape)
-            .then(if (enabled) Modifier.chrome(CircleShape) else Modifier.clip(CircleShape).background(ink(0.12f)))
+            .clip(CircleShape)
+            .background(if (enabled) MaterialTheme.colorScheme.primary else ink(0.12f))
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
-            color = if (enabled) onPrimary else ink(0.4f),
-            maxLines = 1,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                color = if (enabled) onPrimary else ink(0.4f),
+                maxLines = 1,
+            )
+            if (arrow) {
+                Spacer(Modifier.width(10.dp))
+                ArrowGlyph(if (enabled) onPrimary else ink(0.4f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArrowGlyph(color: Color) {
+    Canvas(Modifier.size(18.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(w * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawPath(Path().apply { moveTo(w * 0.12f, h * 0.5f); lineTo(w * 0.88f, h * 0.5f) }, color, style = stroke)
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.55f, h * 0.17f)
+                lineTo(w * 0.88f, h * 0.5f)
+                lineTo(w * 0.55f, h * 0.83f)
+            },
+            color,
+            style = stroke,
         )
     }
 }
@@ -1439,30 +1527,6 @@ private fun TileFrame(
 }
 
 @Composable
-private fun AdaptiveTile(
-    modifier: Modifier,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    TileFrame(modifier, "Adaptive", selected, onClick) {
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.sweepGradient(
-                    listOf(
-                        Color(0xFFFA2D48),
-                        Color(0xFFFFB300),
-                        Color(0xFF00C853),
-                        Color(0xFF1E88E5),
-                        Color(0xFFD500F9),
-                        Color(0xFFFA2D48),
-                    ),
-                ),
-            ),
-        )
-    }
-}
-
-@Composable
 private fun PresetTile(
     modifier: Modifier,
     preset: AppColorPreset,
@@ -1501,7 +1565,8 @@ private fun GoogleButton(
                 scaleX = scale
                 scaleY = scale
             }.focusRing(CircleShape)
-            .chrome(CircleShape)
+            .clip(CircleShape)
+            .background(ink(0.96f))
             .clickable(interactionSource = interaction, indication = null, enabled = !busy, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,

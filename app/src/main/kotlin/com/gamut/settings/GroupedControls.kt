@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.gamut.core.designsystem.controlOn
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.softResize
 
@@ -187,7 +188,7 @@ private fun RadioDot(selected: Boolean) {
         Modifier
             .size(20.dp)
             .clip(CircleShape)
-            .then(if (selected) Modifier.background(ink(0.9f)) else Modifier.border(1.5.dp, ink(0.35f), CircleShape)),
+            .then(if (selected) Modifier.background(controlOn()) else Modifier.border(1.5.dp, ink(0.35f), CircleShape)),
         contentAlignment = Alignment.Center,
     ) {
         if (selected) Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.background))

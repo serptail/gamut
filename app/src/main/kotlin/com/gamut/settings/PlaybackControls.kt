@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gamut.core.designsystem.LocalCoverPalette
+import com.gamut.core.designsystem.controlOn
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.player.EqBand
@@ -105,7 +106,7 @@ fun PillSwitch(
     modifier: Modifier = Modifier,
 ) {
     val onInk = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
-    val trackOn = ink(0.95f)
+    val trackOn = controlOn()
     val trackOff = ink(0.16f)
     val thumbOff = ink(0.7f)
     val track by animateColorAsState(if (checked) trackOn else trackOff, label = "track")
@@ -164,7 +165,7 @@ fun PillSlider(
     var pressed by remember { mutableStateOf(false) }
     val grow by animateFloatAsState(if (pressed) 1.2f else 1f, BouncySpec, label = "grow")
     val trackC = ink(0.12f)
-    val fillC = ink(0.95f)
+    val fillC = controlOn()
     val tickC = ink(0.35f)
     val span = range.endInclusive - range.start
     val f = ((value - range.start) / span).coerceIn(0f, 1f)
@@ -421,7 +422,7 @@ private fun VerticalBand(
     var pressed by remember { mutableStateOf(false) }
     val grow by animateFloatAsState(if (pressed) 1.25f else 1f, BouncySpec, label = "bandGrow")
     val trackC = ink(0.12f)
-    val fillC = ink(0.95f)
+    val fillC = controlOn()
     val tickC = ink(0.35f)
 
     Canvas(

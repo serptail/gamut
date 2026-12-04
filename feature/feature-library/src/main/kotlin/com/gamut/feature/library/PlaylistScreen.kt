@@ -180,6 +180,8 @@ fun PlaylistScreen(
     downloads: PlaylistDownloadsViewModel = viewModel(),
     nowPlaying: @Composable () -> Unit = {},
     style: PlaylistStyle = PlaylistStyle.Classic,
+    importSummary: ImportSummaryUi? = null,
+    onDismissImportSummary: () -> Unit = {},
 ) {
     val storedRows by viewModel.rows.collectAsStateWithLifecycle()
     val rows =
@@ -510,6 +512,15 @@ fun PlaylistScreen(
             val listBody: LazyListScope.(Boolean) -> Unit = { showHeader ->
                 if (showHeader && !searching) {
                     item(key = "header") { headerSlot() }
+                }
+                if (importSummary != null && !searching) {
+                    item(key = "import-summary") {
+                        ImportSummaryCard(
+                            summary = importSummary,
+                            onDismiss = onDismissImportSummary,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                        )
+                    }
                 }
                 if (songs.isEmpty()) {
                     item(key = "empty") {

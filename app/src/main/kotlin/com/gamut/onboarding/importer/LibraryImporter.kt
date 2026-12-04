@@ -72,6 +72,7 @@ sealed interface ImportState {
         val cancelled: Boolean,
         val unreadable: Int = 0,
         val source: ImportSource? = null,
+        val missedTracks: List<MissedTrack> = emptyList(),
     ) : ImportState
 
     data class Failed(
@@ -88,6 +89,7 @@ class LibraryImporter
         private val search: SearchRepository,
         private val catalog: ImportCatalog,
         private val library: LibraryRepository,
+        private val reports: ImportReportStore,
         @ApplicationScope private val appScope: CoroutineScope,
     ) {
         private val mutableState = MutableStateFlow<ImportState>(ImportState.Idle)
@@ -421,14 +423,25 @@ class LibraryImporter
             var playlists = 0
             var songs = 0
             var missed = 0
+            val missedTracks = ArrayList<MissedTrack>()
             mutableState.value = ImportState.Matching(0, found.trackCount, null, source = source)
             try {
                 for (playlist in found.playlists) {
                     val seen = HashSet<String>()
                     var playlistId: Long? = null
+                    var added = 0
+                    val playlistMissed = ArrayList<MissedTrack>()
                     for (batch in playlist.tracks.chunked(BATCH)) {
                         val matched = matchAll(batch, found.trackCount, progress, results, stats, playlist.name)
                         missed += matched.count { it == null }
+                        matched.forEachIndexed { i, track ->
+                            if (track == null) {
+                                MissedTrack(batch[i].title, batch[i].artist, playlist.name).also {
+                                    playlistMissed += it
+                                    missedTracks += it
+                                }
+                            }
+                        }
                         val fresh = matched.filterNotNull().filter { seen.add(keyOf(it)) }
                         if (fresh.isEmpty()) continue
                         val id =
@@ -438,6 +451,10 @@ class LibraryImporter
                             }
                         fresh.forEach { library.appendTrack(id, it) }
                         songs += fresh.size
+                        added += fresh.size
+                    }
+                    playlistId?.let {
+                        reports.save(it, ImportReport(source, requested = added + playlistMissed.size, added = added, missed = playlistMissed))
                     }
                 }
                 if (found.liked.isNotEmpty()) {
@@ -445,9 +462,10 @@ class LibraryImporter
                     var position = 0
                     for (batch in found.liked.chunked(BATCH)) {
                         val matched = matchAll(batch, found.trackCount, progress, results, stats, null)
-                        matched.forEach { track ->
+                        matched.forEachIndexed { index, track ->
                             if (track == null) {
                                 missed++
+                                missedTracks += MissedTrack(batch[index].title, batch[index].artist)
                             } else {
                                 library.addFavorite(track, now - position * 1_000L)
                                 songs++
@@ -460,15 +478,15 @@ class LibraryImporter
                     TAG,
                     "import finished: ${found.trackCount} read, ${stats.matched.get()} matched, ${stats.fallback.get()} by first result, ${stats.none.get()} with no search results, $songs added to $playlists playlists",
                 )
-                mutableState.value = ImportState.Done(playlists, songs, missed, cancelled = false, unreadable = unreadable, source = source)
+                mutableState.value = ImportState.Done(playlists, songs, missed, cancelled = false, unreadable = unreadable, source = source, missedTracks = missedTracks.toList())
             } catch (e: CancellationException) {
-                mutableState.value = ImportState.Done(playlists, songs, missed, cancelled = true, unreadable = unreadable, source = source)
+                mutableState.value = ImportState.Done(playlists, songs, missed, cancelled = true, unreadable = unreadable, source = source, missedTracks = missedTracks.toList())
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "import stopped: ${e::class.java.name}: ${e.message}", e)
                 mutableState.value =
                     if (songs > 0) {
-                        ImportState.Done(playlists, songs, missed, cancelled = true, unreadable = unreadable, source = source)
+                        ImportState.Done(playlists, songs, missed, cancelled = true, unreadable = unreadable, source = source, missedTracks = missedTracks.toList())
                     } else {
                         ImportState.Failed("Couldn\u2019t add the songs to your library.", source)
                     }

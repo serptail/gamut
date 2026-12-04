@@ -75,6 +75,7 @@ import com.gamut.core.designsystem.CoverTheme
 import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.TransparentStatusBar
+import com.gamut.core.designsystem.controlOn
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import kotlinx.coroutines.delay
@@ -238,7 +239,7 @@ fun GamutButton(
         modifier
             .pressScale(onClick = onClick)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (filled) ink(0.95f) else ink(0.12f))
+            .background(if (filled) controlOn() else ink(0.12f))
             .padding(horizontal = 20.dp, vertical = 15.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -253,7 +254,7 @@ fun GamutSwitch(
 ) {
     val onInk = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
     val x by animateDpAsState(if (checked) 20.dp else 0.dp, label = "switch")
-    val track by animateColorAsState(if (checked) ink(0.95f) else ink(0.18f), tween(GamutMotion.CONTENT_MS), label = "switch-track")
+    val track by animateColorAsState(if (checked) controlOn() else ink(0.18f), tween(GamutMotion.CONTENT_MS), label = "switch-track")
     val thumb by animateColorAsState(if (checked) onInk else ink(0.7f), tween(GamutMotion.CONTENT_MS), label = "switch-thumb")
     Box(
         Modifier
@@ -281,7 +282,7 @@ fun GamutCheck(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val fill by animateColorAsState(
-            if (checked) ink(0.95f) else ink(0.95f).copy(alpha = 0f),
+            if (checked) controlOn() else controlOn().copy(alpha = 0f),
             tween(GamutMotion.CONTENT_MS),
             label = "check-fill",
         )

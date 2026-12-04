@@ -19,3 +19,9 @@ data class ImportLibrary(
     val trackCount: Int get() = playlists.sumOf { it.tracks.size } + liked.size
     val isEmpty: Boolean get() = trackCount == 0
 }
+
+data class MissedTrack(
+    val title: String,
+    val artist: String,
+    val playlist: String? = null,
+)

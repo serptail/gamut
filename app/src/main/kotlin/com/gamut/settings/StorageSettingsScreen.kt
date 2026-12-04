@@ -73,6 +73,7 @@ import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.LocalNotifier
+import com.gamut.core.designsystem.controlOn
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.thumbnailBorder
@@ -891,7 +892,7 @@ private fun SongRow(
 private fun SelectDot(checked: Boolean) {
     val onInk = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
     val fill by animateColorAsState(
-        if (checked) ink(0.95f) else ink(0.95f).copy(alpha = 0f),
+        if (checked) controlOn() else controlOn().copy(alpha = 0f),
         tween(GamutMotion.CONTENT_MS),
         label = "dot-fill",
     )

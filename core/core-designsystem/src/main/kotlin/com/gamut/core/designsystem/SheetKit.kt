@@ -414,7 +414,7 @@ fun SheetChip(
     caption: String? = null,
 ) {
     val onFill = LocalCoverPalette.current.base
-    val fill by animateColorAsState(if (selected) ink(0.94f) else ink(0.07f), tween(GamutMotion.CONTENT_MS), label = "sheet-chip-fill")
+    val fill by animateColorAsState(if (selected) controlOn() else ink(0.07f), tween(GamutMotion.CONTENT_MS), label = "sheet-chip-fill")
     Column(
         modifier
             .clip(RoundedCornerShape(26.dp))

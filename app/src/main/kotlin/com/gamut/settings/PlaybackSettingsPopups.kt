@@ -38,6 +38,7 @@ import com.adamglin.phosphoricons.regular.Devices
 import com.adamglin.phosphoricons.regular.Plugs
 import com.adamglin.phosphoricons.regular.SpeakerHifi
 import com.adamglin.phosphoricons.regular.Trash
+import com.gamut.core.designsystem.controlOn
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.player.audio.BitPerfectMode
@@ -141,7 +142,7 @@ internal fun QuickPicks(
                     .weight(1f)
                     .height(36.dp)
                     .clip(CircleShape)
-                    .background(if (selected) ink(0.95f) else ink(0.08f))
+                    .background(if (selected) controlOn() else ink(0.08f))
                     .pressScale(onClick = { onPick(i) }, scaleDown = 0.95f),
                 contentAlignment = Alignment.Center,
             ) {
