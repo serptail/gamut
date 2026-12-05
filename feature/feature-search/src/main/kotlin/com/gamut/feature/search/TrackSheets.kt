@@ -88,6 +88,7 @@ import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.squareArtUrl
 import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.core.model.Track
+import com.gamut.core.designsystem.focusRing
 
 internal val SheetShape = GamutSheetShape
 
@@ -137,6 +138,7 @@ internal fun Modifier.bounceClick(onClick: () -> Unit): Modifier =
             }.clip(RoundedCornerShape(16.dp))
             .background(tint)
             .hoverable(source)
+            .focusRing(RoundedCornerShape(16.dp))
             .clickable(interactionSource = source, indication = null, onClick = onClick)
     }
 

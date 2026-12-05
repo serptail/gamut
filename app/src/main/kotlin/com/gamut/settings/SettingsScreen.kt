@@ -209,7 +209,7 @@ private fun UpdateCheckButton(
         maxLines = 1,
         modifier =
             Modifier
-                .pressScale(onClick = onClick, scaleDown = 0.95f)
+                .pressScale(onClick = onClick, scaleDown = 0.95f, focusCorner = 999.dp)
                 .clip(CircleShape)
                 .background(ink(0.07f))
                 .padding(horizontal = 14.dp, vertical = 8.dp),

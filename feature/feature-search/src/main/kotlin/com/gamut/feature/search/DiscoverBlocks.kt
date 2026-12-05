@@ -296,7 +296,7 @@ internal fun HeroCard(
         modifier
             .fillMaxWidth()
             .aspectRatio(aspect)
-            .pressScale(onClick = onClick, scaleDown = 0.985f)
+            .pressScale(onClick = onClick, scaleDown = 0.985f, focusCorner = 28.dp)
             .clip(HeroShape)
             .background(ink(0.05f))
             .border(1.dp, ink(0.08f), HeroShape)

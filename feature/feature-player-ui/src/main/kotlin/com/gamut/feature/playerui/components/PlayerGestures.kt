@@ -94,6 +94,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
+import com.gamut.core.designsystem.focusRing
 
 internal const val DoubleTapSeekMs = 5_000L
 
@@ -404,6 +405,7 @@ private fun TutorialCard(
                 Modifier
                     .clip(RoundedCornerShape(50))
                     .background(Color.White)
+                    .focusRing(RoundedCornerShape(50))
                     .clickable(onClick = onAction)
                     .padding(horizontal = 32.dp, vertical = 11.dp),
         )

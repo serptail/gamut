@@ -79,6 +79,8 @@ import com.gamut.feature.playerui.components.volumeHudHeaderAnchor
 import com.gamut.feature.playerui.components.youtubeThumbCandidates
 import kotlinx.coroutines.delay
 import com.gamut.core.model.RepeatMode as PlaybackRepeatMode
+import com.gamut.core.designsystem.wideEdgeMargin
+import com.gamut.core.designsystem.isWideLayout
 
 private const val COVER_FADE_FRACTION = BANNER_FADE_FRACTION
 private val COVER_FADE_MIN = 96.dp
@@ -197,7 +199,7 @@ internal fun StyledPlayerLayer(
     val glow = if (style == PlayerStyle.Cover) rememberImmersiveGlow(blurArt ?: rawArt, motionActive = motion != null) else null
     val density = LocalDensity.current
     val gutter = adaptiveGutter(AdaptiveLayout.PlayerMaxWidth)
-    val edge = 24.dp + gutter
+    val edge = if (isWideLayout()) wideEdgeMargin() else 24.dp + gutter
 
     val lyricsT by animateFloatAsState(if (lyricsOpen) 1f else 0f, LyricsMotion, label = "styledLyricsT")
 

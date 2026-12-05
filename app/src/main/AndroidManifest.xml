@@ -54,6 +54,13 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+        <!-- Lets a play button (Bluetooth, headset, car) start the session when the app is not running. Media3 does not declare
+             this itself, and without it playback resumption never reaches onPlaybackResumption. -->
+        <receiver android:name="androidx.media3.session.MediaButtonReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
         <service android:name="com.gamut.feature.resolver.DownloadService" android:foregroundServiceType="dataSync" android:exported="false" />
         <service android:name="com.gamut.feature.resolver.MigrationService" android:foregroundServiceType="dataSync" android:exported="false" />

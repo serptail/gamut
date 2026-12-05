@@ -270,7 +270,7 @@ private fun Pill(
             Modifier
                 .clip(CircleShape)
                 .background(ink(0.12f))
-                .bounceClickable(onClick = onClick)
+                .bounceClickable(onClick = onClick, focusShape = CircleShape)
                 .padding(horizontal = 18.dp, vertical = 9.dp),
     )
 }
@@ -285,6 +285,6 @@ private fun TextLink(
         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
         color = ink(0.75f),
         maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).bounceClickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).bounceClickable(onClick = onClick, focusShape = RoundedCornerShape(8.dp)).padding(vertical = 8.dp, horizontal = 4.dp),
     )
 }

@@ -7,14 +7,25 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -92,5 +103,54 @@ private fun BottomBarTab(
             Spacer(Modifier.height(2.dp))
             Text(item.label, color = tint, style = MaterialTheme.typography.labelMedium, fontSize = 10.5.sp)
         }
+    }
+}
+
+@Composable
+fun navRailWidth(): Dp = if (isTv()) 120.dp else 88.dp
+
+@Composable
+fun GamutNavRail(
+    items: List<BottomBarItem>,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .width(navRailWidth())
+            .fillMaxHeight()
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        items.forEach { item ->
+            NavRailItem(item)
+            Spacer(Modifier.height(if (isTv()) 12.dp else 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun NavRailItem(item: BottomBarItem) {
+    val tv = isTv()
+    val tint by animateColorAsState(if (item.selected) ink() else ink(0.55f), tween(200), label = "rail-tint")
+    val pill by animateColorAsState(if (item.selected) ink(0.14f) else Color.Transparent, tween(200), label = "rail-pill")
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        Modifier
+            .size(width = if (tv) 100.dp else 72.dp, height = if (tv) 84.dp else 64.dp)
+            .clip(shape)
+            .background(pill)
+            .pressScale(onClick = { item.onClick?.invoke() }, scaleDown = 0.94f, haptics = item.onClick != null, focusCorner = 22.dp)
+            .semantics {
+                selected = item.selected
+                role = Role.Tab
+            },
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(item.icon, null, tint = tint, modifier = Modifier.size(if (tv) 30.dp else 24.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(item.label, color = tint, style = MaterialTheme.typography.labelMedium, fontSize = if (tv) 13.sp else 11.sp)
     }
 }

@@ -149,7 +149,7 @@ fun SupportRow() {
                 .pressScale(onClick = {
                     vm.store.clearNudge()
                     open()
-                }, scaleDown = 0.95f)
+                }, scaleDown = 0.95f, focusCorner = 999.dp)
                 .clip(CircleShape)
                 .background(ink(0.05f))
                 .flowingBorder()

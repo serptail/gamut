@@ -48,8 +48,7 @@ fun SheetCoverRow(
             .fillMaxWidth()
             .clip(SheetCardShape)
             .background(fill)
-            .focusRing(SheetCardShape)
-            .bounceClickable(onClick = onClick)
+            .bounceClickable(focusShape = SheetCardShape, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

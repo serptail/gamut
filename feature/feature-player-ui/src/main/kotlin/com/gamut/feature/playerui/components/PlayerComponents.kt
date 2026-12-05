@@ -127,7 +127,7 @@ internal fun TimeRow(
     }
 }
 
-internal fun Modifier.tapTarget(onClick: () -> Unit): Modifier = this.focusRing().bounceClickable(scaleDown = 0.94f, onClick = onClick)
+internal fun Modifier.tapTarget(onClick: () -> Unit): Modifier = this.bounceClickable(scaleDown = 0.94f, onClick = onClick)
 
 internal fun Modifier.bounceTap(
     onClick: () -> Unit,

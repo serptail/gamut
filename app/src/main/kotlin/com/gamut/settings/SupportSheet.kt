@@ -187,7 +187,7 @@ private fun SupportSheet(
                     Modifier
                         .fillMaxWidth()
                         .height(56.dp)
-                        .pressScale(onClick = { leave(onBuy) }, scaleDown = 0.97f)
+                        .pressScale(onClick = { leave(onBuy) }, scaleDown = 0.97f, focusCorner = 999.dp)
                         .clip(CircleShape)
                         .background(Brush.horizontalGradient(listOf(KoFiPink, KoFiCoral)))
                         .semantics { role = Role.Button },

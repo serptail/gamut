@@ -232,8 +232,7 @@ private fun FoundContent(
                             onToggleFavorite(track)
                             if (!isFavorite) savedOpen = true
                         },
-                        scaleDown = 0.88f,
-                    ).clip(CircleShape)
+                        scaleDown = 0.88f, focusCorner = 999.dp).clip(CircleShape)
                     .background(ink(0.12f)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -248,7 +247,7 @@ private fun FoundContent(
             Box(
                 Modifier
                     .size(56.dp)
-                    .pressScale(onClick = { actionsOpen = true }, scaleDown = 0.88f)
+                    .pressScale(onClick = { actionsOpen = true }, scaleDown = 0.88f, focusCorner = 999.dp)
                     .clip(CircleShape)
                     .background(ink(0.12f)),
                 contentAlignment = Alignment.Center,

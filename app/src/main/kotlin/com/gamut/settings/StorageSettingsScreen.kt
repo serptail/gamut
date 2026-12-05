@@ -947,7 +947,7 @@ private fun ClearPill(
         modifier =
             Modifier
                 .alpha(if (hasData) 1f else 0.6f)
-                .pressScale(onClick = { if (hasData) onClick() })
+                .pressScale(onClick = { if (hasData) onClick() }, focusCorner = 999.dp)
                 .clip(CircleShape)
                 .background(ink(0.08f))
                 .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -981,7 +981,7 @@ private fun DestructiveButton(
     Box(
         modifier
             .alpha(if (enabled) 1f else 0.4f)
-            .pressScale(onClick = { if (enabled) onClick() })
+            .pressScale(onClick = { if (enabled) onClick() }, focusCorner = 20.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(GamutDestructive.copy(alpha = 0.12f))
             .padding(vertical = 16.dp, horizontal = 16.dp),

@@ -148,6 +148,12 @@ import com.gamut.core.model.Track
 import com.gamut.feature.resolver.DownloadState
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import com.gamut.core.designsystem.WideHero
+import com.gamut.core.designsystem.WideHeroTitle
+import com.gamut.core.designsystem.HeroPillButton
+import com.gamut.core.designsystem.wideEdgeMargin
+import com.gamut.core.designsystem.onMenuKey
+import androidx.compose.ui.graphics.Shape
 
 private val HeaderCoverShape = RoundedCornerShape(20.dp)
 private val PillShape = RoundedCornerShape(50)
@@ -351,7 +357,23 @@ fun PlaylistScreen(
                 }
             val artistCount = songs.flatMap { splitArtists(it.artist) }.distinctBy { it.lowercase() }.size
             val headerSlot: @Composable () -> Unit = {
-                if (vinyl) {
+                if (wide) {
+                    WidePlaylistHero(
+                        title = name,
+                        coverUrl = if (vinyl) vinylCoverUrl else coverUrl,
+                        round = vinyl,
+                        tags = playlist?.tags.orEmpty(),
+                        songCount = songs.size,
+                        artistCount = artistCount,
+                        statusLine = headerStatus,
+                        downloadUi = downloadUi,
+                        offline = downloadUi.status == PlaylistDownloadStatus.Done,
+                        onDownload = onDownloadClick,
+                        onMore = if (playlist != null) ({ sheet = PlaylistSheet.Options }) else null,
+                        onPlay = { onPlay(songs) },
+                        onShuffle = { onShuffle(songs) },
+                    )
+                } else if (vinyl) {
                     VinylHeader(
                         title = name,
                         coverUrl = vinylCoverUrl,
@@ -580,20 +602,10 @@ fun PlaylistScreen(
                 }
                 item(key = "nav-space") { Box(Modifier.navigationBarsPadding()) }
             }
-            if (settled && wide) {
-                Row(Modifier.weight(1f).fillMaxWidth()) {
-                    Column(Modifier.weight(0.4f).fillMaxHeight().verticalScroll(rememberScrollState())) { headerSlot() }
-                    Column(Modifier.weight(0.6f).fillMaxHeight()) {
-                        LazyColumn(
-                            Modifier.weight(1f).fillMaxWidth().albumThreads(listState, threads, threadX, threadFromY),
-                            state = listState,
-                            contentPadding = PaddingValues(bottom = 24.dp),
-                        ) { listBody(false) }
-                    }
-                }
-            } else if (settled) {
+            if (settled) {
+                val listInset = if (wide) (wideEdgeMargin() - 20.dp).coerceAtLeast(0.dp) else 0.dp
                 LazyColumn(
-                    Modifier.weight(1f).fillMaxWidth().albumThreads(listState, threads, threadX, threadFromY),
+                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = listInset).albumThreads(listState, threads, threadX, threadFromY),
                     state = listState,
                     contentPadding = PaddingValues(bottom = 24.dp),
                 ) { listBody(true) }
@@ -1036,6 +1048,91 @@ private fun PlaylistHeader(
 }
 
 @Composable
+private fun WidePlaylistHero(
+    title: String,
+    coverUrl: String?,
+    round: Boolean,
+    tags: List<String>,
+    songCount: Int,
+    artistCount: Int,
+    statusLine: String?,
+    downloadUi: PlaylistDownloadUi,
+    offline: Boolean,
+    onDownload: () -> Unit,
+    onMore: (() -> Unit)?,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    val shape: Shape = if (round) CircleShape else HeaderCoverShape
+    WideHero(
+        horizontalMargin = 20.dp,
+        clearsTopBar = false,
+        art = { size ->
+            if (songCount > 0 || !coverUrl.isNullOrBlank()) {
+                Box(Modifier.size(size)) {
+                    if (coverUrl.isNullOrBlank()) {
+                        Box(Modifier.fillMaxSize().clip(shape).background(ink(0.07f)), contentAlignment = Alignment.Center) {
+                            Icon(PhosphorIcons.Bold.VinylRecord, null, tint = ink(0.6f), modifier = Modifier.size(56.dp))
+                        }
+                    } else {
+                        CoverImage(
+                            remember(coverUrl) { resolveCoverUrl(coverUrl, 600) },
+                            Modifier
+                                .fillMaxSize()
+                                .shadow(
+                                    22.dp,
+                                    shape,
+                                    clip = false,
+                                    ambientColor = Color.Black.copy(alpha = 0.35f),
+                                    spotColor = Color.Black.copy(alpha = 0.35f),
+                                ).clip(shape)
+                                .thumbnailBorder(shape),
+                        )
+                    }
+                }
+            }
+        },
+    ) {
+        WideHeroTitle(title)
+        Text(
+            if (songCount == 0) "Empty" else "${plural(songCount, "song")} \u00B7 ${plural(artistCount, "artist")}",
+            style = MaterialTheme.typography.bodyLarge,
+            color = ink(0.6f),
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        if (statusLine != null) {
+            Text(statusLine, style = MaterialTheme.typography.bodyMedium, color = ink(0.6f), modifier = Modifier.padding(top = 2.dp))
+        }
+        if (tags.isNotEmpty()) TagsRow(tags, Modifier.padding(top = 14.dp))
+        if (offline) AvailableOfflineLine(Modifier.padding(top = if (tags.isNotEmpty()) 10.dp else 8.dp))
+        if (songCount > 0 || onMore != null) {
+            Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (songCount > 0) {
+                    HeroPillButton("Play", PhosphorIcons.Fill.Play, onPlay, primary = true, autoFocus = true)
+                    HeroPillButton("Shuffle", PhosphorIcons.Bold.Shuffle, onShuffle)
+                    DownloadButton(
+                        downloadUi,
+                        onDownload,
+                        size = 48.dp,
+                        glyphSize = 24.dp,
+                        idleIcon = PhosphorIcons.Bold.BoxArrowDown,
+                        doneIcon = PhosphorIcons.Fill.Archive,
+                    )
+                }
+                if (onMore != null) {
+                    Box(Modifier.size(48.dp).pressScale(onClick = onMore), contentAlignment = Alignment.Center) {
+                        Icon(PhosphorIcons.Bold.DotsThreeVertical, "Playlist options", tint = ink(0.85f), modifier = Modifier.size(24.dp))
+                    }
+                }
+            }
+        }
+        if (songCount > 0) {
+            PlaylistDownloadPanel(downloadUi, Modifier.padding(top = 14.dp).fillMaxWidth(0.6f))
+        }
+    }
+}
+
+@Composable
 private fun ActionPill(
     label: String,
     icon: ImageVector,
@@ -1068,7 +1165,8 @@ private fun Modifier.rowPress(
         graphicsLayer {
             scaleX = scale
             scaleY = scale
-        }.focusRing(RoundedCornerShape(12.dp))
+        }.onMenuKey(onLongClick)
+            .focusRing(RoundedCornerShape(12.dp))
             .combinedClickable(interactionSource = source, indication = null, onClick = onClick, onLongClick = onLongClick)
     }
 

@@ -33,6 +33,7 @@ import com.gamut.core.designsystem.sheetContent
 import com.gamut.core.designsystem.softResize
 import com.gamut.core.model.Playlist
 import com.gamut.core.model.Track
+import com.gamut.core.designsystem.SheetColumns
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,7 +56,7 @@ fun TrackActionsSheet(
     }
 
     GamutSheet(onDismiss = onDismiss, scrollable = true) {
-        Column(Modifier.sheetContent(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SheetColumns(Modifier.sheetContent(), start = {
             SheetHeader(
                 title = track.title,
                 subtitle = track.artist,
@@ -76,6 +77,7 @@ fun TrackActionsSheet(
                     Modifier.weight(1f),
                 )
             }
+        }, end = {
             SheetSectionLabel("Add to playlist")
             SheetCard(Modifier.softResize()) {
                 if (creating) {
@@ -109,6 +111,6 @@ fun TrackActionsSheet(
                     }
                 }
             }
-        }
+        })
     }
 }

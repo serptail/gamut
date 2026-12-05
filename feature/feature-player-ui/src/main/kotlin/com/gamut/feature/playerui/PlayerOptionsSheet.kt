@@ -26,6 +26,8 @@ import com.gamut.core.designsystem.SheetToggleValue
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.sheetContent
 import androidx.compose.ui.unit.dp
+import com.gamut.core.designsystem.SheetColumns
+import com.gamut.core.designsystem.SheetTileGrid
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,10 +64,7 @@ internal fun PlayerOptionsSheet(
             add(OptionTile(TablerIcons.Equalizer, "Equalizer", eqActive, onEqualizer))
         }
     GamutSheet(onDismiss = onDismiss) {
-        Column(
-            Modifier.sheetContent().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        SheetColumns(Modifier.sheetContent().verticalScroll(rememberScrollState()), start = {
             SheetHeader("Options")
             if (onUpgradeQuality != null || onDownload != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -77,21 +76,17 @@ internal fun PlayerOptionsSheet(
                     }
                 }
             }
-            tiles.chunked(2).forEach { pair ->
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    pair.forEach { t ->
-                        SheetTile(
-                            icon = t.icon,
-                            label = t.label,
-                            onClick = t.onClick,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            selected = t.on,
-                            value = { SheetToggleValue(on = t.on) },
-                        )
-                    }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                }
+            SheetTileGrid(tiles, columns = 2) { t, tileModifier ->
+                SheetTile(
+                    icon = t.icon,
+                    label = t.label,
+                    onClick = t.onClick,
+                    modifier = tileModifier,
+                    selected = t.on,
+                    value = { SheetToggleValue(on = t.on) },
+                )
             }
+        }, end = {
             SheetCard {
                 SheetActionRow(TablerIcons.Share, "Share", onShare)
                 SheetCardDivider()
@@ -111,7 +106,7 @@ internal fun PlayerOptionsSheet(
                 SheetCardDivider()
                 SheetActionRow(TablerIcons.Info, "Stats for nerds", onStats)
             }
-        }
+        })
     }
 }
 

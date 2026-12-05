@@ -96,6 +96,7 @@ import com.gamut.core.designsystem.bounceOnTouch
 import com.gamut.core.designsystem.fadeEdges
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.isWideLayout
+import com.gamut.core.designsystem.wideGutter
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.core.model.Track
@@ -189,7 +190,7 @@ fun LibraryScreen(
         val fullSpan: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
         val wide = isWideLayout()
-        val gutter = if (wide) 16.dp else adaptiveGutter()
+        val gutter = if (wide) wideGutter() else adaptiveGutter()
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = barHeight)) {
                 Column(Modifier.weight(1f).fillMaxWidth()) {

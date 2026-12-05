@@ -91,6 +91,9 @@ import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.softResize
 import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.core.model.Track
+import com.gamut.core.designsystem.wideEdgeMargin
+import com.gamut.core.designsystem.isTv
+import androidx.compose.ui.unit.Dp
 
 private val PreviewShape = RoundedCornerShape(20.dp)
 private val PillShape = RoundedCornerShape(50)
@@ -228,25 +231,16 @@ fun CreatePlaylistScreen(
             }
 
             if (wide) {
-                Row(Modifier.weight(1f).fillMaxWidth()) {
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = wideEdgeMargin()),
+                        horizontalArrangement = Arrangement.spacedBy(32.dp),
                     ) {
-                        Column(
-                            Modifier.widthIn(max = 560.dp).fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) { leftContent() }
-                    }
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Spacer(Modifier.height(20.dp))
-                        Column(
-                            Modifier.widthIn(max = 560.dp).fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) { rightContent() }
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { leftContent() }
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Spacer(Modifier.height(20.dp))
+                            rightContent()
+                        }
                     }
                 }
             } else {
@@ -266,9 +260,9 @@ fun CreatePlaylistScreen(
             Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier
-                        .widthIn(max = 560.dp)
+                        .widthIn(max = if (wide) Dp.Infinity else 560.dp)
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .height(if (wide && isTv()) 64.dp else 54.dp)
                         .then(if (canCreate) Modifier.pressScale(onClick = create) else Modifier)
                         .background(buttonBg, PillShape),
                     contentAlignment = Alignment.Center,
@@ -296,7 +290,7 @@ private fun CoverPreview(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .pressScale(onClick = onPick)
+                        .pressScale(onClick = onPick, focusCorner = 20.dp)
                         .clip(PreviewShape)
                         .background(ink(0.07f)),
                     contentAlignment = Alignment.Center,

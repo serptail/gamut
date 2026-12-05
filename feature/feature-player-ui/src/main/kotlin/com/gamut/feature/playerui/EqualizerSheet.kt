@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -185,7 +186,7 @@ private fun PresetChip(
             Modifier
                 .clip(RoundedCornerShape(50))
                 .background(chipBg)
-                .bounceClickable(onClick = onClick)
+                .bounceClickable(onClick = onClick, focusShape = CircleShape)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
     )
 }

@@ -250,7 +250,7 @@ private fun NoticePill(
     Row(
         modifier
             .widthIn(max = 340.dp)
-            .pressScale(onClick = onTap, scaleDown = 0.97f, haptics = false)
+            .pressScale(onClick = onTap, scaleDown = 0.97f, haptics = false, focusCorner = 22.dp)
             .clip(shape)
             .acrylicFill(AcrylicMaterials.Thick, tone)
             .border(1.dp, ink(0.10f), shape)

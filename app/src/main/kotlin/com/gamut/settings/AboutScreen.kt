@@ -219,7 +219,7 @@ private fun Hero(
                 Modifier
                     .clip(RoundedCornerShape(50))
                     .background(ink(0.08f))
-                    .pressScale(onClick = onVersionClick, scaleDown = 0.95f)
+                    .pressScale(onClick = onVersionClick, scaleDown = 0.95f, focusCorner = 999.dp)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             ) {
                 Text(version, style = MaterialTheme.typography.labelLarge, color = ink(0.8f))

@@ -72,6 +72,7 @@ import com.gamut.feature.resolver.DownloadStage
 import com.gamut.feature.resolver.DownloadState
 import com.gamut.feature.resolver.describe
 import com.gamut.feature.resolver.formatSpeed
+import com.gamut.core.designsystem.focusRing
 
 private val FailureColor = Color(0xFFFF6B6B)
 
@@ -176,6 +177,7 @@ fun DownloadButton(
             }.clip(PillShape)
             .then(if (active) Modifier.background(tint.copy(alpha = 0.12f)) else Modifier)
             .semantics { contentDescription = label }
+            .focusRing(PillShape)
             .clickable(
                 interactionSource = interaction,
                 indication = null,

@@ -137,7 +137,7 @@ fun YtMusicLoginScreen(
                 "Close",
                 style = MaterialTheme.typography.titleSmall,
                 color = ink(0.7f),
-                modifier = Modifier.clip(CircleShape).bounceClickable(onClick = onClose).padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.clip(CircleShape).bounceClickable(onClick = onClose, focusShape = CircleShape).padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
         AndroidView(
@@ -180,7 +180,7 @@ fun YtMusicLoginScreen(
                     .height(54.dp)
                     .clip(CircleShape)
                     .background(ink(if (pageReady) 0.95f else 0.2f))
-                    .bounceClickable(enabled = pageReady) {
+                    .bounceClickable(enabled = pageReady, focusShape = CircleShape) {
                         val view = webView
                         if (view == null) {
                             notReady = true

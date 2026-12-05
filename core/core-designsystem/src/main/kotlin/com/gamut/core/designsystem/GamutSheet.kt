@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
@@ -118,7 +117,9 @@ fun GamutSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalCoverPalette.current
-    val centerContent = adaptiveGutter(AdaptiveLayout.SheetContentMaxWidth) > 0.dp
+    val wide = isWideLayout()
+    val edge = wideEdgeMargin()
+    val bottomMargin = tvVerticalMargin()
     CappedModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -145,10 +146,9 @@ fun GamutSheet(
     ) {
         CoverTheme(palette) {
             CompositionLocalProvider(LocalFocusLive provides true) {
-                if (centerContent) {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Column(Modifier.widthIn(max = AdaptiveLayout.SheetContentMaxWidth).fillMaxWidth()) { content() }
-                    }
+                EnterFocusOnTv()
+                if (wide) {
+                    Column(Modifier.fillMaxWidth().padding(start = edge, end = edge, bottom = bottomMargin)) { content() }
                 } else {
                     content()
                 }

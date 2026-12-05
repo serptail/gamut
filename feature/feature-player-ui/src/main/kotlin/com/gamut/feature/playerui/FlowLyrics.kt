@@ -83,6 +83,7 @@ import com.gamut.feature.playerui.components.fadingEdges
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
+import com.gamut.core.designsystem.focusRing
 
 internal fun List<LyricsLine>.toFlowLines(isSynced: Boolean): List<FlowLine> {
     val mapped =
@@ -467,6 +468,7 @@ internal fun FlowLyricsPanel(
                         }.blur(blur, BlurredEdgeTreatment.Unbounded)
                         .bounceOnPress(interaction, 0.985f, enabled = isSynced)
                         .clip(RoundedCornerShape(10.dp))
+                        .focusRing(RoundedCornerShape(10.dp))
                         .clickable(
                             enabled = isSynced,
                             interactionSource = interaction,
@@ -576,7 +578,7 @@ private fun FlowGapRow(
                 Modifier
                     .blur(blur, BlurredEdgeTreatment.Unbounded)
                     .clip(RoundedCornerShape(10.dp))
-                    .bounceClickable(enabled = enabled, onClick = onClick)
+                    .bounceClickable(enabled = enabled, onClick = onClick, focusShape = RoundedCornerShape(10.dp))
                     .padding(GLOW_ROOM)
                     .size(width = GAP_DOT_SIZE * 3 + GAP_DOT_GAP * 2, height = GAP_DOT_SIZE)
                     .graphicsLayer {
@@ -641,7 +643,7 @@ internal fun FlowLyricStrip(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .bounceClickable(onClick = onClick)
+            .bounceClickable(onClick = onClick, focusShape = RoundedCornerShape(8.dp))
             .padding(vertical = 4.dp),
     ) {
         AnimatedContent(

@@ -93,7 +93,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -106,6 +115,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -136,6 +146,7 @@ import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.collectIsPulsedAsState
 import com.gamut.core.designsystem.focusRing
 import com.gamut.core.designsystem.ink
+import com.gamut.core.designsystem.isTv
 import com.gamut.onboarding.applemusic.AppleMusicLinks
 import com.gamut.onboarding.deezer.DeezerLinks
 import com.gamut.onboarding.importer.ImportState
@@ -189,6 +200,8 @@ private fun SetupContent(vm: SetupViewModel) {
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val view = LocalView.current
+    val tv = isTv()
+    val navFocus = remember { FocusRequester() }
 
     DisposableEffect(view) {
         val window = view.context.findActivity()?.window
@@ -212,7 +225,7 @@ private fun SetupContent(vm: SetupViewModel) {
     var deezerPasted by rememberSaveable { mutableStateOf("") }
     val importState by vm.importState.collectAsState()
     val busy = importState is ImportState.Reading || importState is ImportState.Matching
-    val keyboard = WindowInsets.isImeVisible
+    val keyboard = WindowInsets.isImeVisible && !tv
 
     LaunchedEffect(busy) {
         if (busy) {
@@ -224,7 +237,7 @@ private fun SetupContent(vm: SetupViewModel) {
     }
 
     fun goTo(page: Int) {
-        focus.clearFocus()
+        if (!tv) focus.clearFocus()
         scope.launch { pager.animateScrollToPage(page.coerceIn(0, pageCount - 1)) }
     }
     BackHandler(enabled = youtubeOpen) { youtubeOpen = false }
@@ -236,7 +249,7 @@ private fun SetupContent(vm: SetupViewModel) {
 
     LaunchedEffect(pager.settledPage) {
         if (pager.settledPage != PAGE_NAME) {
-            focus.clearFocus()
+            if (!tv) focus.clearFocus()
             if (name.isNotBlank()) vm.saveName(name)
         }
     }
@@ -261,9 +274,30 @@ private fun SetupContent(vm: SetupViewModel) {
                 Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                     StepIndicator(current = pager.currentPage, count = pageCount, onSelect = ::goTo)
 
-                    HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), key = { it }) { page ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                            BoxWithConstraints(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+                    HorizontalPager(
+                        state = pager,
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .onKeyEvent { event ->
+                                    if (tv && event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                                        if (!focus.moveFocus(FocusDirection.Down)) navFocus.requestFocus()
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                },
+                        userScrollEnabled = !tv,
+                        key = { it },
+                    ) { page ->
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .focusProperties { canFocus = page == pager.currentPage },
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            BoxWithConstraints(Modifier.widthIn(max = pageWidth()).fillMaxSize()) {
                                 val top by animateDpAsState(
                                     if (keyboard) 16.dp else (maxHeight * 0.12f).coerceAtLeast(28.dp),
                                     tween(200),
@@ -308,7 +342,7 @@ private fun SetupContent(vm: SetupViewModel) {
                     AnimatedVisibility(visible = !keyboard) {
                         val page = pager.currentPage
                         if (vm.syncAvailable && page == PAGE_ACCOUNT) {
-                            AccountActions(vm, onBack = { goTo(page - 1) })
+                            AccountActions(vm, onBack = { goTo(page - 1) }, primaryFocus = navFocus)
                         } else {
                             val isLast = page == pageCount - 1
                             val nothingImported = page == PAGE_IMPORT && (importState is ImportState.Idle || importState is ImportState.Failed)
@@ -324,6 +358,7 @@ private fun SetupContent(vm: SetupViewModel) {
                                 onBack = { goTo(page - 1) },
                                 onNext = { if (isLast) vm.finish() else goTo(page + 1) },
                                 arrow = !isLast,
+                                primaryFocus = navFocus,
                             )
                         }
                     }
@@ -402,6 +437,9 @@ private tailrec fun Context.findActivity(): Activity? =
         is ContextWrapper -> baseContext.findActivity()
         else -> null
     }
+
+@Composable
+private fun pageWidth(): Dp = if (isTv()) 720.dp else 560.dp
 
 @Composable
 private fun NamePage(
@@ -689,7 +727,8 @@ private fun SourceCard(
                     scaleY = scale
                     alpha = appear.value * (if (enabled) 1f else 0.5f)
                     translationY = (1f - appear.value) * 32f
-                }.clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
+                }.focusRing(RoundedCornerShape(26.dp))
+                .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
         cornerRadius = 26.dp,
     ) {
         Column(Modifier.fillMaxSize().padding(18.dp)) {
@@ -737,7 +776,7 @@ private fun Pill(
             modifier
                 .clip(CircleShape)
                 .background(ink(0.12f))
-                .then(if (onClick != null) Modifier.bounceClickable(onClick = onClick) else Modifier)
+                .then(if (onClick != null) Modifier.bounceClickable(onClick = onClick, focusShape = CircleShape) else Modifier)
                 .padding(horizontal = 18.dp, vertical = 9.dp),
     )
 }
@@ -1156,7 +1195,8 @@ private fun OptionCard(
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
-                }.clickable(interactionSource = interaction, indication = null, onClick = onClick),
+                }.focusRing(RoundedCornerShape(26.dp))
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         cornerRadius = 26.dp,
     ) {
         Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1207,7 +1247,7 @@ private fun StepIndicator(
 ) {
     Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.TopCenter) {
         Row(
-            Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 28.dp),
+            Modifier.widthIn(max = pageWidth()).fillMaxWidth().padding(horizontal = 28.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             repeat(count) { index ->
@@ -1238,7 +1278,7 @@ private fun Eyebrow(text: String) {
 private fun BarFrame(content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 12.dp, bottom = 16.dp),
+            Modifier.widthIn(max = pageWidth()).fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 12.dp, bottom = 16.dp),
             content = content,
         )
     }
@@ -1268,9 +1308,12 @@ private fun NavBar(
     onBack: () -> Unit,
     onNext: () -> Unit,
     arrow: Boolean = false,
+    primaryFocus: FocusRequester = remember { FocusRequester() },
 ) {
     BarFrame {
-        BarRow(showBack, onBack) { modifier -> PrimaryButton(label, onNext, modifier, arrow = arrow) }
+        BarRow(showBack, onBack) { modifier ->
+            PrimaryButton(label, onNext, modifier.focusRequester(primaryFocus), arrow = arrow)
+        }
     }
 }
 
@@ -1278,11 +1321,12 @@ private fun NavBar(
 private fun AccountActions(
     vm: SetupViewModel,
     onBack: () -> Unit,
+    primaryFocus: FocusRequester = remember { FocusRequester() },
 ) {
     val account by vm.account.collectAsState()
     val context = LocalContext.current
     BarFrame {
-        GoogleButton(busy = account.busy, onClick = { vm.signIn(context) })
+        GoogleButton(busy = account.busy, onClick = { vm.signIn(context) }, modifier = Modifier.focusRequester(primaryFocus))
         Spacer(Modifier.height(10.dp))
         BarRow(showBack = true, onBack = onBack, backEnabled = !account.busy) { modifier ->
             GhostButton("Keep it on this device", vm::continueWithoutAccount, modifier, enabled = !account.busy)
@@ -1333,10 +1377,11 @@ private fun SetupLink(
         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
         color = ink(0.75f),
         maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).bounceClickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).bounceClickable(onClick = onClick, focusShape = RoundedCornerShape(8.dp)).padding(vertical = 8.dp, horizontal = 4.dp),
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NameField(
     value: String,
@@ -1344,6 +1389,30 @@ private fun NameField(
 ) {
     var focused by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
+    val tv = isTv()
+    val keyboard = LocalSoftwareKeyboardController.current
+    var editing by remember { mutableStateOf(false) }
+    var sawKeyboard by remember { mutableStateOf(false) }
+    val rowFocus = remember { FocusRequester() }
+    val fieldFocus = remember { FocusRequester() }
+    val imeVisible = WindowInsets.isImeVisible
+    LaunchedEffect(editing) {
+        if (editing) {
+            runCatching { fieldFocus.requestFocus() }
+            keyboard?.show()
+        } else if (sawKeyboard) {
+            sawKeyboard = false
+            keyboard?.hide()
+            runCatching { rowFocus.requestFocus() }
+        }
+    }
+    LaunchedEffect(imeVisible) {
+        if (imeVisible) {
+            if (editing) sawKeyboard = true
+        } else if (editing && sawKeyboard) {
+            editing = false
+        }
+    }
     val line by animateColorAsState(if (focused) ink(0.95f) else ink(0.25f), tween(220), label = "nameLine")
     val style =
         MaterialTheme.typography.displaySmall.copy(
@@ -1354,7 +1423,20 @@ private fun NameField(
             fontWeight = FontWeight.ExtraBold,
             color = ink(),
         )
-    Box(Modifier.fillMaxWidth()) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .then(
+                if (tv) {
+                    Modifier
+                        .focusRequester(rowFocus)
+                        .focusRing(RoundedCornerShape(12.dp))
+                        .clickable(enabled = !editing) { editing = true }
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
         if (value.isEmpty()) Text("Your name", style = style, color = ink(0.28f), maxLines = 1)
         BasicTextField(
             value = value,
@@ -1363,8 +1445,18 @@ private fun NameField(
             textStyle = style,
             cursorBrush = SolidColor(ink()),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+            keyboardActions =
+                KeyboardActions(
+                    onDone = {
+                        if (tv) editing = false else focus.clearFocus()
+                    },
+                ),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .focusProperties { canFocus = !tv || editing }
+                    .focusRequester(fieldFocus)
+                    .onFocusChanged { focused = it.isFocused },
         )
     }
     Spacer(Modifier.height(10.dp))
@@ -1375,6 +1467,14 @@ private fun NameField(
             .clip(CircleShape)
             .background(line),
     )
+    if (tv) {
+        Spacer(Modifier.height(10.dp))
+        Text(
+            if (editing) "Press Done on the keyboard, or Back, to continue" else "Press OK to type your name",
+            style = MaterialTheme.typography.bodyMedium,
+            color = ink(0.5f),
+        )
+    }
 }
 
 @Composable
@@ -1475,6 +1575,8 @@ private fun Segmented(
 ) {
     val onPrimary = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
     val shape = RoundedCornerShape(16.dp)
+    val tv = isTv()
+    val accent = MaterialTheme.colorScheme.primary
     Row(
         Modifier
             .fillMaxWidth()
@@ -1486,13 +1588,23 @@ private fun Segmented(
         options.forEachIndexed { index, label ->
             val chosen = index == selected
             val background by animateColorAsState(if (chosen) ink(0.95f) else Color.Transparent, tween(200), label = "seg$index")
+            var hasFocus by remember { mutableStateOf(false) }
+            val cell = RoundedCornerShape(12.dp)
             Box(
                 Modifier
                     .weight(1f)
                     .height(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .onFocusChanged { hasFocus = it.hasFocus }
+                    .clip(cell)
                     .background(background)
-                    .bounceClickable { onSelect(index) },
+                    .then(if (tv && hasFocus) Modifier.border(3.dp, accent, cell) else Modifier)
+                    .then(
+                        if (tv) {
+                            Modifier.clickable(onClick = { onSelect(index) })
+                        } else {
+                            Modifier.bounceClickable { onSelect(index) }
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -1523,7 +1635,7 @@ private fun TileFrame(
                 .border(2.5.dp, ring, RoundedCornerShape(18.dp))
                 .padding(4.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .bounceClickable(onClick = onClick),
+                .bounceClickable(onClick = onClick, focusShape = RoundedCornerShape(14.dp)),
         ) { fill() }
         Spacer(Modifier.height(5.dp))
         Text(label, style = MaterialTheme.typography.labelSmall, color = ink(if (selected) 0.95f else 0.55f), maxLines = 1)
@@ -1556,13 +1668,14 @@ private fun PresetTile(
 private fun GoogleButton(
     busy: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
     val scale by animateFloatAsState(if (pulsed) 0.97f else 1f, spring(stiffness = 900f), label = "googleButtonScale")
     val onPrimary = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .height(BUTTON_HEIGHT)
             .graphicsLayer {

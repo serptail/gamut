@@ -653,7 +653,7 @@ private fun SurfaceSwatch(
     Box(
         Modifier
             .size(38.dp)
-            .pressScale(onClick = onClick, scaleDown = 0.95f)
+            .pressScale(onClick = onClick, scaleDown = 0.95f, focusCorner = 999.dp)
             .clip(CircleShape)
             .background(color)
             .border(ringWidth, ringColor, CircleShape),

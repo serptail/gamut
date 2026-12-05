@@ -147,6 +147,7 @@ private fun Modifier.bounceClick(onClick: () -> Unit): Modifier =
             }.clip(RoundedCornerShape(16.dp))
             .background(tint)
             .hoverable(source)
+            .focusRing(RoundedCornerShape(16.dp))
             .clickable(interactionSource = source, indication = null, onClick = onClick)
     }
 
@@ -308,7 +309,7 @@ private fun ShareSheetContent(
                                     .clip(CircleShape)
                                     .background(Brush.verticalGradient(listOf(st.top, st.bottom)))
                                     .border(if (selected) 2.dp else 1.dp, if (selected) ink() else ink(0.25f), CircleShape)
-                                    .bounceClickable { scope.launch { pager.animateScrollToPage(i) } },
+                                    .bounceClickable(focusShape = CircleShape) { scope.launch { pager.animateScrollToPage(i) } },
                             )
                         }
                     }
@@ -389,7 +390,7 @@ private fun ModeChip(
                 .clip(CircleShape)
                 .background(ink(if (selected) 0.14f else 0.05f))
                 .border(BorderStroke(1.dp, ink(if (selected) 0.35f else 0.12f)), CircleShape)
-                .bounceClickable(onClick = onClick)
+                .bounceClickable(focusShape = CircleShape, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

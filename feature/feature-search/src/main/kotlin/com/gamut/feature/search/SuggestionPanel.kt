@@ -194,7 +194,7 @@ private fun TextRow(
             Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .bounceClickable(role = Role.Button, onClickLabel = "Use suggestion", onClick = onFill),
+                .bounceClickable(role = Role.Button, onClickLabel = "Use suggestion", onClick = onFill, focusShape = CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text("\u2196", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), color = ink(0.4f))

@@ -40,6 +40,12 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
+import com.gamut.core.designsystem.navRailWidth
+import com.gamut.core.designsystem.isWideLayout
+import com.gamut.core.designsystem.GamutNavRail
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
@@ -103,6 +109,7 @@ import com.gamut.core.designsystem.GamutTheme
 import com.gamut.core.designsystem.LocalAppearance
 import com.gamut.core.designsystem.LocalArtistPhotoResolver
 import com.gamut.core.designsystem.LocalCoverPalette
+import com.gamut.core.designsystem.NativeDensity
 import com.gamut.core.designsystem.LocalNavSettled
 import com.gamut.core.designsystem.ConnectionRestoredBanner
 import com.gamut.core.designsystem.LocalNotifier
@@ -1024,6 +1031,7 @@ private fun GamutApp(
                                             val downloadsVm = hiltViewModel<PlaylistDownloadsViewModel>()
                                             val favoritesStyle by hiltViewModel<AppearanceViewModel>().favoritesStyle.collectAsState()
                                             Settled {
+                                                NativeDensity {
                                                 FavoritesScreen(
                                                     rows = favoriteRows,
                                                     onBack = { nav.popBackStack() },
@@ -1042,6 +1050,7 @@ private fun GamutApp(
                                                     style = favoritesStyle,
                                                     nowPlaying = nowPlayingDocked,
                                                 )
+                                                }
                                             }
                                         }
                                         composable("playlist/{id}") { entry ->
@@ -1174,6 +1183,7 @@ private fun GamutApp(
                                 val playlistInfo by libraryVm.playlistInfo.collectAsState()
                                 val downloaded by downloadIndex.downloads.collectAsState()
                                 val downloadStates by downloadManager.states.collectAsState()
+                                NativeDensity {
                                 PlayerScreen(
                                     player,
                                     onBack = closePlayer,
@@ -1234,6 +1244,7 @@ private fun GamutApp(
                                         }
                                     },
                                 )
+                                }
                             }
                             PlayerArtFlight(dock = playerDock, motion = playerMotion)
                             BackHandler(enabled = !homeShowing && !playerOpen && !(layerOpen && currentRoute == "settings") && !createOpen) { nav.popBackStack() }
@@ -1481,6 +1492,7 @@ private fun HomeTabs(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(0.dp) }
+    val rail = isWideLayout()
     var widthPx by remember { mutableFloatStateOf(1f) }
     val palette = LocalCoverPalette.current
     val shownTab by remember { derivedStateOf { if (position.value > 0.5f) 1 else 0 } }
@@ -1524,6 +1536,7 @@ private fun HomeTabs(
             Box(
                 Modifier
                     .fillMaxSize()
+                    .padding(start = if (rail) navRailWidth() else 0.dp)
                     .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
                     .draggable(
                         orientation = Orientation.Horizontal,
@@ -1600,7 +1613,10 @@ private fun HomeTabs(
             }
             if (showBar && barComposed) {
                 CoverTheme(palette) {
-                    GamutBottomBar(
+                    HomeBottomNav(
+                        rail = rail,
+                        barHeight = barHeight,
+                        onBarHeight = { barHeight = it },
                         items =
                             listOf(
                                 BottomBarItem(
@@ -1630,10 +1646,6 @@ private fun HomeTabs(
                                         },
                                 ),
                             ),
-                        modifier =
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .onSizeChanged { barHeight = with(density) { it.height.toDp() } },
                         nowPlaying = nowPlaying,
                     )
                 }
@@ -1903,4 +1915,33 @@ private fun AlbumRoute(
         nowPlayingIsrc = nowPlayingIsrc,
         nowPlaying = nowPlaying,
     )
+}
+
+@Composable
+private fun BoxScope.HomeBottomNav(
+    rail: Boolean,
+    barHeight: Dp,
+    onBarHeight: (Dp) -> Unit,
+    items: List<BottomBarItem>,
+    nowPlaying: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    if (rail) {
+        GamutNavRail(items, Modifier.align(Alignment.CenterStart).padding(bottom = barHeight))
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .onSizeChanged { onBarHeight(with(density) { it.height.toDp() }) }
+                .navigationBarsPadding(),
+        ) { nowPlaying() }
+    } else {
+        GamutBottomBar(
+            items = items,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .onSizeChanged { onBarHeight(with(density) { it.height.toDp() }) },
+            nowPlaying = nowPlaying,
+        )
+    }
 }

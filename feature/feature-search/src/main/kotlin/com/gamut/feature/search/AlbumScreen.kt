@@ -117,6 +117,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.gamut.core.designsystem.WideHero
+import com.gamut.core.designsystem.WideHeroTitle
+import com.gamut.core.designsystem.HeroPillButton
+import com.gamut.core.designsystem.wideEdgeMargin
+import com.gamut.core.designsystem.rememberListColumns
+import com.gamut.core.designsystem.onMenuKey
 
 @HiltViewModel
 class AlbumViewModel
@@ -220,7 +226,16 @@ fun AlbumScreen(
                             val onArtistName = { name: String -> value.tracks.firstOrNull()?.let { onTrackArtist(it.copy(artist = name)) }; Unit }
                             val heroContent: @Composable () -> Unit = {
                                 val shuffleAlbum = onShuffle?.let { shuffle -> { shuffle(value.tracks) } }
-                                when (style) {
+                                if (wide) {
+                                    WideAlbumHero(
+                                        album = value,
+                                        artistImageUrl = artistImage,
+                                        style = style,
+                                        onPlay = onPlayAlbum,
+                                        onShuffle = shuffleAlbum,
+                                        onArtist = onArtistName,
+                                    )
+                                } else when (style) {
                                     AlbumStyle.Soft -> {
                                         SoftAlbumHero(
                                             album = value,
@@ -260,6 +275,55 @@ fun AlbumScreen(
                                             t.artist.contains(needle, ignoreCase = true)
                                     }
                                 }
+                            val columns = if (isWideLayout()) rememberListColumns() else 1
+                            val trackRow: @Composable (Int, IndexedValue<Track>, Boolean, Boolean) -> Unit =
+                                { position, indexed, firstRow, lastRow ->
+                                    val index = indexed.index
+                                    val track = indexed.value
+                                    val showArtist = !creditIncludes(track.artist, value.artist)
+                                    val onArtist = { name: String -> onTrackArtist(track.copy(artist = name)) }
+                                    val isPlaying = track.isrc == nowPlayingIsrc
+                                    when (style) {
+                                        AlbumStyle.Soft -> {
+                                            SoftTrackRow(
+                                                number = index + 1,
+                                                track = track,
+                                                showArtist = showArtist,
+                                                first = firstRow,
+                                                last = lastRow,
+                                                onArtist = onArtist,
+                                                isPlaying = isPlaying,
+                                                accent = accent,
+                                                onMore = { actionsTrack = it },
+                                            ) { picked -> onTrackSelected(picked, value.tracks) }
+                                        }
+
+                                        AlbumStyle.Full -> {
+                                            FullTrackRow(
+                                                number = index + 1,
+                                                track = track,
+                                                showArtist = showArtist,
+                                                last = lastRow,
+                                                onArtist = onArtist,
+                                                isPlaying = isPlaying,
+                                                accent = accent,
+                                                onMore = { actionsTrack = it },
+                                            ) { picked -> onTrackSelected(picked, value.tracks) }
+                                        }
+
+                                        AlbumStyle.Classic -> {
+                                            AlbumTrackRow(
+                                                number = index + 1,
+                                                track = track,
+                                                showArtist = showArtist,
+                                                onArtist = onArtist,
+                                                isPlaying = isPlaying,
+                                                accent = accent,
+                                                onMore = { actionsTrack = it },
+                                            ) { picked -> onTrackSelected(picked, value.tracks) }
+                                        }
+                                    }
+                                                                }
                             val trackItems: LazyListScope.() -> Unit = {
                                 if (searching) {
                                     item(key = "album-search") {
@@ -283,77 +347,31 @@ fun AlbumScreen(
                                         }
                                     }
                                 }
-                                itemsIndexed(visible, key = { _, iv -> "${iv.value.isrc}-${iv.index}" }) { position, indexed ->
-                                    val index = indexed.index
-                                    val track = indexed.value
-                                    val showArtist = !creditIncludes(track.artist, value.artist)
-                                    val onArtist = { name: String -> onTrackArtist(track.copy(artist = name)) }
-                                    val isPlaying = track.isrc == nowPlayingIsrc
-                                    when (style) {
-                                        AlbumStyle.Soft -> {
-                                            SoftTrackRow(
-                                                number = index + 1,
-                                                track = track,
-                                                showArtist = showArtist,
-                                                first = position == 0,
-                                                last = position == visible.lastIndex,
-                                                onArtist = onArtist,
-                                                isPlaying = isPlaying,
-                                                accent = accent,
-                                                onMore = { actionsTrack = it },
-                                            ) { picked -> onTrackSelected(picked, value.tracks) }
+                                if (columns > 1) {
+                                    itemsIndexed(
+                                        visible.chunked(columns),
+                                        key = { _, chunk -> "${chunk.first().value.isrc}-${chunk.first().index}" },
+                                    ) { rowIndex, chunk ->
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = wideEdgeMargin() - 12.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        ) {
+                                            chunk.forEachIndexed { cell, indexed ->
+                                                Box(Modifier.weight(1f)) { trackRow(rowIndex * columns + cell, indexed, true, true) }
+                                            }
+                                            repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
                                         }
-
-                                        AlbumStyle.Full -> {
-                                            FullTrackRow(
-                                                number = index + 1,
-                                                track = track,
-                                                showArtist = showArtist,
-                                                last = position == visible.lastIndex,
-                                                onArtist = onArtist,
-                                                isPlaying = isPlaying,
-                                                accent = accent,
-                                                onMore = { actionsTrack = it },
-                                            ) { picked -> onTrackSelected(picked, value.tracks) }
-                                        }
-
-                                        AlbumStyle.Classic -> {
-                                            AlbumTrackRow(
-                                                number = index + 1,
-                                                track = track,
-                                                showArtist = showArtist,
-                                                onArtist = onArtist,
-                                                isPlaying = isPlaying,
-                                                accent = accent,
-                                                onMore = { actionsTrack = it },
-                                            ) { picked -> onTrackSelected(picked, value.tracks) }
-                                        }
+                                    }
+                                } else {
+                                    itemsIndexed(visible, key = { _, iv -> "${iv.value.isrc}-${iv.index}" }) { position, indexed ->
+                                        trackRow(position, indexed, position == 0, position == visible.lastIndex)
                                     }
                                 }
                                 item(key = "nav-space") { Box(Modifier.navigationBarsPadding()) }
                             }
-                            if (isWideLayout()) {
-                                Row(Modifier.fillMaxSize()) {
-                                    Column(
-                                        Modifier
-                                            .weight(0.4f)
-                                            .fillMaxHeight()
-                                            .verticalScroll(rememberScrollState())
-                                            .padding(bottom = 24.dp),
-                                    ) {
-                                        heroContent()
-                                    }
-                                    LazyColumn(
-                                        Modifier.weight(0.6f).fillMaxHeight().statusBarsPadding(),
-                                        state = listState,
-                                        contentPadding = PaddingValues(top = 16.dp, end = 12.dp, bottom = 24.dp),
-                                    ) { trackItems() }
-                                }
-                            } else {
-                                LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
-                                    item(key = "hero") { heroContent() }
-                                    trackItems()
-                                }
+                            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
+                                item(key = "hero") { heroContent() }
+                                trackItems()
                             }
                             BackButton(onBack)
                             val albumActions = LocalAlbumActions.current
@@ -504,7 +522,7 @@ private fun AlbumSongSearch(
             },
         )
         Box(
-            Modifier.size(36.dp).clip(CircleShape).bounceClickable(role = Role.Button, onClickLabel = "Close search", onClick = onClose),
+            Modifier.size(36.dp).clip(CircleShape).bounceClickable(role = Role.Button, onClickLabel = "Close search", onClick = onClose, focusShape = CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icon(TablerIcons.Close, "Close search", tint = ink(0.55f), modifier = Modifier.size(16.dp)) }
     }
@@ -620,6 +638,76 @@ private fun formatSongLength(ms: Long): String {
 }
 
 @Composable
+private fun WideAlbumHero(
+    album: AlbumDetails,
+    artistImageUrl: String?,
+    style: AlbumStyle,
+    onPlay: () -> Unit,
+    onShuffle: (() -> Unit)?,
+    onArtist: (String) -> Unit,
+) {
+    val totalMs = remember(album) { album.tracks.sumOf { it.durationMs.toLong() } }
+    val count = if (album.tracks.size == 1) "1 song" else "${album.tracks.size} songs"
+    val summary = if (totalMs > 0) "$count \u00B7 ${formatAlbumLength(totalMs)}" else count
+    val artShape =
+        when (style) {
+            AlbumStyle.Soft -> SoftArtShape
+            AlbumStyle.Full -> RoundedCornerShape(28.dp)
+            AlbumStyle.Classic -> RoundedCornerShape(14.dp)
+        }
+    WideHero(
+        art = { size ->
+            Box(
+                Modifier
+                    .size(size)
+                    .shadow(
+                        elevation = 16.dp,
+                        shape = artShape,
+                        ambientColor = Color.Black.copy(alpha = 0.16f),
+                        spotColor = Color.Black.copy(alpha = 0.26f),
+                    ).clip(artShape)
+                    .background(artTileColor())
+                    .thumbnailBorder(artShape),
+            ) {
+                SubcomposeAsyncImage(
+                    model = album.imageUrl,
+                    contentDescription = album.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    loading = {},
+                    error = { ArtPlaceholder() },
+                )
+            }
+        },
+    ) {
+        WideHeroTitle(album.title)
+        Spacer(Modifier.size(8.dp))
+        ArtistLine(
+            credit = album.artist,
+            albumTitle = album.title,
+            onArtist = onArtist,
+            stackSize = 26.dp,
+            showSingle = true,
+            singlePhoto = artistImageUrl,
+        ) { m ->
+            Text(
+                album.artist,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = ink(0.8f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = m,
+            )
+        }
+        Text(summary, style = MaterialTheme.typography.bodyMedium, color = ink(0.5f), modifier = Modifier.padding(top = 4.dp))
+        Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            HeroPillButton("Play", PhosphorIcons.Fill.Play, onPlay, primary = true, autoFocus = true)
+            if (onShuffle != null) HeroPillButton("Shuffle", PhosphorIcons.Bold.Shuffle, onShuffle)
+        }
+    }
+}
+
+@Composable
 private fun SoftAlbumHero(
     album: AlbumDetails,
     artistImageUrl: String?,
@@ -709,7 +797,7 @@ private fun SoftAlbumHero(
         ) {
             Row(
                 Modifier
-                    .pressScale(onClick = onPlay)
+                    .pressScale(onClick = onPlay, focusCorner = 20.dp)
                     .clip(SoftPill)
                     .background(ink(0.95f))
                     .padding(horizontal = 26.dp, vertical = 12.dp),
@@ -788,6 +876,7 @@ private fun SoftTrackRow(
                 .bounceOnPress(interaction, 0.98f)
                 .clip(shape)
                 .background(fill)
+                .onMenuKey { onMore(track) }
                 .focusRing(shape)
                 .hoverable(interaction)
                 .clickable(interactionSource = interaction, indication = null) { onClick(track) }
@@ -933,7 +1022,7 @@ private fun FullAlbumHero(
         ) {
             Row(
                 Modifier
-                    .pressScale(onClick = onPlay)
+                    .pressScale(onClick = onPlay, focusCorner = 999.dp)
                     .clip(CircleShape)
                     .background(ink(0.95f))
                     .padding(start = 20.dp, end = 26.dp, top = 13.dp, bottom = 13.dp),
@@ -990,6 +1079,7 @@ private fun FullTrackRow(
                 .fillMaxWidth()
                 .bounceOnPress(interaction, 0.985f)
                 .drawBehind { drawRect(tint) }
+                .onMenuKey { onMore(track) }
                 .focusRing(RoundedCornerShape(0.dp))
                 .hoverable(interaction)
                 .clickable(interactionSource = interaction, indication = null) { onClick(track) }
@@ -1078,7 +1168,7 @@ private fun PlayFab(
             .size(56.dp)
             .clip(CircleShape)
             .background(ink())
-            .pressScale(onClick = onClick, scaleDown = 0.92f),
+            .pressScale(onClick = onClick, scaleDown = 0.92f, focusCorner = 999.dp),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -1136,6 +1226,7 @@ private fun AlbumTrackRow(
                 scaleY = scale
             }.clip(RoundedCornerShape(12.dp))
             .drawBehind { drawRect(tint) }
+            .onMenuKey { onMore(track) }
             .focusRing(RoundedCornerShape(12.dp))
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null) { onClick(track) }
@@ -1190,8 +1281,7 @@ private fun AlbumMoreButton(onClick: () -> Unit) {
         Modifier
             .size(40.dp)
             .clip(CircleShape)
-            .focusRing(CircleShape)
-            .bounceClickable(role = Role.Button, onClickLabel = "More options", onClick = onClick),
+            .bounceClickable(focusShape = CircleShape, role = Role.Button, onClickLabel = "More options", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(PhosphorIcons.Bold.DotsThreeVertical, "More options", tint = ink(0.5f), modifier = Modifier.size(22.dp)) }
 }

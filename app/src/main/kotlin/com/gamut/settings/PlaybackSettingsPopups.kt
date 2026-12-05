@@ -143,7 +143,7 @@ internal fun QuickPicks(
                     .height(36.dp)
                     .clip(CircleShape)
                     .background(if (selected) controlOn() else ink(0.08f))
-                    .pressScale(onClick = { onPick(i) }, scaleDown = 0.95f),
+                    .pressScale(onClick = { onPick(i) }, scaleDown = 0.95f, focusCorner = 999.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

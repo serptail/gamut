@@ -180,8 +180,7 @@ private fun PresetCell(
     Column(
         modifier
             .height(76.dp)
-            .focusRing(shape)
-            .bounceClickable(scaleDown = 0.95f, haptics = true, onClick = onClick)
+            .bounceClickable(focusShape = shape, scaleDown = 0.95f, haptics = true, onClick = onClick)
             .drawBehind {
                 val t = sel
                 val radius = CellCorner.toPx()
@@ -352,8 +351,7 @@ private fun TogglePill(
                     } else {
                         Modifier.border(1.dp, ink(0.18f), shape)
                     },
-                ).focusRing(shape)
-                .bounceClickable(onClick = onClick)
+                ).bounceClickable(focusShape = shape, onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 7.dp),
     )
 }

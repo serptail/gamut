@@ -20,6 +20,11 @@ import com.gamut.core.designsystem.SheetCreateRow
 import com.gamut.core.designsystem.SheetEmpty
 import com.gamut.core.designsystem.SheetHeader
 import com.gamut.core.designsystem.TablerIcons
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import com.gamut.core.designsystem.rememberListColumns
+import androidx.compose.foundation.lazy.grid.items
 
 data class PlaylistPickerItem(
     val id: String,
@@ -55,19 +60,21 @@ internal fun AddToPlaylistSheet(
             return@GamutSheet
         }
 
-        LazyColumn(
-            Modifier.navigationBarsPadding().imePadding(),
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(rememberListColumns()),
+            modifier = Modifier.navigationBarsPadding().imePadding(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 val inCount = playlists.count { it.id in alreadyIn }
                 SheetHeader(
                     title = "Add to playlist",
                     subtitle = if (inCount > 0) "In $inCount of ${playlists.size}" else "${playlists.size} playlists",
                 )
             }
-            if (onCreate != null) item { SheetCreateRow("Create playlist", "Playlist name", onCreate) }
+            if (onCreate != null) item(span = { GridItemSpan(maxLineSpan) }) { SheetCreateRow("Create playlist", "Playlist name", onCreate) }
             items(playlists, key = { it.id }) { playlist ->
                 val added = playlist.id in alreadyIn
                 SheetCoverRow(

@@ -183,7 +183,7 @@ private fun HeaderButton(
             .size(40.dp)
             .clip(CircleShape)
             .background(ink(0.1f))
-            .bounceClickable(role = Role.Button, onClick = onClick),
+            .bounceClickable(role = Role.Button, onClick = onClick, focusShape = CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = description, tint = ink(), modifier = Modifier.size(20.dp))

@@ -142,6 +142,11 @@ import com.gamut.core.model.Track
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.gamut.core.designsystem.R as DesignR
+import com.gamut.core.designsystem.WideHero
+import com.gamut.core.designsystem.WideHeroTitle
+import com.gamut.core.designsystem.HeroPillButton
+import com.gamut.core.designsystem.wideEdgeMargin
+import com.gamut.core.designsystem.onMenuKey
 
 @Composable
 internal fun deviceBrush(): Brush {
@@ -413,7 +418,45 @@ fun LocalMusicScreen(
 
             val headerSlot: @Composable () -> Unit = {
                 val totalMs = remember(songs) { songs.sumOf { it.track.durationMs } }
-                Column(
+                if (wide) {
+                    WideHero(
+                        horizontalMargin = 20.dp,
+                        clearsTopBar = false,
+                        art = { size -> DeviceTile(size, RoundedCornerShape(size / 5), raised = true) },
+                    ) {
+                        WideHeroTitle("On this device")
+                        Text(
+                            when {
+                                !hasPermission -> "Allow access to see your music"
+                                songs.isEmpty() -> "No songs found yet"
+                                else -> plural(songs.size, "song") + " \u00B7 " + formatTotal(totalMs)
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = ink(0.6f),
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                        if (hasPermission && songs.isNotEmpty()) {
+                            Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                HeroPillButton(
+                                    "Play",
+                                    PhosphorIcons.Fill.Play,
+                                    { onTrackSelected(visibleTracks.first(), visibleTracks) },
+                                    primary = true,
+                                    autoFocus = true,
+                                )
+                                HeroPillButton(
+                                    "Shuffle",
+                                    PhosphorIcons.Bold.Shuffle,
+                                    {
+                                        val mixed = visibleTracks.shuffled()
+                                        onTrackSelected(mixed.first(), mixed)
+                                    },
+                                )
+                            }
+                        }
+                        if (hasPermission) ScanStatus(scan = scan, modifier = Modifier.padding(top = 16.dp).fillMaxWidth(0.6f))
+                    }
+                } else Column(
                     Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -566,24 +609,12 @@ fun LocalMusicScreen(
                 }
                 item(key = "nav-space") { Box(Modifier.navigationBarsPadding()) }
             }
-            if (settled && wide) {
-                Row(Modifier.weight(1f).fillMaxWidth()) {
-                    Column(Modifier.weight(0.4f).fillMaxHeight().verticalScroll(rememberScrollState())) { headerSlot() }
-                    Column(Modifier.weight(0.6f).fillMaxHeight()) {
-                        if (hasPermission && songs.isNotEmpty()) {
-                            LocalSearchField(
-                                query = query,
-                                onChange = { query = it },
-                                onFocus = { searchFocused = it },
-                                onDone = { focus.clearFocus() },
-                                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 4.dp),
-                            )
-                        }
-                        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) { listBody(false) }
-                    }
-                }
-            } else if (settled) {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) { listBody(true) }
+            if (settled) {
+                val listInset = if (wide) (wideEdgeMargin() - 24.dp).coerceAtLeast(0.dp) else 0.dp
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = listInset),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                ) { listBody(true) }
             } else {
                 Spacer(Modifier.weight(1f))
             }
@@ -1187,6 +1218,7 @@ private fun LocalSongRow(
     Row(
         Modifier
             .fillMaxWidth()
+            .onMenuKey(onMore)
             .pressScale(
                 onClick = onClick,
                 scaleDown = 0.98f,

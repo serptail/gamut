@@ -198,7 +198,7 @@ internal fun ManageTracksSheet(
                         .padding(horizontal = 16.dp)
                         .clip(SheetCardShape)
                         .background(ink(0.06f))
-                        .pressScale(onClick = onDownloadClick, scaleDown = 0.98f)
+                        .pressScale(onClick = onDownloadClick, scaleDown = 0.98f, focusCorner = 28.dp)
                         .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

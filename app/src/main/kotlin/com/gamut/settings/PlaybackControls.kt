@@ -288,7 +288,7 @@ fun <T> SegmentedControl(
                                     .heightIn(min = 40.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(fill)
-                                    .pressScale(onClick = { onSelect(o.value) }, scaleDown = 0.95f)
+                                    .pressScale(onClick = { onSelect(o.value) }, scaleDown = 0.95f, focusCorner = 12.dp)
                                     .padding(horizontal = 8.dp, vertical = 8.dp),
                                 contentAlignment = Alignment.Center,
                             ) {

@@ -198,7 +198,7 @@ fun Tile(
     Box(
         modifier
             .aspectRatio(1f)
-            .pressScale(onClick = onClick, scaleDown = 0.97f)
+            .pressScale(onClick = onClick, scaleDown = 0.97f, focusCorner = 26.dp)
             .clip(RoundedCornerShape(26.dp))
             .background(ink(0.07f))
             .padding(18.dp),
@@ -258,7 +258,7 @@ fun GamutSwitch(
     val thumb by animateColorAsState(if (checked) onInk else ink(0.7f), tween(GamutMotion.CONTENT_MS), label = "switch-thumb")
     Box(
         Modifier
-            .pressScale(onClick = { onChange(!checked) })
+            .pressScale(onClick = { onChange(!checked) }, focusCorner = 999.dp)
             .size(width = 48.dp, height = 28.dp)
             .clip(CircleShape)
             .background(track)
