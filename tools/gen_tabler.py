@@ -53,7 +53,7 @@ ICONS = {
 # Kotlin name -> Tabler file name, drawn stroke + fill
 FILLED = {"HeartFilled": "heart"}
 # Icons in ICONS that are drawn solid (stroke + fill) instead of outlined
-SOLID = {"Play", "TrackPrev", "TrackNext"}
+SOLID = {"Play", "Pause", "TrackPrev", "TrackNext"}
 
 
 def num(v):

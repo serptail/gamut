@@ -2,6 +2,7 @@ package com.gamut.feature.library
 
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import com.gamut.core.designsystem.ExplicitMark
 import com.gamut.core.designsystem.SheetActionRow
 import com.gamut.core.designsystem.SheetArtShape
 import com.gamut.core.designsystem.SheetCard
@@ -1097,6 +1098,7 @@ private fun PlaylistTrackRow(
         Column(Modifier.weight(1f).padding(start = 16.dp, end = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isPlaying) NowPlayingBars(color = accent, modifier = Modifier.padding(end = 8.dp))
+                ExplicitMark(track.isExplicit, ink(0.6f), size = 14.dp)
                 Text(
                     track.title,
                     style =
@@ -1375,16 +1377,20 @@ private fun VinylTrackRow(
                 CoverImage(remember(track.albumArtUrl) { resolveCoverUrl(track.albumArtUrl, 160) }, Modifier.size(46.dp).softCover())
             }
             Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
-                Text(
-                    track.title,
-                    style =
-                        MaterialTheme.typography.bodyLarge.copy(
-                            fontWeight = if (isPlaying) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
-                    color = if (isPlaying) accent else ink(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ExplicitMark(track.isExplicit, ink(0.6f), size = 13.dp)
+                    Text(
+                        track.title,
+                        style =
+                            MaterialTheme.typography.bodyLarge.copy(
+                                fontWeight = if (isPlaying) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                        color = if (isPlaying) accent else ink(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
                 ArtistLine(track.artist, track.album, onArtist, stackSize = 16.dp, modifier = Modifier.padding(top = 2.dp)) { m ->
                     Text(
                         track.artist,
@@ -1589,6 +1595,7 @@ private fun ImmersiveTrackRow(
             Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (isPlaying) NowPlayingBars(color = accent, modifier = Modifier.padding(end = 8.dp))
+                    ExplicitMark(track.isExplicit, ink(0.6f), size = 13.dp)
                     Text(
                         track.title,
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (isPlaying) FontWeight.SemiBold else FontWeight.Medium),

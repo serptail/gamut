@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -187,15 +186,10 @@ private fun RouteHero(route: Route) {
             Route.Ready -> TablerIcons.Bluetooth
             Route.Connected -> TablerIcons.BluetoothConnected
         }
-    val disc by animateColorAsState(
-        ink(if (route == Route.Connected) 0.16f else 0.09f),
-        tween(GamutMotion.CONTENT_MS * 2),
-        label = "hero-disc",
-    )
     Box(Modifier.fillMaxWidth().height(HeroHeight), contentAlignment = Alignment.Center) {
         RouteRings(route, Modifier.fillMaxSize())
         Box(
-            Modifier.size(HeroDisc).clip(CircleShape).background(disc).border(1.dp, ink(0.14f), CircleShape),
+            Modifier.size(HeroDisc),
             contentAlignment = Alignment.Center,
         ) {
             AnimatedContent(

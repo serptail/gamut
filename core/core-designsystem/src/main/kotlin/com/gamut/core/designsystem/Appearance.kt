@@ -136,7 +136,7 @@ object AppColorPresets {
 @Composable
 fun controlOn(): Color {
     val appearance = LocalAppearance.current
-    if (!appearance.hasAccent) return ink(0.95f)
+    if (!appearance.hasAccent || (appearance.adaptive && LocalCoverPalette.current.flows)) return ink(0.95f)
     val preset = AppColorPresets.byId(appearance.preset)
     return (if (LocalCoverPalette.current.isLight) preset.light else preset.dark).accent
 }

@@ -25,7 +25,7 @@ object TablerIcons {
     }
 
     val Play: ImageVector by lazy { icon("Play", "M7 4v16l13 -8l-13 -8Z", filled = true) }
-    val Pause: ImageVector by lazy { icon("Pause", "M6 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12", "M14 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12") }
+    val Pause: ImageVector by lazy { icon("Pause", "M6 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12", "M14 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12", filled = true) }
     val TrackPrev: ImageVector by lazy { icon("TrackPrev", "M21 5v14l-8 -7l8 -7Z", "M10 5v14l-8 -7l8 -7Z", filled = true) }
     val TrackNext: ImageVector by lazy { icon("TrackNext", "M3 5v14l8 -7l-8 -7Z", "M14 5v14l8 -7l-8 -7Z", filled = true) }
     val Shuffle: ImageVector by lazy { icon("Shuffle", "M18 4l3 3l-3 3", "M18 20l3 -3l-3 -3", "M3 7h3a5 5 0 0 1 5 5a5 5 0 0 0 5 5h5", "M21 7h-5a4.978 4.978 0 0 0 -3 1m-4 8a4.984 4.984 0 0 1 -3 1h-3") }

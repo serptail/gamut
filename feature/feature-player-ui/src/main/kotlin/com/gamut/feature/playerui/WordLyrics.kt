@@ -6,51 +6,21 @@ import org.w3c.dom.Element
 import org.w3c.dom.Node
 import org.xml.sax.InputSource
 import java.io.StringReader
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 
 internal object WordLyrics {
-    private const val BASE = "https://lyrics-api.boidu.dev/getLyrics"
-    private const val USER_AGENT = "Gamut/1.0 (Android)"
     private val SKIPPED_ROLES = setOf("x-translation", "x-roman", "x-bg")
 
-    fun fetch(
-        title: String,
-        artist: String,
-        durationMs: Long,
-        album: String? = null,
-    ): List<LyricsLine>? =
+    fun parseBody(body: String): List<LyricsLine>? =
         runCatching {
-            val query =
-                buildString {
-                    append("?s=").append(URLEncoder.encode(title, "UTF-8"))
-                    append("&a=").append(URLEncoder.encode(artist, "UTF-8"))
-                    val seconds = durationMs / 1000
-                    if (seconds > 0) append("&d=").append(seconds)
-                    if (!album.isNullOrBlank()) append("&al=").append(URLEncoder.encode(album, "UTF-8"))
-                }
-            val body = get(BASE + query) ?: return null
-            val content = unwrap(body) ?: return null
-            if (!content.contains("<tt", ignoreCase = true)) return null
-            parse(content).takeIf { lines -> lines.any { it.exact && it.words.isNotEmpty() } }
+            val content = unwrap(body)
+            if (content == null || !content.contains("<tt", ignoreCase = true)) {
+                null
+            } else {
+                parse(content).takeIf { lines -> lines.any { it.exact && it.words.isNotEmpty() } }
+            }
         }.getOrNull()
-
-    private fun get(url: String): String? {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        return try {
-            connection.requestMethod = "GET"
-            connection.setRequestProperty("User-Agent", USER_AGENT)
-            connection.setRequestProperty("Accept", "application/json")
-            connection.connectTimeout = 4000
-            connection.readTimeout = 7000
-            if (connection.responseCode == 200) connection.inputStream.bufferedReader().use { it.readText() } else null
-        } finally {
-            connection.disconnect()
-        }
-    }
 
     private fun unwrap(raw: String): String? {
         val value = raw.replace("\uFEFF", "").trim()

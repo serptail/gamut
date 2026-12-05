@@ -118,7 +118,7 @@ data class LyricsLine(
     val exact: Boolean = false,
 )
 
-private class FetchedLyrics(
+internal class FetchedLyrics(
     val lines: List<LyricsLine>,
     val isSynced: Boolean,
     val raw: String? = null,
@@ -165,36 +165,43 @@ object LyricsRepository {
         val key = cacheKey(track)
         val seconds = (durationMs / 1000).toInt()
         cache[key]?.let { hit -> if (hit.isSynced || cachedSeconds[key] == seconds) return hit }
-        val timed =
-            withContext(Dispatchers.IO) {
-                WordLyrics.fetch(cleanTitle(track.title), primaryArtist(track.artist), durationMs, track.album)
-            }
-        if (timed != null) {
-            Log.i(TAG, "\"${track.title}\": word-timed, ${timed.size} lines")
-            return LyricsState.Loaded(timed, isSynced = true).also {
-                cache[key] = it
-                cachedSeconds[key] = seconds
-            }
-        }
         val stored = withContext(Dispatchers.IO) { readStored(track) }
-        if (stored != null && stored.isSynced) {
-            cache[key] = stored
-            cachedSeconds[key] = seconds
-            return stored
-        }
         return try {
-            val found = withContext(Dispatchers.IO) { lookup(track, durationMs) }
-            if (found == null || found.lines.isEmpty()) {
-                Log.i(TAG, "\"${track.title}\": nothing found (looked up with ${seconds}s)")
-                stored ?: LyricsState.NotAvailable("No lyrics found for this track")
-            } else {
-                Log.i(
-                    TAG,
-                    "\"${track.title}\": ${if (found.isSynced) "synced" else "PLAIN (not synced)"}, ${found.lines.size} lines (looked up with ${seconds}s)",
+            val found =
+                LyricsEngine.find(
+                    LyricsQuery(
+                        track = track,
+                        title = cleanTitle(track.title),
+                        rawTitle = track.title,
+                        artist =
+                            track.artist
+                                .replace(featuringNoise, "")
+                                .removeSuffix(" - Topic")
+                                .trim()
+                                .ifBlank { track.artist },
+                        lead = primaryArtist(track.artist.removeSuffix(" - Topic")),
+                        album = track.album,
+                        durationMs = durationMs,
+                    ),
                 )
-                LyricsState.Loaded(found.lines, found.isSynced, found.raw).also {
-                    cache[key] = it
+            when {
+                found == null -> {
+                    Log.i(TAG, "\"${track.title}\": nothing found in any source (looked up with ${seconds}s)")
+                    stored ?: LyricsState.NotAvailable("No lyrics found for this track")
+                }
+
+                stored != null && stored.isSynced && found.tier < LyricsTier.Word -> {
+                    cache[key] = stored
                     cachedSeconds[key] = seconds
+                    stored
+                }
+
+                else -> {
+                    Log.i(TAG, "\"${track.title}\": ${found.tier} from ${found.source}, ${found.lines.size} lines (looked up with ${seconds}s)")
+                    LyricsState.Loaded(found.lines, isSynced = found.tier != LyricsTier.Plain, raw = found.toRaw()).also {
+                        cache[key] = it
+                        cachedSeconds[key] = seconds
+                    }
                 }
             }
         } catch (e: CancellationException) {
@@ -267,7 +274,7 @@ object LyricsRepository {
 
     private val artistSplit = Regex("""\s*(?:,|;|/|&|\band\b|\bx\b|\bwith\b|\bfeat\.?|\bft\.?|\bfeaturing\b)\s*""", RegexOption.IGNORE_CASE)
 
-    private fun primaryArtist(artist: String) = artist.split(artistSplit).firstOrNull { it.isNotBlank() }?.trim() ?: artist
+    internal fun primaryArtist(artist: String) = artist.split(artistSplit).firstOrNull { it.isNotBlank() }?.trim() ?: artist
 
     private fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
@@ -287,7 +294,7 @@ object LyricsRepository {
         return titleOk && (artistOk || durationOk)
     }
 
-    private fun lookup(
+    internal fun lookup(
         track: Track,
         durationMs: Long,
     ): FetchedLyrics? {
@@ -401,7 +408,7 @@ object LyricsRepository {
         return plain?.let { FetchedLyrics(parsePlainLyrics(it), isSynced = false, raw = it) }
     }
 
-    private fun cleanTitle(title: String) =
+    internal fun cleanTitle(title: String) =
         title.replace('\u2019', '\'').replace(bracketNoise, "").replace(dashNoise, "").trim().ifBlank {
             title
         }
@@ -449,7 +456,7 @@ object LyricsRepository {
         return (min.toLong() * 60 + sec.toLong()) * 1000 + fracMs
     }
 
-    private fun parseLrc(lrcText: String): List<LyricsLine> {
+    internal fun parseLrc(lrcText: String): List<LyricsLine> {
         val raw = mutableListOf<Pair<Long, String>>()
         lrcText.lines().forEach { line ->
             val lead = lineStampsRegex.find(line) ?: return@forEach
@@ -532,7 +539,7 @@ object LyricsRepository {
         }
     }
 
-    private fun parsePlainLyrics(plainText: String): List<LyricsLine> =
+    internal fun parsePlainLyrics(plainText: String): List<LyricsLine> =
         plainText
             .lines()
             .filter { it.isNotBlank() }
