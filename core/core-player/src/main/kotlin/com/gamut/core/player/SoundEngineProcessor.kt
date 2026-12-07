@@ -26,7 +26,11 @@ class SoundParams(
     val crossfeed: Float = 0f,
     val width: Float = 1f,
     val spatial: Float = 0f,
+    val original: Boolean = false,
 )
+
+internal fun SoundParams.copyWithoutSpatial() =
+    SoundParams(bands, autoHeadroom, limiter, dither, crossfeed, width, spatial = 0f, original = original)
 
 @UnstableApi
 internal class SoundEngineProcessor : BaseAudioProcessor() {
@@ -62,6 +66,9 @@ internal class SoundEngineProcessor : BaseAudioProcessor() {
     private val z2r = DoubleArray(MAX_BANDS)
 
     private var pre = 1.0
+
+    private var preNow = 1.0
+    private var preEase = 0.0
     private var widthOn = false
     private var width = 1.0
 
@@ -178,8 +185,9 @@ internal class SoundEngineProcessor : BaseAudioProcessor() {
         out: ByteBuffer,
     ) {
         val stereo = channels == 2
-        var l = inL * pre
-        var r = inR * pre
+        preNow += (pre - preNow) * preEase
+        var l = inL * preNow
+        var r = inR * preNow
 
         for (j in 0 until eqBands) {
             val i = order[j]
@@ -326,6 +334,14 @@ internal class SoundEngineProcessor : BaseAudioProcessor() {
         xfOn = channels == 2 && xfB > 0.001 && !spatialOn
         xfAlpha = 1.0 - exp(-2.0 * PI * XF_FC * scale / rate)
 
+        if (p.original) {
+            pre = 10.0.pow((loudnessDb() + headroomDb).coerceIn(-MATCH_MAX_CUT_DB, MATCH_MAX_BOOST_DB) / 20.0)
+            eqBands = 0
+            widthOn = false
+            spatialOn = false
+            xfOn = false
+        }
+
         limiterOn = p.limiter
         val modifies = eqBands > 0 || widthOn || xfOn || spatialOn || pre != 1.0
         ditherOn = p.dither && modifies
@@ -391,27 +407,44 @@ internal class SoundEngineProcessor : BaseAudioProcessor() {
         a2[i] = c[5] / c[3]
     }
 
+    private fun loudnessDb(): Double {
+        if (eqBands == 0) return 0.0
+        val fMin = 40.0
+        val fMax = minOf(16_000.0, rate * 0.45)
+        val n = 192
+        var sum = 0.0
+        for (k in 0 until n) {
+            val f = fMin * (fMax / fMin).pow(k.toDouble() / (n - 1))
+            sum += 10.0.pow(responseDb(f) / 10.0)
+        }
+        return 10.0 * log10(sum / n)
+    }
+
+    private fun responseDb(f: Double): Double {
+        val w = 2.0 * PI * f / rate
+        val c1 = cos(w)
+        val c2 = cos(2.0 * w)
+        var db = 0.0
+        for (j in 0 until eqBands) {
+            val i = order[j]
+            val num =
+                b0[i] * b0[i] + b1[i] * b1[i] + b2[i] * b2[i] +
+                    2.0 * (b0[i] * b1[i] + b1[i] * b2[i]) * c1 + 2.0 * b0[i] * b2[i] * c2
+            val den =
+                1.0 + a1[i] * a1[i] + a2[i] * a2[i] +
+                    2.0 * (a1[i] + a1[i] * a2[i]) * c1 + 2.0 * a2[i] * c2
+            db += 10.0 * log10(max(num / den, 1e-30))
+        }
+        return db
+    }
+
     private fun peakResponseDb(): Double {
         var peak = -200.0
         val fMin = 10.0
         val fMax = rate * 0.49
         val n = 384
         for (k in 0 until n) {
-            val f = fMin * (fMax / fMin).pow(k.toDouble() / (n - 1))
-            val w = 2.0 * PI * f / rate
-            val c1 = cos(w)
-            val c2 = cos(2.0 * w)
-            var db = 0.0
-            for (j in 0 until eqBands) {
-                val i = order[j]
-                val num =
-                    b0[i] * b0[i] + b1[i] * b1[i] + b2[i] * b2[i] +
-                        2.0 * (b0[i] * b1[i] + b1[i] * b2[i]) * c1 + 2.0 * b0[i] * b2[i] * c2
-                val den =
-                    1.0 + a1[i] * a1[i] + a2[i] * a2[i] +
-                        2.0 * (a1[i] + a1[i] * a2[i]) * c1 + 2.0 * a2[i] * c2
-                db += 10.0 * log10(max(num / den, 1e-30))
-            }
+            val db = responseDb(fMin * (fMax / fMin).pow(k.toDouble() / (n - 1)))
             if (db > peak) peak = db
         }
         return peak
@@ -424,6 +457,7 @@ internal class SoundEngineProcessor : BaseAudioProcessor() {
         pk = DoubleArray(laSize)
         atk = exp(-6.9 / laSize)
         rel = exp(-1.0 / (rate * RELEASE_SEC))
+        preEase = 1.0 - exp(-1.0 / (rate * PRE_EASE_SEC))
         xfDelay = max(1, (rate * XF_DELAY_SEC).roundToInt())
         xdL = DoubleArray(xfDelay + 1)
         xdR = DoubleArray(xfDelay + 1)
@@ -444,6 +478,7 @@ internal class SoundEngineProcessor : BaseAudioProcessor() {
         xw = 0
         winMax = 0.0
         gain = 1.0
+        preNow = pre
         lpL = 0.0
         lpR = 0.0
         spatial.clear()
@@ -470,5 +505,8 @@ internal class SoundEngineProcessor : BaseAudioProcessor() {
         const val XF_FC = 500.0
         const val XF_DELAY_SEC = 0.00015
         const val TINY = 1e-25
+        const val PRE_EASE_SEC = 0.030
+        const val MATCH_MAX_CUT_DB = 12.0
+        const val MATCH_MAX_BOOST_DB = 6.0
     }
 }

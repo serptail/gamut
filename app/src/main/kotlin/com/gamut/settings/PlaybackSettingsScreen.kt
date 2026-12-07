@@ -1,6 +1,7 @@
 package com.gamut.settings
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.ArrowCounterClockwise
@@ -37,12 +39,16 @@ import com.adamglin.phosphoricons.regular.SpeakerSimpleSlash
 import com.adamglin.phosphoricons.regular.Timer
 import com.adamglin.phosphoricons.regular.WaveSine
 import com.gamut.core.designsystem.ink
+import com.gamut.core.model.PlaybackState
+import com.gamut.core.model.RepeatMode
 import com.gamut.core.player.AudioPipelineInfo
 import com.gamut.core.player.BandType
 import com.gamut.core.player.BitPerfectStatus
 import com.gamut.core.player.Crossfeed
 import com.gamut.core.player.EqBand
+import com.gamut.core.player.MusicPlayer
 import com.gamut.core.player.PlaybackSettings
+import com.gamut.core.player.SoundCheck
 import com.gamut.core.player.SoundSettings
 import com.gamut.core.player.SpatialMode
 import com.gamut.core.player.StreamQuality
@@ -57,6 +63,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -68,10 +75,38 @@ class PlaybackSettingsViewModel
     constructor(
         val settings: PlaybackSettings,
         val lossless: LosslessSettings,
-        @ApplicationContext context: Context,
+        val player: MusicPlayer,
+        @ApplicationContext private val context: Context,
     ) : ViewModel() {
         val sound: SoundSettings = SoundSettings.get(context)
         val spatialEngine: SpatialEngineSettings = SpatialEngineSettings.get(context)
+
+        private var savedRepeat: RepeatMode? = null
+
+        fun startSoundCheck() {
+            viewModelScope.launch {
+                val file = SoundCheck.file(context)
+                if (savedRepeat == null) savedRepeat = player.repeatMode.value
+                player.setRepeatMode(RepeatMode.ONE)
+                player.play(SoundCheck.track, Uri.fromFile(file).toString())
+            }
+        }
+
+        fun restoreRepeat() {
+            val mode = savedRepeat ?: return
+            savedRepeat = null
+            player.setRepeatMode(mode)
+        }
+
+        fun leaveSoundCheck() {
+            sound.setHearOriginal(false)
+            val playing = player.playbackState.value
+            val track = (playing as? PlaybackState.Playing)?.track ?: (playing as? PlaybackState.Paused)?.track
+            if (SoundCheck.isSample(track)) player.pause()
+            restoreRepeat()
+        }
+
+        override fun onCleared() = leaveSoundCheck()
     }
 
 private enum class PlaybackDialog {
@@ -160,7 +195,16 @@ fun PlaybackSettingsScreen(
     val llOutput by LosslessOutput.state.collectAsState()
     val customSources = ll.sources.filter { it.kind != SourceKind.JIOSAAVN }
 
-    GamutPage(title = "", onBack = onBack, nowPlaying = nowPlaying) {
+    GamutPage(
+        title = "",
+        onBack = onBack,
+        nowPlaying = {
+            Column {
+                SoundCheckBar(vm)
+                nowPlaying()
+            }
+        },
+    ) {
         Text(
             "Playback & Audio",
             style = MaterialTheme.typography.headlineLarge,

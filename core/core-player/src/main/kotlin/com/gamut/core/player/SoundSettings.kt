@@ -62,6 +62,13 @@ class SoundSettings private constructor(
     private val _state = MutableStateFlow(load())
     val state: StateFlow<State> = _state.asStateFlow()
 
+    private val _hearOriginal = MutableStateFlow(false)
+    val hearOriginal: StateFlow<Boolean> = _hearOriginal.asStateFlow()
+
+    fun setHearOriginal(on: Boolean) {
+        _hearOriginal.value = on
+    }
+
     @Synchronized
     private fun edit(transform: (State) -> State) {
         val next = transform(_state.value)
@@ -204,7 +211,7 @@ class SoundSettings private constructor(
     }
 }
 
-fun SoundSettings.State.toParams() =
+fun SoundSettings.State.toParams(original: Boolean = false) =
     SoundParams(
         bands = if (eqEnabled) bands else emptyList(),
         autoHeadroom = autoHeadroom,
@@ -213,4 +220,5 @@ fun SoundSettings.State.toParams() =
         crossfeed = crossfeed.amount,
         width = widthPercent / 100f,
         spatial = spatial.amount,
+        original = original,
     )

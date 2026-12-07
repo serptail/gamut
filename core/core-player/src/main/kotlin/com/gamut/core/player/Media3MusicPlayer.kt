@@ -76,6 +76,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -279,7 +280,7 @@ class Media3MusicPlayer
                 )
                 applyMod(slot, ModController.state.value.settings)
                 applyPlaybackSettings(slot, settings.state.value)
-                engine.params = sound.state.value.toParams()
+                engine.params = sound.state.value.toParams(sound.hearOriginal.value)
                 publishDsp()
             }
         }
@@ -388,6 +389,12 @@ class Media3MusicPlayer
                 }
             }
             scope.launch {
+                sound.hearOriginal.drop(1).collect {
+                    applySound(sound.state.value)
+                    publishDsp()
+                }
+            }
+            scope.launch {
                 spatialEngine.engine.collect {
                     applySound(sound.state.value)
                     publishDsp()
@@ -396,10 +403,10 @@ class Media3MusicPlayer
         }
 
         private fun applySound(st: SoundSettings.State) {
-            val base = st.toParams()
-            val sim = spatialEngine.engine.value == SpatialEngine.ATMOS_SIM && st.spatial != SpatialMode.OFF
-            val params =
-                if (sim) SoundParams(base.bands, base.autoHeadroom, base.limiter, base.dither, base.crossfeed, base.width, 0f) else base
+            val original = sound.hearOriginal.value
+            val base = st.toParams(original)
+            val sim = spatialEngine.engine.value == SpatialEngine.ATMOS_SIM && st.spatial != SpatialMode.OFF && !original
+            val params = if (sim) base.copyWithoutSpatial() else base
             allSlots().forEach {
                 it.engine.params = params
                 it.atmos.enabled = sim && !bitPerfect
@@ -664,11 +671,13 @@ class Media3MusicPlayer
         private fun writeQueue() {
             val queue = queueFlow.value
             if (currentTrack == null || queue.tracks.isEmpty()) return
+            if (SoundCheck.isSample(currentTrack)) return
             sessionStore.saveQueue(queue.tracks, queue.currentIndex, shuffle.value, repeat.value)
         }
 
         private fun persistPosition(force: Boolean = false) {
             val track = currentTrack ?: return
+            if (SoundCheck.isSample(track)) return
             val now = SystemClock.elapsedRealtime()
             if (!force && now - lastPositionSaveMs < POSITION_SAVE_INTERVAL_MS) return
             lastPositionSaveMs = now
@@ -908,7 +917,8 @@ class Media3MusicPlayer
             crossfadeMs = if (s.bitPerfect) 0 else s.crossfadeMs
             slot.mod.bypass = s.bitPerfect
             slot.engine.bypass = s.bitPerfect
-            slot.atmos.enabled = !s.bitPerfect && spatialEngine.engine.value == SpatialEngine.ATMOS_SIM && sound.state.value.spatial != SpatialMode.OFF
+            slot.atmos.enabled = !s.bitPerfect && spatialEngine.engine.value == SpatialEngine.ATMOS_SIM && sound.state.value.spatial != SpatialMode.OFF &&
+                !sound.hearOriginal.value
             router.applyDevice(slot.exo, s.bitPerfectMode == BitPerfectMode.USB_ANDROID)
             slot.exo.setSkipSilenceEnabled(s.skipSilence)
             slot.exo.setHandleAudioBecomingNoisy(s.pauseOnUnplug)
