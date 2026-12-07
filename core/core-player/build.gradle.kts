@@ -26,6 +26,7 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.hilt.android)
+    implementation(libs.kotlinx.serialization.json)
     api(libs.androidx.media3.session)
     ksp(libs.hilt.compiler)
     testImplementation("junit:junit:4.13.2")

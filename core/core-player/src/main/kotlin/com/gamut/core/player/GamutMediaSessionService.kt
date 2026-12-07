@@ -1,6 +1,8 @@
 package com.gamut.core.player
 
+import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.Service
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -93,6 +95,7 @@ class GamutMediaSessionService : MediaLibraryService() {
             )
         }
         session = builder.build()
+        player.warmSession()
         scope.launch { observeButtons() }
         scope.launch { observeLibraryChanges() }
         scope.launch { preloadArtwork() }
@@ -394,6 +397,14 @@ class GamutMediaSessionService : MediaLibraryService() {
             isForPlayback: Boolean,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
             future {
+                val remembered = if (isForPlayback) player.prepareResume() else player.resumeTarget()
+                if (remembered != null) {
+                    return@future MediaSession.MediaItemsWithStartPosition(
+                        listOf(songItem(remembered.track.isrc, remembered.track)),
+                        0,
+                        remembered.positionMs,
+                    )
+                }
                 val queue = browseTree.resumption()
                 if (queue == null || queue.tracks.isEmpty()) throw UnsupportedOperationException("nothing to resume")
                 val index = queue.startIndex.coerceIn(0, queue.tracks.lastIndex)
@@ -579,11 +590,17 @@ class GamutMediaSessionService : MediaLibraryService() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val player = session?.player
-        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+        player.saveSessionNow()
+        val sessionPlayer = session?.player
+        val playing = sessionPlayer != null && sessionPlayer.mediaItemCount > 0 && sessionPlayer.playWhenReady
+        if (playing || player.keepForeground) return
+        stopForeground(Service.STOP_FOREGROUND_REMOVE)
+        getSystemService(NotificationManager::class.java)?.cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
+        stopSelf()
     }
 
     override fun onDestroy() {
+        player.saveSessionNow()
         player.onSessionPlayerChanged = null
         scope.cancel()
         session?.release()
