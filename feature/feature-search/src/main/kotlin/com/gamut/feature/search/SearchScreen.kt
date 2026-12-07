@@ -139,7 +139,7 @@ import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.collectIsPulsedAsState
 import com.gamut.core.designsystem.focusRing
 import com.gamut.core.designsystem.ink
-import com.gamut.core.designsystem.isWideLayout
+import com.gamut.core.designsystem.isLargeWideLayout
 import com.gamut.core.designsystem.wideGutter
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.rememberArtistTap
@@ -330,7 +330,7 @@ fun SearchScreen(
                 }
             }
 
-        val wide = isWideLayout()
+        val wide = isLargeWideLayout()
         val gutter = if (wide) wideGutter() else adaptiveGutter()
         val tabsHeight =
             if (wide) 0.dp else GamutBottomBarTabsHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()

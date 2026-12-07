@@ -80,6 +80,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -116,6 +117,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Bold
 import com.adamglin.phosphoricons.Fill
+import com.adamglin.phosphoricons.bold.ArrowCircleDown
 import com.adamglin.phosphoricons.bold.ArrowLeft
 import com.adamglin.phosphoricons.bold.BoxArrowDown
 import com.adamglin.phosphoricons.bold.DotsThreeVertical
@@ -124,6 +126,7 @@ import com.adamglin.phosphoricons.bold.Shuffle
 import com.adamglin.phosphoricons.bold.VinylRecord
 import com.adamglin.phosphoricons.bold.X
 import com.adamglin.phosphoricons.fill.Archive
+import com.adamglin.phosphoricons.fill.CheckCircle
 import com.adamglin.phosphoricons.fill.Play
 import com.gamut.core.designsystem.ArtistLine
 import com.gamut.core.designsystem.ArtistPickerSheet
@@ -146,6 +149,7 @@ import com.gamut.core.designsystem.splitArtists
 import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.core.model.Track
 import com.gamut.feature.resolver.DownloadState
+import com.gamut.feature.resolver.formatSpeed
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import com.gamut.core.designsystem.WideHero
@@ -154,6 +158,11 @@ import com.gamut.core.designsystem.HeroPillButton
 import com.gamut.core.designsystem.wideEdgeMargin
 import com.gamut.core.designsystem.onMenuKey
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 
 private val HeaderCoverShape = RoundedCornerShape(20.dp)
 private val PillShape = RoundedCornerShape(50)
@@ -229,6 +238,8 @@ fun PlaylistScreen(
     var searchOpen by remember { mutableStateOf(false) }
     val searchFocus = remember { FocusRequester() }
     val searching = query.isNotBlank()
+    var offlineOnly by rememberSaveable { mutableStateOf(false) }
+    val filtering = searching || offlineOnly
 
     val streamed = remember(songs) { songs.filter { !it.isLocal } }
     val streamedIsrcs = remember(streamed) { streamed.map { it.isrc }.distinct() }
@@ -242,14 +253,17 @@ fun PlaylistScreen(
     val streamedDownloaded = remember(streamedIsrcs, downloadStates) { streamedIsrcs.count { downloadStates[it] == DownloadState.Done } }
 
     val visible: List<Listed> =
-        remember(songs, query) {
+        remember(songs, query, offlineOnly, states) {
             val q = query.trim().lowercase()
             songs.withIndex().filter { (_, t) ->
-                q.isEmpty() || t.title.lowercase().contains(q) || t.artist.lowercase().contains(q) ||
-                    t.album
-                        .orEmpty()
-                        .lowercase()
-                        .contains(q)
+                (!offlineOnly || states[t.isrc] == DownloadState.Done) &&
+                    (
+                        q.isEmpty() || t.title.lowercase().contains(q) || t.artist.lowercase().contains(q) ||
+                            t.album
+                                .orEmpty()
+                                .lowercase()
+                                .contains(q)
+                    )
             }
         }
 
@@ -298,9 +312,10 @@ fun PlaylistScreen(
         }
     }
 
-    BackHandler(enabled = searchOpen || searching) {
+    BackHandler(enabled = searchOpen || searching || offlineOnly) {
         query = ""
         searchOpen = false
+        offlineOnly = false
         focus.clearFocus()
     }
     LaunchedEffect(searchOpen) {
@@ -314,7 +329,7 @@ fun PlaylistScreen(
         val artHeight = maxWidth
         val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TopBarHeight
         val showArt = immersive && !wide && songs.isNotEmpty() && !vinylCoverUrl.isNullOrBlank()
-        if (showArt && !searching) ImmersiveBackdrop(vinylCoverUrl.orEmpty(), artHeight, listState)
+        if (showArt && !filtering) ImmersiveBackdrop(vinylCoverUrl.orEmpty(), artHeight, listState)
         Column(Modifier.fillMaxSize().statusBarsPadding().then(if (searchFocused) Modifier.imePadding() else Modifier)) {
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 TopIcon(PhosphorIcons.Bold.ArrowLeft, "Back", onArt = showArt, onClick = onBack)
@@ -331,6 +346,10 @@ fun PlaylistScreen(
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
+                if (songs.isNotEmpty()) {
+                    OfflineChip(active = offlineOnly, compact = searchOpen, onArt = showArt) { offlineOnly = !offlineOnly }
+                    Spacer(Modifier.width(4.dp))
+                }
                 if (songs.isNotEmpty() || searchOpen) {
                     if (searchOpen) {
                         TopIcon(PhosphorIcons.Bold.X, "Close search", onArt = showArt) {
@@ -346,14 +365,20 @@ fun PlaylistScreen(
             val vinyl = style == PlaylistStyle.Vinyl
             val headerStatus =
                 when (downloadUi.status) {
-                    PlaylistDownloadStatus.Active -> "Downloading ${minOf(
-                        downloadUi.done + 1,
-                        downloadUi.total,
-                    )} of ${downloadUi.total}"
+                    PlaylistDownloadStatus.Active ->
+                        buildString {
+                            append("Downloading ${minOf(downloadUi.done + 1, downloadUi.total)} of ${downloadUi.total}")
+                            if (downloadUi.bytesPerSec > 0) append(" \u00B7 ${formatSpeed(downloadUi.bytesPerSec)}")
+                        }
 
                     PlaylistDownloadStatus.Done -> null
 
-                    PlaylistDownloadStatus.Idle -> if (downloadedCount > 0) "$downloadedCount of ${isrcs.size} downloaded" else null
+                    PlaylistDownloadStatus.Idle ->
+                        when {
+                            downloadUi.failed > 0 -> "${downloadUi.failed} couldn\u2019t download \u00B7 tap to retry"
+                            downloadedCount > 0 -> "$downloadedCount of ${isrcs.size} downloaded"
+                            else -> null
+                        }
                 }
             val artistCount = songs.flatMap { splitArtists(it.artist) }.distinctBy { it.lowercase() }.size
             val headerSlot: @Composable () -> Unit = {
@@ -522,7 +547,7 @@ fun PlaylistScreen(
                     }
                 }
 
-            val threads = albumThreads(if (searching) emptyList() else groupedEntries, folds, nowPlayingIsrc, accent)
+            val threads = albumThreads(if (filtering) emptyList() else groupedEntries, folds, nowPlayingIsrc, accent)
             val threadX = if (vinyl) VinylRailX else if (immersive) ImmersiveRailX else ClassicRailX
             val threadFromY =
                 if (vinyl) {
@@ -533,10 +558,10 @@ fun PlaylistScreen(
                     8.dp + ClassicCover + 4.dp
                 }
             val listBody: LazyListScope.(Boolean) -> Unit = { showHeader ->
-                if (showHeader && !searching) {
+                if (showHeader && !filtering) {
                     item(key = "header") { headerSlot() }
                 }
-                if (importSummary != null && !searching) {
+                if (importSummary != null && !filtering) {
                     item(key = "import-summary") {
                         ImportSummaryCard(
                             summary = importSummary,
@@ -555,10 +580,23 @@ fun PlaylistScreen(
                             onButton = onAddSongs,
                         )
                     }
-                } else if (searching && visible.isEmpty()) {
+                } else if (offlineOnly && !searching && visible.isNotEmpty()) {
+                    item(key = "offline-note") {
+                        Text(
+                            "${plural(visible.size, "downloaded song")} \u00B7 available offline",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ink(0.6f),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                        )
+                    }
+                } else if (filtering && visible.isEmpty()) {
                     item(key = "no-match") {
                         Text(
-                            "No songs match \u201C${query.trim()}\u201D",
+                            if (searching) {
+                                "No ${if (offlineOnly) "downloaded " else ""}songs match \u201C${query.trim()}\u201D"
+                            } else {
+                                "No downloaded songs yet. Download this playlist to listen offline."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = ink(0.6f),
                             textAlign = TextAlign.Center,
@@ -566,7 +604,7 @@ fun PlaylistScreen(
                         )
                     }
                 }
-                val shown = if (searching) flatEntries(visible) else groupedEntries
+                val shown = if (filtering) flatEntries(visible) else groupedEntries
                 val rowCount = shown.sumOf { e -> if (e is ListEntry.Album && folds.isOpen(e.id)) 1 + e.items.size else 1 }
                 var rowPos = 0
                 shown.forEach { entry ->
@@ -626,8 +664,8 @@ fun PlaylistScreen(
                 local = menuTrack.isLocal,
                 onDownload = { downloads.download(listOf(menuTrack)) },
                 onRemoveDownload = { downloads.remove(listOf(menuTrack.isrc)) },
-                canMoveUp = !searching && canMoveTrack(rows, i, -1),
-                canMoveDown = !searching && canMoveTrack(rows, i, 1),
+                canMoveUp = !filtering && canMoveTrack(rows, i, -1),
+                canMoveDown = !filtering && canMoveTrack(rows, i, 1),
                 onPlay = { onTrackSelected(menuTrack) },
                 onToggleFavorite = { onToggleFavorite(menuTrack) },
                 onGoToArtist = { if (splitArtists(menuTrack.artist).size > 1) artistPickTrack = menuTrack else onTrackArtist(menuTrack) },
@@ -647,7 +685,7 @@ fun PlaylistScreen(
                 removeLabel = "Remove from playlist",
                 canMoveUp = canMoveAlbum(rows, menuAlbum.id, -1),
                 canMoveDown = canMoveAlbum(rows, menuAlbum.id, 1),
-                showMove = !searching && playlist != null,
+                showMove = !filtering && playlist != null,
                 pendingDownloads = menuAlbum.tracks.count { !it.isLocal && downloadStates[it.isrc] != DownloadState.Done },
                 onPlay = { onPlay(menuAlbum.tracks) },
                 onShuffle = { onShuffle(menuAlbum.tracks) },
@@ -891,6 +929,53 @@ fun PlaylistScreen(
 }
 
 @Composable
+private fun OfflineChip(
+    active: Boolean,
+    compact: Boolean,
+    onArt: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(50)
+    val onFill = LocalCoverPalette.current.base
+    val bg =
+        when {
+            active -> if (onArt) Color.White else ink()
+            onArt -> Color.Black.copy(alpha = 0.35f)
+            else -> ink(0.08f)
+        }
+    val fg =
+        when {
+            active -> if (onArt) Color.Black else onFill
+            onArt -> Color.White
+            else -> ink(0.85f)
+        }
+    Row(
+        Modifier
+            .height(36.dp)
+            .pressScale(onClick = onClick, scaleDown = 0.95f, focusCorner = 18.dp)
+            .clip(shape)
+            .background(bg)
+            .semantics {
+                contentDescription = if (active) "Showing offline songs only" else "Show offline songs only"
+                role = Role.Switch
+                selected = active
+            }.padding(horizontal = if (compact) 9.dp else 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (active) PhosphorIcons.Fill.CheckCircle else PhosphorIcons.Bold.ArrowCircleDown,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(18.dp),
+        )
+        if (!compact) {
+            Spacer(Modifier.width(6.dp))
+            Text("Offline", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+        }
+    }
+}
+
+@Composable
 private fun TopIcon(
     icon: ImageVector,
     description: String,
@@ -998,51 +1083,69 @@ private fun PlaylistHeader(
         }
         Text(
             title,
-            style = MaterialTheme.typography.displayMedium,
+            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
             color = ink(),
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 24.dp).padding(top = 24.dp),
+            modifier = Modifier.padding(horizontal = 24.dp).padding(top = 22.dp),
         )
         Text(
-            if (songCount == 0) "Empty" else "${plural(songCount, "song")} \u00B7 ${plural(artistCount, "artist")}",
+            when {
+                songCount == 0 -> "Empty"
+                offline -> "${plural(songCount, "song")} \u00B7 ${plural(artistCount, "artist")} \u00B7 Available offline"
+                else -> "${plural(songCount, "song")} \u00B7 ${plural(artistCount, "artist")}"
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = ink(0.6f),
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = 6.dp),
         )
         if (statusLine != null) {
-            Text(statusLine, style = MaterialTheme.typography.bodyMedium, color = ink(0.6f), modifier = Modifier.padding(top = 2.dp))
+            Text(
+                statusLine,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (downloadUi.status == PlaylistDownloadStatus.Active) MaterialTheme.colorScheme.primary else ink(0.6f),
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
         if (tags.isNotEmpty()) TagsRow(tags, Modifier.padding(horizontal = 24.dp).padding(top = 14.dp))
-        if (offline) AvailableOfflineLine(Modifier.padding(top = if (tags.isNotEmpty()) 10.dp else 8.dp))
         if (songCount > 0 || onMore != null) {
-            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (songCount > 0) {
-                    ActionPill("Play", PhosphorIcons.Fill.Play, filled = true, onClick = onPlay)
-                    Spacer(Modifier.width(10.dp))
-                    ActionPill("Shuffle", PhosphorIcons.Bold.Shuffle, filled = false, onClick = onShuffle)
-                }
-                Spacer(Modifier.weight(1f))
+            val onFill = LocalCoverPalette.current.base
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 20.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (songCount > 0) {
                     DownloadButton(
                         downloadUi,
                         onDownload,
-                        size = 40.dp,
-                        glyphSize = 22.dp,
-                        idleIcon = PhosphorIcons.Bold.BoxArrowDown,
-                        doneIcon = PhosphorIcons.Fill.Archive,
+                        size = 44.dp,
+                        glyphSize = 26.dp,
+                        accent = MaterialTheme.colorScheme.primary,
+                        idleIcon = PhosphorIcons.Bold.ArrowCircleDown,
+                        doneIcon = PhosphorIcons.Fill.CheckCircle,
                     )
                 }
                 if (onMore != null) {
-                    Box(Modifier.size(40.dp).pressScale(onClick = onMore), contentAlignment = Alignment.Center) {
-                        Icon(PhosphorIcons.Bold.DotsThreeVertical, "Playlist options", tint = ink(0.85f), modifier = Modifier.size(20.dp))
+                    Box(Modifier.size(44.dp).pressScale(onClick = onMore), contentAlignment = Alignment.Center) {
+                        Icon(PhosphorIcons.Bold.DotsThreeVertical, "Playlist options", tint = ink(0.85f), modifier = Modifier.size(22.dp))
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                if (songCount > 0) {
+                    Box(Modifier.size(44.dp).pressScale(onClick = onShuffle), contentAlignment = Alignment.Center) {
+                        Icon(PhosphorIcons.Bold.Shuffle, "Shuffle", tint = ink(0.85f), modifier = Modifier.size(24.dp))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(ink())
+                            .pressScale(onClick = onPlay, scaleDown = 0.94f, focusCorner = 28.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(PhosphorIcons.Fill.Play, "Play", tint = onFill, modifier = Modifier.size(24.dp))
                     }
                 }
             }
-        }
-        if (songCount > 0) {
-            PlaylistDownloadPanel(downloadUi, Modifier.padding(horizontal = 20.dp).padding(top = 14.dp))
         }
     }
 }
@@ -1125,9 +1228,6 @@ private fun WidePlaylistHero(
                     }
                 }
             }
-        }
-        if (songCount > 0) {
-            PlaylistDownloadPanel(downloadUi, Modifier.padding(top = 14.dp).fillMaxWidth(0.6f))
         }
     }
 }
@@ -1219,9 +1319,8 @@ private fun PlaylistTrackRow(
                     modifier = m,
                 )
             }
-            DownloadProgressLine(downloadState, Modifier.padding(top = 5.dp))
         }
-        TrackDownloadButton(downloadState, onDownload = onDownload, onCancel = onCancelDownload, onDone = onMore, glyph = 20.dp)
+        TrackDownloadStatus(downloadState, onCancel = onCancelDownload, onRetry = onDownload, onDone = onMore, accent = accent)
         Box(Modifier.size(40.dp).pressScale(onClick = onMore), contentAlignment = Alignment.Center) {
             Icon(PhosphorIcons.Bold.DotsThreeVertical, "More options", tint = ink(0.7f), modifier = Modifier.size(20.dp))
         }
@@ -1381,9 +1480,6 @@ private fun VinylHeader(
                 }
             }
         }
-        if (songCount > 0) {
-            PlaylistDownloadPanel(downloadUi, Modifier.padding(horizontal = 20.dp).padding(top = 14.dp))
-        }
     }
 }
 
@@ -1499,7 +1595,6 @@ private fun VinylTrackRow(
                         modifier = m,
                     )
                 }
-                DownloadProgressLine(downloadState, Modifier.padding(top = 4.dp))
             }
             if (track.durationMs > 0) {
                 Text(
@@ -1509,7 +1604,7 @@ private fun VinylTrackRow(
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
-            TrackDownloadButton(downloadState, onDownload = onDownload, onCancel = onCancelDownload, onDone = onMore, glyph = 20.dp)
+            TrackDownloadStatus(downloadState, onCancel = onCancelDownload, onRetry = onDownload, onDone = onMore, accent = accent)
             Box(Modifier.size(40.dp).pressScale(onClick = onMore), contentAlignment = Alignment.Center) {
                 Icon(PhosphorIcons.Bold.DotsThreeVertical, "More options", tint = ink(0.5f), modifier = Modifier.size(20.dp))
             }
@@ -1638,9 +1733,6 @@ private fun ImmersiveHeader(
                 }
             }
         }
-        if (songCount > 0) {
-            PlaylistDownloadPanel(downloadUi, Modifier.padding(horizontal = 20.dp).padding(top = 14.dp))
-        }
     }
 }
 
@@ -1713,9 +1805,8 @@ private fun ImmersiveTrackRow(
                         modifier = m,
                     )
                 }
-                DownloadProgressLine(downloadState, Modifier.padding(top = 4.dp))
             }
-            TrackDownloadButton(downloadState, onDownload = onDownload, onCancel = onCancelDownload, onDone = onMore, glyph = 20.dp)
+            TrackDownloadStatus(downloadState, onCancel = onCancelDownload, onRetry = onDownload, onDone = onMore, accent = accent)
             Box(Modifier.size(40.dp).pressScale(onClick = onMore), contentAlignment = Alignment.Center) {
                 Icon(PhosphorIcons.Bold.DotsThreeVertical, "More options", tint = ink(0.5f), modifier = Modifier.size(20.dp))
             }
@@ -1913,12 +2004,11 @@ private fun AlbumChildTrailing(
     actions: SongActions,
     moreTint: Float,
 ) {
-    TrackDownloadButton(
+    TrackDownloadStatus(
         actions.downloadState,
-        onDownload = actions.onDownload,
         onCancel = actions.onCancelDownload,
+        onRetry = actions.onDownload,
         onDone = actions.onMore,
-        glyph = 20.dp,
     )
     Box(Modifier.size(40.dp).pressScale(onClick = actions.onMore), contentAlignment = Alignment.Center) {
         Icon(PhosphorIcons.Bold.DotsThreeVertical, "More options", tint = ink(moreTint), modifier = Modifier.size(20.dp))
@@ -1986,7 +2076,6 @@ private fun ClassicAlbumChild(
                 playing = playing,
                 accent = accent,
                 onArtist = actions.onArtist,
-                belowTitle = { DownloadProgressLine(actions.downloadState, Modifier.padding(top = 4.dp)) },
                 trailing = { AlbumChildTrailing(actions, 0.7f) },
             )
         }
@@ -2101,7 +2190,6 @@ private fun VinylAlbumChild(
                     playing = playing,
                     accent = accent,
                     onArtist = actions.onArtist,
-                    belowTitle = { DownloadProgressLine(actions.downloadState, Modifier.padding(top = 4.dp)) },
                     trailing = { AlbumChildTrailing(actions, 0.5f) },
                 )
             }
@@ -2180,7 +2268,6 @@ private fun ImmersiveAlbumChild(
                     playing = playing,
                     accent = accent,
                     onArtist = actions.onArtist,
-                    belowTitle = { DownloadProgressLine(actions.downloadState, Modifier.padding(top = 4.dp)) },
                     trailing = { AlbumChildTrailing(actions, 0.5f) },
                 )
             }

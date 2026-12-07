@@ -42,7 +42,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import com.gamut.core.designsystem.navRailWidth
-import com.gamut.core.designsystem.isWideLayout
+import com.gamut.core.designsystem.isLargeWideLayout
 import com.gamut.core.designsystem.GamutNavRail
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -1505,7 +1505,7 @@ private fun HomeTabs(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(0.dp) }
-    val rail = isWideLayout()
+    val rail = isLargeWideLayout()
     var widthPx by remember { mutableFloatStateOf(1f) }
     val palette = LocalCoverPalette.current
     val shownTab by remember { derivedStateOf { if (position.value > 0.5f) 1 else 0 } }

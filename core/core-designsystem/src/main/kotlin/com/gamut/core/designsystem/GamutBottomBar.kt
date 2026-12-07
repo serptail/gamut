@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -138,19 +140,28 @@ private fun NavRailItem(item: BottomBarItem) {
     val shape = RoundedCornerShape(22.dp)
     Column(
         Modifier
-            .size(width = if (tv) 100.dp else 72.dp, height = if (tv) 84.dp else 64.dp)
+            .widthIn(min = if (tv) 100.dp else 64.dp, max = navRailWidth() - 8.dp)
+            .heightIn(min = if (tv) 84.dp else 60.dp)
             .clip(shape)
             .background(pill)
             .pressScale(onClick = { item.onClick?.invoke() }, scaleDown = 0.94f, haptics = item.onClick != null, focusCorner = 22.dp)
             .semantics {
                 selected = item.selected
                 role = Role.Tab
-            },
+            }.padding(horizontal = 8.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(item.icon, null, tint = tint, modifier = Modifier.size(if (tv) 30.dp else 24.dp))
         Spacer(Modifier.height(4.dp))
-        Text(item.label, color = tint, style = MaterialTheme.typography.labelMedium, fontSize = if (tv) 13.sp else 11.sp)
+        Text(
+            item.label,
+            color = tint,
+            style = MaterialTheme.typography.labelMedium,
+            fontSize = if (tv) 13.sp else 11.sp,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

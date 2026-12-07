@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -175,7 +176,6 @@ fun DownloadButton(
                 scaleX = press
                 scaleY = press
             }.clip(PillShape)
-            .then(if (active) Modifier.background(tint.copy(alpha = 0.12f)) else Modifier)
             .semantics { contentDescription = label }
             .focusRing(PillShape)
             .clickable(
@@ -187,12 +187,6 @@ fun DownloadButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        if (active) {
-            val shown by animateFloatAsState(ui.progress.coerceIn(0.03f, 1f), tween(300), label = "playlistFill")
-            Box(Modifier.matchParentSize()) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(shown).background(accent.copy(alpha = 0.26f)))
-            }
-        }
         Crossfade(ui.status, animationSpec = tween(200), label = "downloadStatus") { status ->
             when (status) {
                 PlaylistDownloadStatus.Idle -> {
@@ -207,21 +201,27 @@ fun DownloadButton(
                 }
 
                 PlaylistDownloadStatus.Active -> {
+                    val shown by animateFloatAsState(ui.progress.coerceIn(0f, 1f), tween(300), label = "playlistRing")
                     Row(
-                        Modifier.padding(horizontal = 14.dp),
+                        Modifier.padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            "${ui.done}/${ui.total}",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = accent,
-                            maxLines = 1,
-                        )
+                        if (ui.progress > 0f) {
+                            CircularProgressIndicator(
+                                progress = { shown },
+                                modifier = Modifier.size(glyphSize - 4.dp),
+                                color = accent,
+                                trackColor = tint.copy(alpha = 0.15f),
+                                strokeWidth = 2.5.dp,
+                            )
+                        } else {
+                            CircularProgressIndicator(modifier = Modifier.size(glyphSize - 4.dp), color = accent, strokeWidth = 2.5.dp)
+                        }
                         Text(
                             "${ui.percent}%",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = accent.copy(alpha = 0.7f),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = accent,
                             maxLines = 1,
                         )
                     }
@@ -361,6 +361,64 @@ fun TrackDownloadButton(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun TrackDownloadStatus(
+    state: DownloadState?,
+    onCancel: () -> Unit,
+    onRetry: () -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    accent: Color = ink(),
+) {
+    if (state == null) return
+    val description =
+        when (state) {
+            DownloadState.Queued -> "Waiting to download. Tap to cancel"
+            is DownloadState.Active -> "Downloading, ${(state.progress.coerceIn(0f, 1f) * 100).toInt()} percent. Tap to cancel"
+            DownloadState.Done -> "Downloaded"
+            is DownloadState.Failed -> "Download failed. Tap to retry"
+        }
+    Box(
+        modifier
+            .size(32.dp)
+            .semantics { contentDescription = description }
+            .pressScale(
+                onClick =
+                    when (state) {
+                        DownloadState.Done -> onDone
+                        is DownloadState.Failed -> onRetry
+                        else -> onCancel
+                    },
+                scaleDown = 0.9f,
+                haptics = false,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (state) {
+            DownloadState.Queued -> Box(Modifier.size(9.dp).border(1.5.dp, ink(0.35f), CircleShape))
+
+            is DownloadState.Active -> {
+                val shown by animateFloatAsState(state.progress.coerceIn(0f, 1f), tween(250), label = "trackRing")
+                if (state.stage == DownloadStage.Downloading && state.progress > 0f) {
+                    CircularProgressIndicator(
+                        progress = { shown },
+                        modifier = Modifier.size(18.dp),
+                        color = accent,
+                        trackColor = ink(0.12f),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = accent, strokeWidth = 2.dp)
+                }
+            }
+
+            DownloadState.Done -> Icon(PhosphorIcons.Fill.CheckCircle, null, tint = ink(0.4f), modifier = Modifier.size(15.dp))
+
+            is DownloadState.Failed -> Icon(PhosphorIcons.Bold.ArrowCircleDown, null, tint = FailureColor, modifier = Modifier.size(19.dp))
         }
     }
 }

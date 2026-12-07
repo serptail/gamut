@@ -24,3 +24,6 @@ fun adaptiveGutter(maxWidth: Dp = AdaptiveLayout.ContentMaxWidth): Dp {
 
 @Composable
 fun isWideLayout(): Boolean = LocalConfiguration.current.screenWidthDp.dp >= AdaptiveLayout.WideBreakpoint
+
+@Composable
+fun isLargeWideLayout(): Boolean = isWideLayout() && isLargeScreen()

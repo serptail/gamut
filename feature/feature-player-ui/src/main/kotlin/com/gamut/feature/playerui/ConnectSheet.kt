@@ -10,21 +10,7 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.provider.Settings
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +18,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -45,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -55,22 +39,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.GamutSheet
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.NowPlayingBars
-import com.gamut.core.designsystem.SheetBadge
-import com.gamut.core.designsystem.SheetPrimaryButton
-import com.gamut.core.designsystem.SheetSectionLabel
 import com.gamut.core.designsystem.TablerIcons
+import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.sheetContent
 
@@ -86,15 +65,8 @@ data class OutputDevice(
 
 private enum class Route { Off, Ready, Connected }
 
-private fun mix(
-    from: Float,
-    to: Float,
-    t: Float,
-): Float = from + (to - from) * t
-
-private val DeviceShape = RoundedCornerShape(24.dp)
-private val HeroHeight = 176.dp
-private val HeroDisc = 76.dp
+private val RowShape = RoundedCornerShape(16.dp)
+private val PillShape = RoundedCornerShape(50)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,202 +80,193 @@ fun ConnectSheet(
     val devices = rememberOutputDevices()
     val connectedBt = devices.firstOrNull { it.isBluetooth }
     val active = devices.firstOrNull { it.isActive }
+    val others = devices.filter { it.id != active?.id }
     val route =
         when {
             !btOn -> Route.Off
             connectedBt != null -> Route.Connected
             else -> Route.Ready
         }
+    val openBluetoothSettings = {
+        val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
+        Unit
+    }
 
     GamutSheet(onDismiss = onDismiss, scrollable = true) {
-        Column(Modifier.sheetContent(), horizontalAlignment = Alignment.CenterHorizontally) {
-            RouteHero(route)
-            Spacer(Modifier.height(6.dp))
+        Column(Modifier.sheetContent()) {
             Text(
-                if (isPlaying) "NOW PLAYING ON" else "OUTPUT",
-                style = MaterialTheme.typography.labelSmall,
-                letterSpacing = 1.sp,
-                color = ink(0.5f),
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                active?.name ?: "No output",
-                style = MaterialTheme.typography.headlineSmall,
+                "Connect to a device",
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = ink(),
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 12.dp),
+                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
             )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                when (route) {
-                    Route.Connected -> "Connected over Bluetooth"
-                    Route.Off -> "Bluetooth is off"
-                    Route.Ready -> "Bluetooth is on, nothing connected"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = ink(0.6f),
-                textAlign = TextAlign.Center,
-            )
-
-            if (devices.isNotEmpty()) {
-                Spacer(Modifier.height(22.dp))
-                SheetSectionLabel("Play on", Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    devices.forEach { d -> key(d.id) { DeviceTile(d, isPlaying) } }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Android picks the output for you. Connect a device and sound moves to it.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ink(0.45f),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
-            }
-
             Spacer(Modifier.height(18.dp))
-            SheetPrimaryButton(
-                text = if (route == Route.Off) "Turn on Bluetooth" else "Find Bluetooth devices",
+
+            SectionTitle("Current device")
+            if (active != null) {
+                CurrentDevice(active, isPlaying)
+            } else {
+                Text(
+                    "No output",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = ink(0.6f),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                )
+            }
+
+            if (route == Route.Off) {
+                Spacer(Modifier.height(8.dp))
+                BluetoothOffRow(onTurnOn = openBluetoothSettings)
+            }
+
+            if (others.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                SectionTitle("Other devices")
+                Column(Modifier.fillMaxWidth().animateContentSize()) {
+                    others.forEach { d -> key(d.id) { DeviceRow(d) } }
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+            OutlinedAction(
+                text = if (route == Route.Off) "Turn on Bluetooth" else "Connect a Bluetooth device",
                 icon = if (route == Route.Off) TablerIcons.BluetoothOff else TablerIcons.Bluetooth,
-                onClick = {
-                    val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    runCatching { context.startActivity(intent) }
-                },
+                onClick = openBluetoothSettings,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Android picks the output for you. Connect a device and sound moves to it.",
+                style = MaterialTheme.typography.bodySmall,
+                color = ink(0.45f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             )
         }
     }
 }
 
 @Composable
-private fun RouteHero(route: Route) {
-    val icon: ImageVector =
-        when (route) {
-            Route.Off -> TablerIcons.BluetoothOff
-            Route.Ready -> TablerIcons.Bluetooth
-            Route.Connected -> TablerIcons.BluetoothConnected
-        }
-    Box(Modifier.fillMaxWidth().height(HeroHeight), contentAlignment = Alignment.Center) {
-        RouteRings(route, Modifier.fillMaxSize())
-        Box(
-            Modifier.size(HeroDisc),
-            contentAlignment = Alignment.Center,
-        ) {
-            AnimatedContent(
-                targetState = icon,
-                transitionSpec = {
-                    (fadeIn(tween(260, delayMillis = 90)) + scaleIn(tween(260, delayMillis = 90), initialScale = 0.82f))
-                        .togetherWith(fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.82f))
-                },
-                label = "hero-icon",
-            ) { shown ->
-                Icon(
-                    shown,
-                    contentDescription = null,
-                    tint = ink(if (route == Route.Off) 0.55f else 1f),
-                    modifier = Modifier.size(34.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RouteRings(
-    route: Route,
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    val animate = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f }
-    val inkColor = ink()
-    val accent = LocalCoverPalette.current.accent
-    val tint by animateColorAsState(if (route == Route.Connected) accent else inkColor, tween(500), label = "ring-tint")
-    val strength by animateFloatAsState(
-        when (route) {
-            Route.Connected -> 1f
-            Route.Ready -> 0.55f
-            Route.Off -> 0f
-        },
-        tween(500),
-        label = "ring-strength",
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = ink(0.6f),
+        modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
     )
-    val phaseState: State<Float> =
-        if (animate) {
-            rememberInfiniteTransition(label = "connect-rings").animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(if (route == Route.Connected) 3600 else 5400, easing = LinearEasing)),
-                label = "ring-phase",
-            )
-        } else {
-            remember { mutableStateOf(0.3f) }
-        }
-
-    Canvas(modifier) {
-        val phase = phaseState.value
-        val minR = HeroDisc.toPx() / 2f + 1.dp.toPx()
-        val maxR = size.height / 2f
-        if (strength > 0.01f) {
-            for (i in 0..2) {
-                val p = (phase + i / 3f) % 1f
-                val travel = 1f - (1f - p) * (1f - p)
-                val alpha = smooth(p / 0.14f) * (1f - smooth(p)) * 0.6f * strength
-                drawCircle(
-                    tint.copy(alpha = alpha.coerceIn(0f, 1f)),
-                    radius = mix(minR, maxR, travel),
-                    center = center,
-                    style = Stroke(mix(1.75f, 1f, p).dp.toPx()),
-                )
-            }
-        }
-    }
-}
-
-private fun smooth(x: Float): Float {
-    val t = x.coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
 }
 
 @Composable
-private fun DeviceTile(
+private fun CurrentDevice(
     d: OutputDevice,
     isPlaying: Boolean,
 ) {
-    val fill by animateColorAsState(ink(if (d.isActive) 0.12f else 0.05f), tween(GamutMotion.CONTENT_MS), label = "device-fill")
-    val edge by animateColorAsState(if (d.isActive) ink(0.22f) else Color.Transparent, tween(GamutMotion.CONTENT_MS), label = "device-edge")
+    val accent = LocalCoverPalette.current.accent
     Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(DeviceShape)
-            .background(fill)
-            .border(1.dp, edge, DeviceShape)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SheetBadge(d.kind.icon(), size = 40.dp, tint = ink(if (d.isActive) 1f else 0.7f))
-        Spacer(Modifier.width(12.dp))
+        Icon(d.kind.icon(), contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                d.name,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                d.kind.label() + if (isPlaying) " \u00B7 Playing" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = ink(0.6f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (isPlaying) {
+            Spacer(Modifier.width(12.dp))
+            NowPlayingBars(color = accent)
+        }
+    }
+}
+
+@Composable
+private fun DeviceRow(d: OutputDevice) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(d.kind.icon(), contentDescription = null, tint = ink(0.75f), modifier = Modifier.size(28.dp))
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 d.name,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (d.isActive) FontWeight.SemiBold else FontWeight.Medium,
-                color = ink(if (d.isActive) 1f else 0.85f),
+                fontWeight = FontWeight.Medium,
+                color = ink(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(d.kind.label(), style = MaterialTheme.typography.bodySmall, color = ink(0.55f), maxLines = 1)
         }
-        if (d.isActive) {
-            Spacer(Modifier.width(10.dp))
-            if (isPlaying) {
-                NowPlayingBars(color = ink())
-            } else {
-                Icon(TablerIcons.Check, contentDescription = null, tint = ink(0.8f), modifier = Modifier.size(20.dp))
-            }
+    }
+}
+
+@Composable
+private fun BluetoothOffRow(onTurnOn: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RowShape)
+            .background(ink(0.06f))
+            .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(TablerIcons.BluetoothOff, contentDescription = null, tint = ink(0.7f), modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Bluetooth is off", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = ink())
+            Text("Turn it on to use headphones and speakers", style = MaterialTheme.typography.bodySmall, color = ink(0.55f))
         }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            "Turn on",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = LocalCoverPalette.current.base,
+            modifier =
+                Modifier
+                    .clip(PillShape)
+                    .background(ink())
+                    .bounceClickable(focusShape = PillShape, onClick = onTurnOn)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun OutlinedAction(
+    text: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(PillShape)
+            .border(1.dp, ink(0.28f), PillShape)
+            .bounceClickable(focusShape = PillShape, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = ink(), modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink())
     }
 }
 

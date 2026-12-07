@@ -1,6 +1,5 @@
 package com.gamut.onboarding.importer
 
-import com.gamut.core.designsystem.SheetCardShape
 import com.gamut.core.designsystem.SheetPrimaryButton
 import com.gamut.core.designsystem.TablerIcons
 import android.net.Uri
@@ -153,9 +152,17 @@ private fun SourceMark(
     modifier: Modifier = Modifier,
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(icon), contentDescription = null, tint = ink(0.92f), modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = ink(), maxLines = 1)
+        Icon(painterResource(icon), contentDescription = null, tint = ink(), modifier = Modifier.size(34.dp))
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text("Import from", style = MaterialTheme.typography.labelMedium, color = ink(0.5f), maxLines = 1)
+            Text(
+                name,
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                color = ink(),
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -176,6 +183,7 @@ private fun LinkImportSheet(
     val clipboard = LocalClipboardManager.current
     var text by rememberSaveable { mutableStateOf("") }
     val count = remember(text) { countLinks(text) }
+    val ready = count > 0 && !busy
 
     CappedModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -192,12 +200,16 @@ private fun LinkImportSheet(
                 .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) { logo() }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
+            Text(hint, style = MaterialTheme.typography.bodyMedium, color = ink(0.6f))
+            Spacer(Modifier.height(18.dp))
             LinkField(text, onChange = { text = it }, placeholder = placeholder)
-            Spacer(Modifier.height(8.dp))
-            Text(hint, style = MaterialTheme.typography.bodySmall, color = ink(0.5f))
-            Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (ready) {
+                    Icon(TablerIcons.Check, contentDescription = null, tint = LocalCoverPalette.current.accent, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                }
                 Text(
                     when {
                         busy -> "Another import is running"
@@ -205,12 +217,18 @@ private fun LinkImportSheet(
                         count == 1 -> "1 link ready"
                         else -> "$count links ready"
                     },
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = ink(if (count > 0 && !busy) 0.95f else 0.5f),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = ink(if (ready) 1f else 0.5f),
                     modifier = Modifier.weight(1f),
                 )
-                Pill("Paste") {
-                    clipboard.getText()?.text?.let { pasted -> text = if (text.isBlank()) pasted else text + "\n" + pasted }
+                if (text.isBlank()) {
+                    Pill("Paste") {
+                        clipboard.getText()?.text?.let { pasted -> text = pasted }
+                    }
+                } else {
+                    Pill("Add another") {
+                        clipboard.getText()?.text?.let { pasted -> text = text.trimEnd() + "\n" + pasted }
+                    }
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -218,10 +236,10 @@ private fun LinkImportSheet(
                 text = if (count > 1) "Import $count links" else "Import",
                 onClick = { onImport(text) },
                 icon = TablerIcons.PackageImport,
-                enabled = count > 0 && !busy,
+                enabled = ready,
             )
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { footer() }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally)) { footer() }
         }
     }
 }
@@ -232,27 +250,45 @@ private fun LinkField(
     onChange: (String) -> Unit,
     placeholder: String,
 ) {
-    val shape = SheetCardShape
-    Box(
+    val shape = RoundedCornerShape(22.dp)
+    Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 104.dp)
+            .heightIn(min = 96.dp)
             .clip(shape)
             .background(ink(0.08f))
-            .padding(16.dp),
+            .padding(start = 16.dp, end = 6.dp, top = 16.dp, bottom = 16.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        if (value.isEmpty()) {
-            Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = ink(0.35f))
+        Icon(TablerIcons.Link, contentDescription = null, tint = ink(0.5f), modifier = Modifier.padding(top = 1.dp).size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) {
+                Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = ink(0.35f), maxLines = 1)
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink()),
+                cursorBrush = SolidColor(ink()),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Default),
+                maxLines = 5,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
-        BasicTextField(
-            value = value,
-            onValueChange = onChange,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink()),
-            cursorBrush = SolidColor(ink()),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Default),
-            maxLines = 5,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        if (value.isNotEmpty()) {
+            Icon(
+                TablerIcons.Close,
+                contentDescription = "Clear",
+                tint = ink(0.6f),
+                modifier =
+                    Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .bounceClickable(onClick = { onChange("") }, focusShape = CircleShape)
+                        .padding(6.dp),
+            )
+        }
     }
 }
 
