@@ -415,9 +415,9 @@ fun AppearanceScreen(
                 onSelect = { v -> vm.setAlbumStyle(v) },
                 hint =
                     when (albumStyle) {
-                        AlbumStyle.Classic -> "A large cover with the title beside a play button, and songs as flat rows."
-                        AlbumStyle.Soft -> "A centered cover over a faint glow of its colours, Play and Shuffle pills, and songs in one rounded block."
-                        AlbumStyle.Full -> "The cover fills the top edge to edge and melts into the page, with the title written over it."
+                        AlbumStyle.Classic -> "A large cover, the title and a small facts line beside round controls, and songs as flat rows."
+                        AlbumStyle.Soft -> "A centered cover over a faint glow of its colours, one soft capsule of controls, and songs in one rounded block."
+                        AlbumStyle.Full -> "The cover fills the top edge to edge and melts into the page, with the title written over it and round controls below."
                     },
             )
             GroupedDivider()
@@ -434,9 +434,9 @@ fun AppearanceScreen(
                 onSelect = { v -> vm.setArtistStyle(v) },
                 hint =
                     when (artistStyle) {
-                        ArtistStyle.Classic -> "A round portrait with the name on top and tabs down the side."
-                        ArtistStyle.Full -> "The portrait fills the top edge to edge and melts into the page, with tab chips under it."
-                        ArtistStyle.Showcase -> "A compact header, then the albums as big swipeable covers with the songs below."
+                        ArtistStyle.Classic -> "A round portrait beside the name, round play controls, and tabs down the side."
+                        ArtistStyle.Full -> "A huge round portrait that fades into the page with the name at its bottom, round controls, and quiet tabs under it."
+                        ArtistStyle.Showcase -> "A centred header with one capsule of controls, then a carousel of big album covers and a numbered song table, each with Show all."
                     },
             )
             GroupedDivider()

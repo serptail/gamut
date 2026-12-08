@@ -1,5 +1,6 @@
 package com.gamut.feature.search
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,9 +53,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -72,7 +76,11 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Bold
 import com.adamglin.phosphoricons.Fill
 import com.adamglin.phosphoricons.bold.ArrowLeft
+import com.adamglin.phosphoricons.bold.ArrowRight
+import com.adamglin.phosphoricons.bold.Check
 import com.adamglin.phosphoricons.bold.DotsThreeVertical
+import com.adamglin.phosphoricons.bold.Plus
+import com.adamglin.phosphoricons.bold.Shuffle
 import com.adamglin.phosphoricons.fill.Play
 import com.gamut.core.designsystem.ArtPlaceholder
 import com.gamut.core.designsystem.ArtistLine
@@ -90,7 +98,6 @@ import com.gamut.core.designsystem.VerticalTabs
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.fadeEdges
 import com.gamut.core.designsystem.focusRing
-import com.gamut.core.designsystem.glass
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.isWideLayout
 import com.gamut.core.designsystem.pressScale
@@ -238,15 +245,16 @@ fun ArtistScreen(
                             Column(Modifier.weight(0.62f).padding(start = 12.dp)) { repeat(4) { TrackRowSkeleton() } }
                         }
                     } else {
-                        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
                             Spacer(Modifier.height(78.dp))
-                            Box(
-                                Modifier
-                                    .fillMaxWidth(0.7f)
-                                    .aspectRatio(1f)
-                                    .clip(CircleShape)
-                                    .shimmer(),
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(112.dp).clip(CircleShape).shimmer())
+                                Column(Modifier.padding(start = 18.dp)) {
+                                    Box(Modifier.width(160.dp).height(22.dp).clip(RoundedCornerShape(6.dp)).shimmer())
+                                    Spacer(Modifier.height(10.dp))
+                                    Box(Modifier.width(96.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).shimmer())
+                                }
+                            }
                             Spacer(Modifier.height(28.dp))
                             repeat(4) { TrackRowSkeleton() }
                         }
@@ -282,12 +290,19 @@ fun ArtistScreen(
         val accent = MaterialTheme.colorScheme.primary
         var selectedTab by androidx.compose.runtime.saveable
             .rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+        val playAll: () -> Unit = { value.popular.firstOrNull()?.let { playFrom(it, value.popular) } }
+        val shuffleAll: () -> Unit = {
+            val pool = value.songs.ifEmpty { value.popular }.shuffled()
+            pool.firstOrNull()?.let { playFrom(it, pool) }
+        }
         if (style == ArtistStyle.Full) {
             FullArtistPage(
                 artist = value,
                 tabs = tabs,
                 selectedTab = selectedTab,
                 onTab = { selectedTab = it },
+                onPlay = playAll,
+                onShuffle = shuffleAll,
                 wide = wide,
                 onBack = onBack,
                 onTrack = playFrom,
@@ -303,6 +318,8 @@ fun ArtistScreen(
         } else if (style == ArtistStyle.Showcase) {
             ShowcaseArtistPage(
                 artist = value,
+                onPlay = playAll,
+                onShuffle = shuffleAll,
                 wide = wide,
                 onBack = onBack,
                 onTrack = playFrom,
@@ -324,15 +341,14 @@ fun ArtistScreen(
                     Box(Modifier.size(44.dp).pressScale(onClick = onBack), contentAlignment = Alignment.Center) {
                         Icon(PhosphorIcons.Bold.ArrowLeft, "Back", tint = ink(), modifier = Modifier.size(22.dp))
                     }
-                    if (!wide || selectedTab != 0) {
+                    if (selectedTab != 0) {
                         Text(
                             value.name,
-                            style = MaterialTheme.typography.displayMedium,
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = ink(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            textAlign = if (wide) TextAlign.Start else TextAlign.End,
-                            modifier = Modifier.weight(1f).padding(start = 12.dp),
+                            modifier = Modifier.weight(1f).padding(start = 8.dp),
                         )
                     }
                 }
@@ -356,8 +372,11 @@ fun ArtistScreen(
                                     onAlbum = onAlbumSelected,
                                     onArtist = onSimilarArtist,
                                     onViewAll = { selectedTab = 1 },
+                                    onViewAllAlbums = { selectedTab = 2 },
                                     following = following,
                                     onFollowClick = onFollowClick,
+                                    onPlay = playAll,
+                                    onShuffle = shuffleAll,
                                 )
                             }
 
@@ -428,8 +447,6 @@ fun ArtistScreen(
 }
 }
 
-private const val OVERVIEW_ALBUM_FRACTION = 0.8f
-
 @Composable
 private fun ArtistOverview(
     artist: ArtistDetails,
@@ -441,29 +458,12 @@ private fun ArtistOverview(
     onAlbum: (DiscoverItem) -> Unit,
     onArtist: (String) -> Unit,
     onViewAll: () -> Unit,
+    onViewAllAlbums: () -> Unit,
     following: Boolean,
     onFollowClick: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
 ) {
-    val portrait: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            SubcomposeAsyncImage(
-                model = artist.imageUrl,
-                contentDescription = artist.name,
-                modifier =
-                    Modifier
-                        .then(
-                            if (wide) Modifier.widthIn(max = 300.dp) else Modifier,
-                        ).fillMaxWidth(0.92f)
-                        .aspectRatio(1f)
-                        .clip(CircleShape)
-                        .thumbnailBorder(CircleShape),
-                contentScale = ContentScale.Crop,
-                loading = { ArtistPlaceholder() },
-                error = { ArtistPlaceholder() },
-            )
-            FollowButton(following, onFollowClick, Modifier.padding(top = 14.dp))
-        }
-    }
     if (wide) {
         LazyColumn(
             Modifier.fillMaxSize().fadeEdges(),
@@ -485,19 +485,81 @@ private fun ArtistOverview(
                     },
                 ) {
                     WideHeroTitle(artist.name)
-                    FollowButton(following, onFollowClick, Modifier.padding(top = 18.dp).autoFocusOnTv())
+                    ArtistMeta(artistMeta(artist), Modifier.padding(top = 6.dp))
+                    ArtistControls(
+                        hasSongs = artist.popular.isNotEmpty(),
+                        following = following,
+                        onFollowClick = onFollowClick,
+                        onPlay = onPlay,
+                        onShuffle = onShuffle,
+                        modifier = Modifier.padding(top = 18.dp),
+                        playModifier = Modifier.autoFocusOnTv(),
+                    )
                 }
             }
-            overviewBody(artist, true, onTrack, nowPlayingIsrc, accent, onMore, onAlbum, onArtist, onViewAll, endPad = 24.dp)
+            overviewBody(artist, true, onTrack, nowPlayingIsrc, accent, onMore, onAlbum, onArtist, onViewAll, onViewAllAlbums, endPad = 24.dp)
         }
     } else {
         LazyColumn(
             Modifier.fillMaxSize().fadeEdges(),
             contentPadding = PaddingValues(start = 12.dp, end = 24.dp, bottom = 24.dp),
         ) {
-            item { portrait() }
-            overviewBody(artist, false, onTrack, nowPlayingIsrc, accent, onMore, onAlbum, onArtist, onViewAll)
+            item(key = "header") {
+                ClassicArtistHeader(artist, following, onFollowClick, onPlay, onShuffle)
+            }
+            overviewBody(artist, false, onTrack, nowPlayingIsrc, accent, onMore, onAlbum, onArtist, onViewAll, onViewAllAlbums)
         }
+    }
+}
+
+@Composable
+private fun ClassicArtistHeader(
+    artist: ArtistDetails,
+    following: Boolean,
+    onFollowClick: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            SubcomposeAsyncImage(
+                model = artist.imageUrl,
+                contentDescription = artist.name,
+                modifier =
+                    Modifier
+                        .size(112.dp)
+                        .shadow(
+                            14.dp,
+                            CircleShape,
+                            clip = false,
+                            ambientColor = Color.Black.copy(alpha = 0.26f),
+                            spotColor = Color.Black.copy(alpha = 0.26f),
+                        ).clip(CircleShape)
+                        .thumbnailBorder(CircleShape),
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                loading = { ArtistPlaceholder() },
+                error = { ArtistPlaceholder() },
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    artist.name,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, lineHeight = 30.sp),
+                    color = ink(),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                ArtistMeta(artistMeta(artist), Modifier.padding(top = 8.dp))
+            }
+        }
+        ArtistControls(
+            hasSongs = artist.popular.isNotEmpty(),
+            following = following,
+            onFollowClick = onFollowClick,
+            onPlay = onPlay,
+            onShuffle = onShuffle,
+            modifier = Modifier.padding(top = 18.dp),
+        )
     }
 }
 
@@ -511,16 +573,16 @@ private fun LazyListScope.overviewBody(
     onAlbum: (DiscoverItem) -> Unit,
     onArtist: (String) -> Unit,
     onViewAll: () -> Unit,
+    onViewAllAlbums: () -> Unit,
     endPad: Dp = 0.dp,
 ) {
-    item {
-        Row(
-            Modifier.fillMaxWidth().padding(top = if (wide) 12.dp else 24.dp, bottom = 6.dp, end = endPad),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Popular songs", style = MaterialTheme.typography.titleLarge, color = ink(), modifier = Modifier.weight(1f))
-            Text("View all", color = ink(0.6f), modifier = Modifier.pressScale(onClick = onViewAll).padding(vertical = 6.dp))
-        }
+    item(key = "popular-header") {
+        SectionHeader(
+            "Popular",
+            Modifier.padding(top = 28.dp, bottom = 6.dp, end = endPad),
+            action = "View all",
+            onAction = onViewAll,
+        )
     }
     if (wide) {
         item(key = "popular") {
@@ -546,30 +608,26 @@ private fun LazyListScope.overviewBody(
             }
         }
     } else {
-        itemsIndexed(artist.popular.take(4), key = {
-            i,
-            t,
-            ->
-            "${t.isrc}-$i"
-        }) { _, t -> TrackLine(t, isPlaying = t.isrc == nowPlayingIsrc, accent = accent, onClick = onTrack, onMore = onMore) }
+        itemsIndexed(artist.popular.take(5), key = { i, t -> "${t.isrc}-$i" }) { _, t ->
+            TrackLine(t, isPlaying = t.isrc == nowPlayingIsrc, accent = accent, onClick = onTrack, onMore = onMore)
+        }
     }
-    item {
-        Text("Albums", style = MaterialTheme.typography.titleLarge, color = ink(), modifier = Modifier.padding(top = 24.dp, bottom = 12.dp))
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cardWidth = (maxWidth * OVERVIEW_ALBUM_FRACTION).let { if (wide) it.coerceAtMost(220.dp) else it }
+    if (artist.albums.isNotEmpty()) {
+        item(key = "albums") {
+            SectionHeader(
+                "Albums",
+                Modifier.padding(top = 28.dp, bottom = 12.dp, end = endPad),
+                action = "View all",
+                onAction = onViewAllAlbums,
+            )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(end = endPad)) {
-                items(artist.albums.take(6), key = { it.id }) { AlbumCard(it, onAlbum, Modifier.width(cardWidth)) }
+                items(artist.albums.take(8), key = { it.id }) { AlbumCard(it, onAlbum, Modifier.width(if (wide) 190.dp else 150.dp)) }
             }
         }
     }
     if (artist.similar.isNotEmpty()) {
         item(key = "similar") {
-            Text(
-                "Similar artists",
-                style = MaterialTheme.typography.titleLarge,
-                color = ink(),
-                modifier = Modifier.padding(top = 24.dp, bottom = 12.dp),
-            )
+            SectionHeader("Similar artists", Modifier.padding(top = 28.dp, bottom = 12.dp, end = endPad))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(end = endPad)) {
                 items(artist.similar, key = { it.id }) { SimilarArtistCard(it, onArtist) }
             }
@@ -677,59 +735,12 @@ private fun AlbumCard(
         Text(
             album.title,
             color = ink(),
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 8.dp),
         )
-        Text(album.subtitle, color = ink(0.6f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun TrackLine(
-    track: Track,
-    isPlaying: Boolean,
-    accent: Color,
-    onClick: (Track) -> Unit,
-    onMore: (Track) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier.fillMaxWidth().pressScale(onClick = { onClick(track) }, scaleDown = 0.98f).padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AsyncImage(
-            model = remember(track.albumArtUrl) { squareArtUrl(track.albumArtUrl, 200) },
-            contentDescription = null,
-            modifier = Modifier.size(54.dp).clip(RoundedCornerShape(8.dp)).background(ink(0.08f)).thumbnailBorder(RoundedCornerShape(8.dp)),
-            contentScale = ContentScale.Crop,
-        )
-        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isPlaying) NowPlayingBars(color = accent, modifier = Modifier.padding(end = 8.dp))
-                ExplicitMark(track.isExplicit, ink(0.6f))
-                Text(
-                    track.title,
-                    color = if (isPlaying) accent else ink(),
-                    style =
-                        MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = if (isPlaying) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-            }
-            Text(
-                track.album ?: track.artist,
-                color = ink(0.6f),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        TrackMoreButton { onMore(track) }
+        Text(album.subtitle, color = ink(0.55f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -801,6 +812,8 @@ private fun FullArtistPage(
     tabs: List<String>,
     selectedTab: Int,
     onTab: (Int) -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
     wide: Boolean,
     onBack: () -> Unit,
     onTrack: (Track, List<Track>) -> Unit,
@@ -813,16 +826,21 @@ private fun FullArtistPage(
     onFollowClick: () -> Unit,
     nowPlaying: @Composable () -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(selectedTab) {
+        if (listState.firstVisibleItemIndex >= 1) listState.scrollToItem(1)
+    }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
                 item(key = "hero") {
                     FullArtistHero(
                         artist = artist,
                         wide = wide,
                         following = following,
                         onFollowClick = onFollowClick,
-                        onPlay = { artist.popular.firstOrNull()?.let { onTrack(it, artist.popular) } },
+                        onPlay = onPlay,
+                        onShuffle = onShuffle,
                     )
                 }
                 item(key = "tabs") { FullArtistTabs(tabs, selectedTab, onTab) }
@@ -838,6 +856,7 @@ private fun FullArtistPage(
                             onAlbum = onAlbum,
                             onSimilarArtist = onSimilarArtist,
                             onViewAll = { onTab(1) },
+                            onViewAllAlbums = { onTab(2) },
                         )
                     }
 
@@ -858,17 +877,30 @@ private fun FullArtistPage(
                     }
                 }
             }
-            Box(
-                Modifier
-                    .statusBarsPadding()
-                    .padding(start = 10.dp, top = 8.dp)
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.32f))
-                    .pressScale(onClick = onBack, focusCorner = 999.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(PhosphorIcons.Bold.ArrowLeft, "Back", tint = Color.White, modifier = Modifier.size(22.dp))
+            if (wide) {
+                Box(
+                    Modifier
+                        .statusBarsPadding()
+                        .padding(start = 10.dp, top = 8.dp)
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.32f))
+                        .pressScale(onClick = onBack, focusCorner = 999.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(PhosphorIcons.Bold.ArrowLeft, "Back", tint = Color.White, modifier = Modifier.size(22.dp))
+                }
+            } else {
+                Box(
+                    Modifier
+                        .statusBarsPadding()
+                        .padding(start = 10.dp, top = 8.dp)
+                        .size(44.dp)
+                        .pressScale(onClick = onBack, focusCorner = 999.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(PhosphorIcons.Bold.ArrowLeft, "Back", tint = ink(), modifier = Modifier.size(22.dp))
+                }
             }
         }
         nowPlaying()
@@ -882,88 +914,85 @@ private fun FullArtistHero(
     following: Boolean,
     onFollowClick: () -> Unit,
     onPlay: () -> Unit,
+    onShuffle: () -> Unit,
 ) {
-    val palette = LocalCoverPalette.current
     Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().aspectRatio(if (wide) 1.8f else 0.95f).background(ink(0.08f))) {
-            SubcomposeAsyncImage(
-                model = artist.imageUrl,
-                contentDescription = artist.name,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
-                loading = { ArtistPlaceholder() },
-                error = { ArtistPlaceholder() },
-            )
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.28f), 0.22f to Color.Transparent),
-                ),
-            )
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(0.45f to Color.Transparent, 0.92f to palette.base.copy(alpha = 0.92f), 1f to palette.base),
-                ),
-            )
-            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = FullSide, end = FullSide, bottom = 4.dp)) {
-                Text(
-                    artist.name,
-                    style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-                    color = ink(),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (artist.albums.isNotEmpty()) {
-                    Text(
-                        if (artist.albums.size == 1) "1 album" else "${artist.albums.size} albums",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = ink(0.6f),
-                        modifier = Modifier.padding(top = 2.dp),
+        if (wide) {
+            Box(Modifier.fillMaxWidth().aspectRatio(1.8f)) {
+                Box(Modifier.fillMaxSize().meltIntoPage().background(ink(0.08f))) {
+                    SubcomposeAsyncImage(
+                        model = artist.imageUrl,
+                        contentDescription = artist.name,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        loading = { ArtistPlaceholder() },
+                        error = { ArtistPlaceholder() },
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.28f), 0.22f to Color.Transparent),
+                        ),
                     )
                 }
+                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = FullSide, end = FullSide, bottom = 4.dp)) {
+                    Text(
+                        artist.name,
+                        style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                        color = ink(),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    ArtistMeta(artistMeta(artist), Modifier.padding(top = 6.dp))
+                }
             }
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(start = FullSide, end = FullSide, top = 14.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (artist.popular.isNotEmpty()) {
-                Row(
-                    Modifier
-                        .pressScale(onClick = onPlay, scaleDown = 0.96f, focusCorner = 999.dp)
-                        .clip(CircleShape)
-                        .background(ink(0.95f))
-                        .padding(start = 20.dp, end = 26.dp, top = 12.dp, bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            ArtistControls(
+                hasSongs = artist.popular.isNotEmpty(),
+                following = following,
+                onFollowClick = onFollowClick,
+                onPlay = onPlay,
+                onShuffle = onShuffle,
+                modifier = Modifier.padding(start = FullSide, end = FullSide, top = 16.dp, bottom = 4.dp),
+                playSize = 56.dp,
+            )
+        } else {
+            Box(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 52.dp, start = 8.dp, end = 8.dp)) {
+                Box(Modifier.fillMaxWidth().aspectRatio(1f).meltIntoPage(from = 0.5f).clip(CircleShape).background(ink(0.08f))) {
+                    SubcomposeAsyncImage(
+                        model = artist.imageUrl,
+                        contentDescription = artist.name,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        loading = { ArtistPlaceholder() },
+                        error = { ArtistPlaceholder() },
+                    )
+                }
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(PhosphorIcons.Fill.Play, null, tint = palette.base, modifier = Modifier.size(18.dp))
                     Text(
-                        "Play",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.base,
-                        modifier = Modifier.padding(start = 8.dp),
+                        artist.name,
+                        style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                        color = ink(),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    ArtistMeta(artistMeta(artist), Modifier.padding(top = 6.dp), TextAlign.Center)
                 }
             }
-            Box(
-                Modifier
-                    .pressScale(onClick = onFollowClick, scaleDown = 0.96f)
-                    .then(
-                        if (following) {
-                            Modifier.clip(CircleShape).background(ink(0.12f)).border(1.dp, ink(0.35f), CircleShape)
-                        } else {
-                            Modifier.glass(CircleShape)
-                        },
-                    ).padding(horizontal = 24.dp, vertical = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    if (following) "Following" else "Follow",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = ink(),
-                )
-            }
+            ArtistControls(
+                hasSongs = artist.popular.isNotEmpty(),
+                following = following,
+                onFollowClick = onFollowClick,
+                onPlay = onPlay,
+                onShuffle = onShuffle,
+                modifier = Modifier.padding(start = FullSide, end = FullSide, top = 18.dp, bottom = 4.dp),
+                playSize = 56.dp,
+                centered = true,
+            )
         }
     }
 }
@@ -974,29 +1003,35 @@ private fun FullArtistTabs(
     selected: Int,
     onSelect: (Int) -> Unit,
 ) {
-    val palette = LocalCoverPalette.current
-    LazyRow(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        contentPadding = PaddingValues(horizontal = FullSide),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        itemsIndexed(tabs) { index, label ->
-            val isSelected = index == selected
-            Box(
-                Modifier
-                    .clip(CircleShape)
-                    .background(if (isSelected) ink(0.95f) else ink(0.08f))
-                    .pressScale(onClick = { onSelect(index) }, scaleDown = 0.96f, focusCorner = 999.dp)
-                    .padding(horizontal = 18.dp, vertical = 9.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    color = if (isSelected) palette.base else ink(0.75f),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                )
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        LazyRow(
+            Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = FullSide),
+            horizontalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            itemsIndexed(tabs) { index, label ->
+                val isSelected = index == selected
+                Column(
+                    Modifier.pressScale(onClick = { onSelect(index) }, scaleDown = 0.96f).padding(top = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        label,
+                        color = if (isSelected) ink() else ink(0.5f),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                    Box(
+                        Modifier
+                            .padding(top = 6.dp)
+                            .height(2.dp)
+                            .width(18.dp)
+                            .clip(CircleShape)
+                            .background(if (isSelected) ink() else Color.Transparent),
+                    )
+                }
             }
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(ink(0.08f)))
     }
 }
 
@@ -1010,15 +1045,10 @@ private fun LazyListScope.fullOverview(
     onAlbum: (DiscoverItem) -> Unit,
     onSimilarArtist: (String) -> Unit,
     onViewAll: () -> Unit,
+    onViewAllAlbums: () -> Unit,
 ) {
     item(key = "popular-header") {
-        Row(
-            Modifier.fillMaxWidth().padding(start = FullSide, end = FullSide, top = 8.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Popular", style = MaterialTheme.typography.titleLarge, color = ink(), modifier = Modifier.weight(1f))
-            Text("View all", color = ink(0.6f), modifier = Modifier.pressScale(onClick = onViewAll).padding(vertical = 6.dp))
-        }
+        SectionHeader("Popular", Modifier.padding(start = FullSide, end = FullSide, top = 20.dp, bottom = 4.dp))
     }
     itemsIndexed(artist.popular.take(5), key = { i, t -> "popular-${t.isrc}-$i" }) { _, t ->
         TrackLine(
@@ -1028,31 +1058,36 @@ private fun LazyListScope.fullOverview(
             onClick = onTrack,
             onMore = onMore,
             modifier = Modifier.padding(start = FullSide, end = 12.dp),
+            divider = true,
         )
+    }
+    if (artist.songs.size > 5 || !artist.songsLoaded) {
+        item(key = "popular-all") {
+            ShowAllButton(
+                if (artist.songsLoaded) "Show all ${artist.songs.size} songs" else "Show all songs",
+                onViewAll,
+                Modifier.padding(start = FullSide, end = FullSide, top = 12.dp),
+            )
+        }
     }
     if (artist.albums.isNotEmpty()) {
         item(key = "albums-header") {
-            Text(
-                "Albums",
-                style = MaterialTheme.typography.titleLarge,
-                color = ink(),
-                modifier = Modifier.padding(start = FullSide, top = 24.dp, bottom = 12.dp),
-            )
+            SectionHeader("Albums", Modifier.padding(start = FullSide, end = FullSide, top = 28.dp, bottom = 4.dp))
         }
-        item(key = "albums-row") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(horizontal = FullSide)) {
-                items(artist.albums.take(8), key = { it.id }) { AlbumCard(it, onAlbum, Modifier.width(if (wide) 190.dp else 150.dp)) }
+        fullAlbums(artist.albums.take(4), wide, onAlbum)
+        if (artist.albums.size > 4) {
+            item(key = "albums-all") {
+                ShowAllButton(
+                    "Show all ${artist.albums.size} albums",
+                    onViewAllAlbums,
+                    Modifier.padding(start = FullSide, end = FullSide, top = 12.dp),
+                )
             }
         }
     }
     if (artist.similar.isNotEmpty()) {
         item(key = "similar-header") {
-            Text(
-                "Similar artists",
-                style = MaterialTheme.typography.titleLarge,
-                color = ink(),
-                modifier = Modifier.padding(start = FullSide, top = 24.dp, bottom = 12.dp),
-            )
+            SectionHeader("Similar artists", Modifier.padding(start = FullSide, end = FullSide, top = 28.dp, bottom = 12.dp))
         }
         item(key = "similar-row") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(horizontal = FullSide)) {
@@ -1084,6 +1119,7 @@ private fun LazyListScope.fullTracks(
             onClick = onTrack,
             onMore = onMore,
             modifier = Modifier.padding(start = FullSide, end = 12.dp),
+            divider = true,
         )
     }
     if (loading) {
@@ -1119,6 +1155,7 @@ private fun LazyListScope.fullAlbums(
 }
 
 private const val SHOWCASE_COVER_FRACTION = 0.74f
+private const val SHOWCASE_ALBUM_CAROUSEL = 8
 private const val SHOWCASE_SONG_PREVIEW = 5
 
 @Composable
@@ -1134,15 +1171,17 @@ private fun ShowcaseArtistPage(
     onMore: (Track) -> Unit,
     following: Boolean,
     onFollowClick: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
     nowPlaying: @Composable () -> Unit,
 ) {
-    val palette = LocalCoverPalette.current
-    var showAll by androidx.compose.runtime.saveable
-        .rememberSaveable { mutableStateOf(false) }
-    val canExpand = artist.songs.size > SHOWCASE_SONG_PREVIEW
-    val songs = if (showAll && canExpand) artist.songs else artist.popular.take(SHOWCASE_SONG_PREVIEW)
-    val songsKey = if (showAll && canExpand) "all" else "top"
-    val sectionTitle = MaterialTheme.typography.titleLarge
+    var panel by androidx.compose.runtime.saveable
+        .rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    BackHandler(enabled = panel != 0) { panel = 0 }
+    val listState = rememberLazyListState()
+    LaunchedEffect(panel) { listState.scrollToItem(0) }
+    val songs = artist.popular.take(SHOWCASE_SONG_PREVIEW)
+    val latest = artist.latestSongs.take(3)
 
     Column(Modifier.fillMaxSize()) {
         Box(
@@ -1161,180 +1200,136 @@ private fun ShowcaseArtistPage(
         ) {
             LazyColumn(
                 Modifier.widthIn(max = 760.dp).fillMaxSize(),
+                state = listState,
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
-                item(key = "header") {
-                    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 64.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = FullSide),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SubcomposeAsyncImage(
-                                model = artist.imageUrl,
-                                contentDescription = artist.name,
-                                modifier = Modifier.size(84.dp).clip(CircleShape).thumbnailBorder(CircleShape),
-                                contentScale = ContentScale.Crop,
-                                alignment = Alignment.TopCenter,
-                                loading = { ArtistPlaceholder() },
-                                error = { ArtistPlaceholder() },
+                if (panel == 0) {
+                    item(key = "header") {
+                        ShowcaseHeader(artist, following, onFollowClick, onPlay, onShuffle, accent)
+                    }
+
+                    if (artist.albums.isNotEmpty()) {
+                        item(key = "albums-header") {
+                            SectionHeader(
+                                "Albums",
+                                Modifier.padding(start = FullSide, end = FullSide, top = 32.dp),
+                                action = if (artist.albums.size > 2) "Show all" else null,
+                                onAction = { panel = 2 },
                             )
-                            Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                                Text(
-                                    artist.name,
-                                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = ink(),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (artist.albums.isNotEmpty()) {
-                                    Text(
-                                        if (artist.albums.size == 1) "1 album" else "${artist.albums.size} albums",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = ink(0.6f),
-                                    )
-                                }
-                            }
                         }
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = FullSide, end = FullSide, top = 18.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (artist.popular.isNotEmpty()) {
-                                Row(
-                                    Modifier
-                                        .pressScale(onClick = { artist.popular.firstOrNull()?.let { onTrack(it, artist.popular) } }, scaleDown = 0.96f, focusCorner = 999.dp)
-                                        .clip(CircleShape)
-                                        .background(ink(0.95f))
-                                        .padding(start = 20.dp, end = 26.dp, top = 12.dp, bottom = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                        item(key = "albums-covers") {
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val cover = (maxWidth * SHOWCASE_COVER_FRACTION).coerceAtMost(300.dp)
+                                val coversState = rememberLazyListState()
+                                LazyRow(
+                                    state = coversState,
+                                    flingBehavior = rememberSnapFlingBehavior(coversState),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    contentPadding = PaddingValues(start = FullSide, end = FullSide, top = 14.dp, bottom = 14.dp),
                                 ) {
-                                    Icon(PhosphorIcons.Fill.Play, null, tint = palette.base, modifier = Modifier.size(18.dp))
-                                    Text(
-                                        "Play",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = palette.base,
-                                        modifier = Modifier.padding(start = 8.dp),
-                                    )
+                                    items(artist.albums.take(SHOWCASE_ALBUM_CAROUSEL), key = { it.id }) { BigAlbumCover(it, cover, onAlbum) }
                                 }
                             }
-                            Box(
-                                Modifier
-                                    .pressScale(onClick = onFollowClick, scaleDown = 0.96f)
-                                    .then(
-                                        if (following) {
-                                            Modifier.clip(CircleShape).background(ink(0.12f)).border(1.dp, ink(0.35f), CircleShape)
-                                        } else {
-                                            Modifier.glass(CircleShape)
-                                        },
-                                    ).padding(horizontal = 24.dp, vertical = 12.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    if (following) "Following" else "Follow",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    color = ink(),
-                                )
-                            }
                         }
                     }
-                }
 
-                if (artist.albums.isNotEmpty()) {
-                    item(key = "albums-header") {
-                        Text(
-                            "Albums",
-                            style = sectionTitle,
-                            color = ink(),
-                            modifier = Modifier.padding(start = FullSide, top = 28.dp),
-                        )
+                    item(key = "songs-header") {
+                        SectionHeader("Popular", Modifier.padding(start = FullSide, end = FullSide, top = 24.dp, bottom = 12.dp))
                     }
-                    item(key = "albums-covers") {
-                        BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            val cover = (maxWidth * SHOWCASE_COVER_FRACTION).coerceAtMost(320.dp)
-                            val listState = rememberLazyListState()
-                            LazyRow(
-                                state = listState,
-                                flingBehavior = rememberSnapFlingBehavior(listState),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                contentPadding = PaddingValues(start = FullSide, end = FullSide, top = 14.dp, bottom = 14.dp),
-                            ) {
-                                items(artist.albums, key = { it.id }) { BigAlbumCover(it, cover, onAlbum) }
-                            }
-                        }
-                    }
-                }
-
-                item(key = "songs-header") {
-                    Text(
-                        "Popular",
-                        style = sectionTitle,
-                        color = ink(),
-                        modifier = Modifier.padding(start = FullSide, top = 16.dp, bottom = 4.dp),
-                    )
-                }
-                itemsIndexed(songs, key = { i, t -> "songs-$songsKey-${t.isrc}-$i" }) { _, t ->
-                    TrackLine(
-                        t,
-                        isPlaying = t.isrc == nowPlayingIsrc,
-                        accent = accent,
-                        onClick = { picked -> onTrack(picked, if (showAll && canExpand) artist.songs else artist.popular) },
-                        onMore = onMore,
-                        modifier = Modifier.padding(start = FullSide, end = 12.dp),
-                    )
-                }
-                if (canExpand) {
-                    item(key = "songs-toggle") {
-                        Text(
-                            if (showAll) "Show less" else "Show all songs",
-                            color = ink(0.7f),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            modifier =
-                                Modifier
-                                    .padding(start = FullSide - 4.dp, top = 4.dp)
-                                    .pressScale(onClick = { showAll = !showAll }, scaleDown = 0.96f)
-                                    .padding(horizontal = 4.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-
-                if (artist.latestSongs.isNotEmpty()) {
-                    item(key = "latest-header") {
-                        Text(
-                            "Latest",
-                            style = sectionTitle,
-                            color = ink(),
-                            modifier = Modifier.padding(start = FullSide, top = 20.dp, bottom = 4.dp),
-                        )
-                    }
-                    itemsIndexed(artist.latestSongs.take(3), key = { i, t -> "latest-${t.isrc}-$i" }) { _, t ->
-                        TrackLine(
-                            t,
+                    itemsIndexed(songs, key = { i, t -> "songs-${t.isrc}-$i" }) { i, t ->
+                        TableTrackRow(
+                            number = i + 1,
+                            first = i == 0,
+                            last = i == songs.lastIndex,
+                            track = t,
                             isPlaying = t.isrc == nowPlayingIsrc,
                             accent = accent,
-                            onClick = { picked -> onTrack(picked, artist.latestSongs) },
+                            onClick = { picked -> onTrack(picked, artist.popular) },
                             onMore = onMore,
-                            modifier = Modifier.padding(start = FullSide, end = 12.dp),
+                            modifier = Modifier.padding(horizontal = FullSide),
                         )
                     }
-                }
-
-                if (artist.similar.isNotEmpty()) {
-                    item(key = "similar-header") {
-                        Text(
-                            "Similar artists",
-                            style = sectionTitle,
-                            color = ink(),
-                            modifier = Modifier.padding(start = FullSide, top = 24.dp, bottom = 12.dp),
-                        )
-                    }
-                    item(key = "similar-row") {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            contentPadding = PaddingValues(horizontal = FullSide),
-                        ) {
-                            items(artist.similar, key = { it.id }) { SimilarArtistCard(it, onSimilarArtist) }
+                    if (artist.songs.size > SHOWCASE_SONG_PREVIEW || !artist.songsLoaded) {
+                        item(key = "songs-all") {
+                            ShowAllButton(
+                                if (artist.songsLoaded) "Show all ${artist.songs.size} songs" else "Show all songs",
+                                { panel = 1 },
+                                Modifier.padding(start = FullSide, end = FullSide, top = 12.dp),
+                            )
                         }
+                    }
+
+                    if (latest.isNotEmpty()) {
+                        item(key = "latest-header") {
+                            SectionHeader("Latest", Modifier.padding(start = FullSide, end = FullSide, top = 24.dp, bottom = 12.dp))
+                        }
+                        itemsIndexed(latest, key = { i, t -> "latest-${t.isrc}-$i" }) { i, t ->
+                            TableTrackRow(
+                                number = i + 1,
+                                first = i == 0,
+                                last = i == latest.lastIndex,
+                                track = t,
+                                isPlaying = t.isrc == nowPlayingIsrc,
+                                accent = accent,
+                                onClick = { picked -> onTrack(picked, artist.latestSongs) },
+                                onMore = onMore,
+                                modifier = Modifier.padding(horizontal = FullSide),
+                            )
+                        }
+                    }
+
+                    if (artist.similar.isNotEmpty()) {
+                        item(key = "similar-header") {
+                            SectionHeader("Similar artists", Modifier.padding(start = FullSide, end = FullSide, top = 28.dp, bottom = 12.dp))
+                        }
+                        item(key = "similar-row") {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                contentPadding = PaddingValues(horizontal = FullSide),
+                            ) {
+                                items(artist.similar, key = { it.id }) { SimilarArtistCard(it, onSimilarArtist) }
+                            }
+                        }
+                    }
+                } else {
+                    item(key = "panel-header") {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(top = 60.dp, start = FullSide, end = FullSide, bottom = 12.dp),
+                        ) {
+                            Text(
+                                if (panel == 1) "Songs" else "Albums",
+                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                                color = ink(),
+                            )
+                            ArtistMeta(artist.name, Modifier.padding(top = 4.dp))
+                        }
+                    }
+                    if (panel == 1) {
+                        itemsIndexed(artist.songs, key = { i, t -> "all-songs-${t.isrc}-$i" }) { i, t ->
+                            TableTrackRow(
+                                number = i + 1,
+                                first = i == 0,
+                                last = i == artist.songs.lastIndex,
+                                track = t,
+                                isPlaying = t.isrc == nowPlayingIsrc,
+                                accent = accent,
+                                onClick = { picked -> onTrack(picked, artist.songs) },
+                                onMore = onMore,
+                                modifier = Modifier.padding(horizontal = FullSide),
+                            )
+                        }
+                        if (!artist.songsLoaded) {
+                            item(key = "all-songs-loading") {
+                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(color = ink(), strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                                }
+                            }
+                        }
+                    } else {
+                        showcaseAlbumGrid("all-albums", artist.albums, onAlbum)
                     }
                 }
             }
@@ -1344,7 +1339,7 @@ private fun ShowcaseArtistPage(
                     .statusBarsPadding()
                     .padding(start = 10.dp, top = 14.dp)
                     .size(44.dp)
-                    .pressScale(onClick = onBack),
+                    .pressScale(onClick = { if (panel != 0) panel = 0 else onBack() }),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(PhosphorIcons.Bold.ArrowLeft, "Back", tint = ink(), modifier = Modifier.size(22.dp))
@@ -1354,13 +1349,95 @@ private fun ShowcaseArtistPage(
     }
 }
 
+private fun LazyListScope.showcaseAlbumGrid(
+    prefix: String,
+    albums: List<DiscoverItem>,
+    onAlbum: (DiscoverItem) -> Unit,
+) {
+    itemsIndexed(albums.chunked(2), key = { i, _ -> "$prefix-$i" }) { _, pair ->
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = FullSide, vertical = 10.dp)) {
+            val cover = (maxWidth - 16.dp) / 2
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                pair.forEach { BigAlbumCover(it, cover, onAlbum) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShowcaseHeader(
+    artist: ArtistDetails,
+    following: Boolean,
+    onFollowClick: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    accent: Color,
+) {
+    Column(
+        Modifier.fillMaxWidth().statusBarsPadding().padding(top = 56.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        SubcomposeAsyncImage(
+            model = artist.imageUrl,
+            contentDescription = artist.name,
+            modifier =
+                Modifier
+                    .size(132.dp)
+                    .shadow(
+                        18.dp,
+                        CircleShape,
+                        clip = false,
+                        ambientColor = Color.Black.copy(alpha = 0.22f),
+                        spotColor = Color.Black.copy(alpha = 0.30f),
+                    ).clip(CircleShape)
+                    .thumbnailBorder(CircleShape),
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter,
+            loading = { ArtistPlaceholder() },
+            error = { ArtistPlaceholder() },
+        )
+        Text(
+            artist.name,
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            color = ink(),
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 28.dp).padding(top = 20.dp),
+        )
+        ArtistMeta(artistMeta(artist), Modifier.padding(top = 6.dp), TextAlign.Center)
+        Row(
+            Modifier
+                .padding(top = 18.dp)
+                .clip(RoundedCornerShape(50))
+                .background(ink(0.07f))
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (artist.popular.isNotEmpty()) {
+                DeckButton(PhosphorIcons.Bold.Shuffle, "Shuffle", 44.dp, filled = false, onClick = onShuffle)
+                DeckButton(PhosphorIcons.Fill.Play, "Play", 52.dp, filled = true, onClick = onPlay)
+            }
+            DeckButton(
+                if (following) PhosphorIcons.Bold.Check else PhosphorIcons.Bold.Plus,
+                if (following) "Following" else "Follow",
+                44.dp,
+                filled = false,
+                onClick = onFollowClick,
+                tint = if (following) accent else null,
+            )
+        }
+    }
+}
+
 @Composable
 private fun BigAlbumCover(
     album: DiscoverItem,
     size: Dp,
     onClick: (DiscoverItem) -> Unit,
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(20.dp)
     val albumActions = LocalAlbumActions.current
     Column(
         Modifier.width(size).pressScale(
@@ -1389,15 +1466,15 @@ private fun BigAlbumCover(
         Text(
             album.title,
             color = ink(),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 12.dp, start = 4.dp),
         )
         Text(
             album.subtitle,
-            color = ink(0.6f),
-            style = MaterialTheme.typography.bodyMedium,
+            color = ink(0.55f),
+            style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 4.dp),
@@ -1410,28 +1487,283 @@ private fun ArtistPlaceholder() {
     ArtPlaceholder()
 }
 
+private fun artistMeta(artist: ArtistDetails): String =
+    buildList {
+        if (artist.albums.isNotEmpty()) add(if (artist.albums.size == 1) "1 album" else "${artist.albums.size} albums")
+        val songs = if (artist.songsLoaded) artist.songs.size else 0
+        if (songs > 0) add(if (songs == 1) "1 song" else "$songs songs")
+    }.joinToString("  \u00B7  ")
+
+@Composable
+private fun ArtistMeta(
+    text: String,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign? = null,
+) {
+    if (text.isEmpty()) return
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontFeatureSettings = "tnum"),
+        color = ink(0.55f),
+        textAlign = textAlign,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    action: String? = null,
+    onAction: () -> Unit = {},
+) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = ink(),
+            modifier = Modifier.weight(1f),
+        )
+        if (action != null) {
+            Text(
+                action,
+                style = MaterialTheme.typography.labelLarge,
+                color = ink(0.55f),
+                modifier = Modifier.pressScale(onClick = onAction).padding(vertical = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArtistCircle(
+    icon: ImageVector,
+    description: String,
+    size: Dp,
+    filled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isLight = LocalCoverPalette.current.isLight
+    val tint = if (filled) (if (isLight) Color.White else Color.Black) else ink()
+    Box(
+        modifier
+            .size(size)
+            .pressScale(onClick = onClick)
+            .background(if (filled) ink() else ink(0.12f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, description, tint = tint, modifier = Modifier.size(size * 0.42f))
+    }
+}
+
+@Composable
+private fun ArtistControls(
+    hasSongs: Boolean,
+    following: Boolean,
+    onFollowClick: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    modifier: Modifier = Modifier,
+    playSize: Dp = 52.dp,
+    playModifier: Modifier = Modifier,
+    centered: Boolean = false,
+) {
+    Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (hasSongs) {
+            ArtistCircle(PhosphorIcons.Fill.Play, "Play", playSize, filled = true, onClick = onPlay, modifier = playModifier)
+            Spacer(Modifier.width(10.dp))
+            ArtistCircle(PhosphorIcons.Bold.Shuffle, "Shuffle", playSize - 8.dp, filled = false, onClick = onShuffle)
+        }
+        if (centered) Spacer(Modifier.width(10.dp)) else Spacer(Modifier.weight(1f))
+        FollowButton(following, onFollowClick)
+    }
+}
+
+@Composable
+private fun DeckButton(
+    icon: ImageVector,
+    description: String,
+    size: Dp,
+    filled: Boolean,
+    onClick: () -> Unit,
+    tint: Color? = null,
+) {
+    val isLight = LocalCoverPalette.current.isLight
+    val glyph = tint ?: if (filled) (if (isLight) Color.White else Color.Black) else ink(0.85f)
+    Box(
+        Modifier
+            .size(size)
+            .pressScale(onClick = onClick)
+            .background(if (filled) ink() else Color.Transparent, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, description, tint = glyph, modifier = Modifier.size(size * 0.42f))
+    }
+}
+
+@Composable
+private fun TrackTexts(
+    track: Track,
+    isPlaying: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    bars: Boolean = true,
+) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (isPlaying && bars) NowPlayingBars(color = accent, modifier = Modifier.padding(end = 8.dp))
+            ExplicitMark(track.isExplicit, ink(0.6f))
+            Text(
+                track.title,
+                color = if (isPlaying) accent else ink(),
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (isPlaying) FontWeight.SemiBold else FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        Text(
+            track.album ?: track.artist,
+            color = ink(0.55f),
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun TrackLine(
+    track: Track,
+    isPlaying: Boolean,
+    accent: Color,
+    onClick: (Track) -> Unit,
+    onMore: (Track) -> Unit,
+    modifier: Modifier = Modifier,
+    divider: Boolean = false,
+) {
+    val line = ink(0.08f)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .pressScale(onClick = { onClick(track) }, scaleDown = 0.98f)
+            .then(
+                if (divider) {
+                    Modifier.drawBehind {
+                        drawLine(line, Offset(68.dp.toPx(), size.height), Offset(size.width, size.height), 1.dp.toPx())
+                    }
+                } else {
+                    Modifier
+                },
+            ).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = remember(track.albumArtUrl) { squareArtUrl(track.albumArtUrl, 200) },
+            contentDescription = null,
+            modifier = Modifier.size(54.dp).clip(RoundedCornerShape(8.dp)).background(ink(0.08f)).thumbnailBorder(RoundedCornerShape(8.dp)),
+            contentScale = ContentScale.Crop,
+        )
+        TrackTexts(track, isPlaying, accent, Modifier.weight(1f).padding(horizontal = 14.dp))
+        TrackMoreButton { onMore(track) }
+    }
+}
+
+@Composable
+private fun TableTrackRow(
+    number: Int,
+    first: Boolean,
+    last: Boolean,
+    track: Track,
+    isPlaying: Boolean,
+    accent: Color,
+    onClick: (Track) -> Unit,
+    onMore: (Track) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val outer = 18.dp
+    val inner = 4.dp
+    val shape =
+        RoundedCornerShape(
+            topStart = if (first) outer else inner,
+            topEnd = if (first) outer else inner,
+            bottomStart = if (last) outer else inner,
+            bottomEnd = if (last) outer else inner,
+        )
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(bottom = if (last) 0.dp else 2.dp)
+            .pressScale(onClick = { onClick(track) }, scaleDown = 0.985f)
+            .clip(shape)
+            .background(if (isPlaying) accent.copy(alpha = 0.14f) else ink(0.05f))
+            .padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(30.dp), contentAlignment = Alignment.Center) {
+            if (isPlaying) {
+                NowPlayingBars(color = accent)
+            } else {
+                Text("$number", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = ink(0.4f))
+            }
+        }
+        AsyncImage(
+            model = remember(track.albumArtUrl) { squareArtUrl(track.albumArtUrl, 160) },
+            contentDescription = null,
+            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(ink(0.08f)).thumbnailBorder(RoundedCornerShape(8.dp)),
+            contentScale = ContentScale.Crop,
+        )
+        TrackTexts(track, isPlaying, accent, Modifier.weight(1f).padding(horizontal = 12.dp), bars = false)
+        TrackMoreButton { onMore(track) }
+    }
+}
+
 @Composable
 private fun FollowButton(
     following: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val fg = ink()
-    val onFg = if (fg.luminance() > 0.5f) Color.Black else Color.White
     val shape = RoundedCornerShape(50)
     Box(
         modifier
             .clip(shape)
-            .background(if (following) ink(0.12f) else fg, shape)
-            .then(if (following) Modifier.border(1.dp, ink(0.35f), shape) else Modifier)
+            .then(if (following) Modifier.background(ink(0.12f), shape) else Modifier.border(1.dp, ink(0.35f), shape))
             .pressScale(onClick = onClick, scaleDown = 0.96f, focusCorner = 22.dp)
-            .padding(horizontal = 28.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             if (following) "Following" else "Follow",
-            color = if (following) fg else onFg,
-            style = MaterialTheme.typography.titleMedium,
+            color = ink(),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
         )
+    }
+}
+
+@Composable
+private fun ShowAllButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .pressScale(onClick = onClick, scaleDown = 0.98f, focusCorner = 16.dp)
+            .clip(shape)
+            .background(ink(0.07f))
+            .padding(vertical = 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink())
+        Icon(PhosphorIcons.Bold.ArrowRight, null, tint = ink(0.6f), modifier = Modifier.padding(start = 8.dp).size(16.dp))
     }
 }

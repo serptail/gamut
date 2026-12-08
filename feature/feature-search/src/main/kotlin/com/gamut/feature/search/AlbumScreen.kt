@@ -67,8 +67,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.SavedStateHandle
@@ -103,7 +105,6 @@ import com.gamut.core.designsystem.bounceOnPress
 import com.gamut.core.designsystem.collectIsPulsedAsState
 import com.gamut.core.designsystem.creditIncludes
 import com.gamut.core.designsystem.focusRing
-import com.gamut.core.designsystem.glass
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.isWideLayout
 import com.gamut.core.designsystem.pressScale
@@ -261,6 +262,7 @@ fun AlbumScreen(
                                             album = value,
                                             artistImageUrl = artistImage,
                                             onPlay = onPlayAlbum,
+                                            onShuffle = shuffleAlbum,
                                             onArtist = onArtistName,
                                         )
                                     }
@@ -533,6 +535,7 @@ private fun AlbumHero(
     album: AlbumDetails,
     artistImageUrl: String?,
     onPlay: () -> Unit,
+    onShuffle: (() -> Unit)?,
     onArtist: (String) -> Unit,
 ) {
     Column(
@@ -547,13 +550,13 @@ private fun AlbumHero(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .shadow(
-                    elevation = 28.dp,
-                    shape = RoundedCornerShape(14.dp),
-                    ambientColor = Color.Black.copy(alpha = 0.30f),
-                    spotColor = Color.Black.copy(alpha = 0.45f),
-                ).clip(RoundedCornerShape(14.dp))
+                    elevation = 22.dp,
+                    shape = RoundedCornerShape(16.dp),
+                    ambientColor = Color.Black.copy(alpha = 0.26f),
+                    spotColor = Color.Black.copy(alpha = 0.38f),
+                ).clip(RoundedCornerShape(16.dp))
                 .background(artTileColor())
-                .thumbnailBorder(RoundedCornerShape(14.dp)),
+                .thumbnailBorder(RoundedCornerShape(16.dp)),
         ) {
             SubcomposeAsyncImage(
                 model = album.imageUrl,
@@ -568,17 +571,13 @@ private fun AlbumHero(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 28.dp, end = 28.dp, top = 28.dp, bottom = 12.dp),
+                .padding(start = 28.dp, end = 20.dp, top = 28.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
                     album.title,
-                    style =
-                        MaterialTheme.typography.headlineSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.3).sp,
-                        ),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, lineHeight = 30.sp),
                     color = ink(),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -601,14 +600,13 @@ private fun AlbumHero(
                         modifier = m,
                     )
                 }
-                Spacer(Modifier.size(2.dp))
-                Text(
-                    if (album.tracks.size == 1) "1 song" else "${album.tracks.size} songs",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ink(0.5f),
-                )
+                AlbumMeta(albumMeta(album), Modifier.padding(top = 6.dp))
             }
-            PlayFab(onClick = onPlay)
+            if (onShuffle != null) {
+                AlbumCircle(PhosphorIcons.Bold.Shuffle, "Shuffle", 44.dp, filled = false, onClick = onShuffle)
+                Spacer(Modifier.width(8.dp))
+            }
+            AlbumCircle(PhosphorIcons.Fill.Play, "Play", 56.dp, filled = true, onClick = onPlay)
         }
     }
 }
@@ -616,7 +614,6 @@ private fun AlbumHero(
 private val SoftInset = 20.dp
 private val SoftBlockRadius = 22.dp
 private val SoftArtShape = RoundedCornerShape(24.dp)
-private val SoftPill = RoundedCornerShape(20.dp)
 
 private fun softBlockShape(
     first: Boolean,
@@ -715,7 +712,6 @@ private fun SoftAlbumHero(
     onShuffle: (() -> Unit)?,
     onArtist: (String) -> Unit,
 ) {
-    val palette = LocalCoverPalette.current
     val totalMs = remember(album) { album.tracks.sumOf { it.durationMs.toLong() } }
     val count = if (album.tracks.size == 1) "1 song" else "${album.tracks.size} songs"
     val summary = if (totalMs > 0) "$count \u00B7 ${formatAlbumLength(totalMs)}" else count
@@ -756,7 +752,7 @@ private fun SoftAlbumHero(
             album.title,
             style =
                 MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.3).sp,
                 ),
             color = ink(),
@@ -783,51 +779,19 @@ private fun SoftAlbumHero(
                 modifier = m,
             )
         }
-        Text(
-            summary,
-            style = MaterialTheme.typography.bodySmall,
-            color = ink(0.5f),
-            modifier = Modifier.padding(top = 4.dp),
-        )
+        AlbumMeta(summary, Modifier.padding(top = 6.dp), TextAlign.Center)
 
         Row(
-            Modifier.fillMaxWidth().padding(top = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            Modifier
+                .padding(top = 20.dp)
+                .clip(RoundedCornerShape(50))
+                .background(ink(0.07f))
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                Modifier
-                    .pressScale(onClick = onPlay, focusCorner = 20.dp)
-                    .clip(SoftPill)
-                    .background(ink(0.95f))
-                    .padding(horizontal = 26.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(PhosphorIcons.Fill.Play, null, tint = palette.base, modifier = Modifier.size(16.dp))
-                Text(
-                    "Play",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = palette.base,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-            if (onShuffle != null) {
-                Row(
-                    Modifier
-                        .pressScale(onClick = onShuffle)
-                        .glass(SoftPill)
-                        .padding(horizontal = 26.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(PhosphorIcons.Bold.Shuffle, null, tint = ink(), modifier = Modifier.size(16.dp))
-                    Text(
-                        "Shuffle",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = ink(),
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-            }
+            if (onShuffle != null) AlbumDeckButton(PhosphorIcons.Bold.Shuffle, "Shuffle", 44.dp, filled = false, onClick = onShuffle)
+            AlbumDeckButton(PhosphorIcons.Fill.Play, "Play", 52.dp, filled = true, onClick = onPlay)
         }
     }
 }
@@ -891,7 +855,7 @@ private fun SoftTrackRow(
                 } else {
                     Text(
                         number.toString(),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         color = ink(0.4f),
                     )
                 }
@@ -927,7 +891,7 @@ private fun SoftTrackRow(
             if (track.durationMs > 0) {
                 Text(
                     formatSongLength(track.durationMs.toLong()),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = ink(0.4f),
                     modifier = Modifier.padding(start = 8.dp),
                 )
@@ -946,31 +910,27 @@ private fun FullAlbumHero(
     onShuffle: (() -> Unit)?,
     onArtist: (String) -> Unit,
 ) {
-    val palette = LocalCoverPalette.current
     val totalMs = remember(album) { album.tracks.sumOf { it.durationMs.toLong() } }
     val count = if (album.tracks.size == 1) "1 song" else "${album.tracks.size} songs"
     val summary = if (totalMs > 0) "$count \u00B7 ${formatAlbumLength(totalMs)}" else count
 
     Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().aspectRatio(0.9f).background(artTileColor())) {
-            SubcomposeAsyncImage(
-                model = album.imageUrl,
-                contentDescription = album.title,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                loading = {},
-                error = { ArtPlaceholder() },
-            )
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.28f), 0.22f to Color.Transparent),
-                ),
-            )
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(0.5f to Color.Transparent, 0.92f to palette.base.copy(alpha = 0.92f), 1f to palette.base),
-                ),
-            )
+        Box(Modifier.fillMaxWidth().aspectRatio(0.9f)) {
+            Box(Modifier.fillMaxSize().meltIntoPage().background(artTileColor())) {
+                SubcomposeAsyncImage(
+                    model = album.imageUrl,
+                    contentDescription = album.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    loading = {},
+                    error = { ArtPlaceholder() },
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.28f), 0.22f to Color.Transparent),
+                    ),
+                )
+            }
             Column(
                 Modifier
                     .align(Alignment.BottomStart)
@@ -1006,46 +966,18 @@ private fun FullAlbumHero(
                         modifier = m,
                     )
                 }
-                Text(
-                    summary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ink(0.55f),
-                    modifier = Modifier.padding(top = 2.dp),
-                )
+                AlbumMeta(summary, Modifier.padding(top = 6.dp))
             }
         }
 
         Row(
-            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                Modifier
-                    .pressScale(onClick = onPlay, focusCorner = 999.dp)
-                    .clip(CircleShape)
-                    .background(ink(0.95f))
-                    .padding(start = 20.dp, end = 26.dp, top = 13.dp, bottom = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(PhosphorIcons.Fill.Play, null, tint = palette.base, modifier = Modifier.size(18.dp))
-                Text(
-                    "Play",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = palette.base,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
+            AlbumCircle(PhosphorIcons.Fill.Play, "Play", 56.dp, filled = true, onClick = onPlay)
             if (onShuffle != null) {
-                Box(
-                    Modifier
-                        .size(46.dp)
-                        .pressScale(onClick = onShuffle)
-                        .glass(CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(PhosphorIcons.Bold.Shuffle, "Shuffle", tint = ink(), modifier = Modifier.size(20.dp))
-                }
+                Spacer(Modifier.width(10.dp))
+                AlbumCircle(PhosphorIcons.Bold.Shuffle, "Shuffle", 46.dp, filled = false, onClick = onShuffle)
             }
         }
     }
@@ -1092,7 +1024,8 @@ private fun FullTrackRow(
                 } else if (isPlaying) {
                     NowPlayingBars(color = accent)
                 } else {
-                    Text(number.toString(), style = MaterialTheme.typography.bodyMedium, color = ink(0.4f))
+                    Text(number.toString(),
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = ink(0.4f))
                 }
             }
             Column(Modifier.weight(1f)) {
@@ -1126,7 +1059,7 @@ private fun FullTrackRow(
             if (track.durationMs > 0) {
                 Text(
                     formatSongLength(track.durationMs.toLong()),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = ink(0.4f),
                     modifier = Modifier.padding(start = 8.dp),
                 )
@@ -1154,29 +1087,6 @@ private fun ArtistAvatar(
         )
     } else {
         Box(modifier) { ArtistAvatarFallback() }
-    }
-}
-
-@Composable
-private fun PlayFab(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val isLight = LocalCoverPalette.current.isLight
-    Box(
-        modifier
-            .size(56.dp)
-            .clip(CircleShape)
-            .background(ink())
-            .pressScale(onClick = onClick, scaleDown = 0.92f, focusCorner = 999.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            PhosphorIcons.Fill.Play,
-            "Play",
-            tint = if (isLight) Color.White else Color.Black,
-            modifier = Modifier.padding(start = 2.dp).size(22.dp),
-        )
     }
 }
 
@@ -1241,7 +1151,7 @@ private fun AlbumTrackRow(
             } else {
                 Text(
                     number.toString(),
-                    style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = ink(0.4f),
                 )
             }
@@ -1270,6 +1180,14 @@ private fun AlbumTrackRow(
                     )
                 }
             }
+        }
+        if (track.durationMs > 0) {
+            Text(
+                formatSongLength(track.durationMs.toLong()),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = ink(0.4f),
+                modifier = Modifier.padding(start = 8.dp),
+            )
         }
         AlbumMoreButton { onMore(track) }
     }
@@ -1300,4 +1218,68 @@ private fun BackButton(onBack: () -> Unit) {
 @Composable
 private fun ArtistAvatarFallback() {
     ArtPlaceholder(iconFraction = 0.6f)
+}
+
+private fun albumMeta(album: AlbumDetails): String {
+    val totalMs = album.tracks.sumOf { it.durationMs.toLong() }
+    val count = if (album.tracks.size == 1) "1 song" else "${album.tracks.size} songs"
+    return if (totalMs > 0) "$count  \u00B7  ${formatAlbumLength(totalMs)}" else count
+}
+
+@Composable
+private fun AlbumMeta(
+    text: String,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign? = null,
+) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontFeatureSettings = "tnum"),
+        color = ink(0.55f),
+        textAlign = textAlign,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun AlbumCircle(
+    icon: ImageVector,
+    description: String,
+    size: Dp,
+    filled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isLight = LocalCoverPalette.current.isLight
+    val tint = if (filled) (if (isLight) Color.White else Color.Black) else ink()
+    Box(
+        modifier
+            .size(size)
+            .pressScale(onClick = onClick)
+            .background(if (filled) ink() else ink(0.12f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, description, tint = tint, modifier = Modifier.size(size * 0.42f))
+    }
+}
+
+@Composable
+private fun AlbumDeckButton(
+    icon: ImageVector,
+    description: String,
+    size: Dp,
+    filled: Boolean,
+    onClick: () -> Unit,
+) {
+    val isLight = LocalCoverPalette.current.isLight
+    val glyph = if (filled) (if (isLight) Color.White else Color.Black) else ink(0.85f)
+    Box(
+        Modifier
+            .size(size)
+            .pressScale(onClick = onClick)
+            .background(if (filled) ink() else Color.Transparent, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, description, tint = glyph, modifier = Modifier.size(size * 0.42f))
+    }
 }
