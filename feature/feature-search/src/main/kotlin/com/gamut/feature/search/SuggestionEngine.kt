@@ -62,6 +62,14 @@ sealed interface Suggestion {
 
         val searchText: String get() = "$title $artist"
     }
+
+    data class Tag(
+        val label: String,
+        val query: String,
+        val kind: String,
+    ) : Suggestion {
+        override val key: String get() = "tag:$query"
+    }
 }
 
 data class RemoteSuggestions(
@@ -88,8 +96,9 @@ class SuggestionEngine
 
         @Volatile private var followedAtMs = 0L
 
-        fun stream(input: String): Flow<RemoteSuggestions> =
+        fun stream(typed: String): Flow<RemoteSuggestions> =
             channelFlow {
+                val input = SuggestionRanker.effectiveText(typed) ?: ""
                 val key = TrackIdentity.fold(input)
                 if (key.length < MIN_LENGTH) {
                     send(RemoteSuggestions())
@@ -216,40 +225,82 @@ class SuggestionEngine
 internal object SuggestionRanker {
     const val MAX_ROWS = 8
     const val MIN_ENTITY_SCORE = 50
+    const val MAX_TAGS = 1
 
-    private const val MAX_ARTISTS = 2
-    private const val MAX_SONGS = 3
-    private const val MAX_ALBUMS = 2
-    private const val MAX_RECENTS = 2
+    private const val TAG_MIN_CHARS = 3
+    private const val TAG_MIN_COVERAGE = 0.5
 
     private data class Scored(
         val suggestion: Suggestion,
         val score: Double,
     )
 
+    private enum class Aim { ANY, ARTISTS, SONGS, ALBUMS }
+
+    private class Reading(
+        val text: String,
+        val aim: Aim,
+    )
+
+    fun effectiveText(typed: String): String? = read(typed)?.text
+
+    private fun read(typed: String): Reading? {
+        val intent = QueryParser.parse(typed)
+        if (intent.fields.isEmpty()) {
+            if (Regex("^\\s*[A-Za-z]+:\\s*$").containsMatchIn(typed)) return null
+            return Reading(typed, Aim.ANY)
+        }
+        if (intent.fields.size != 1 || intent.text.isNotBlank() || intent.vibes.isNotEmpty() || intent.genres.isNotEmpty()) return null
+        val (field, value) = intent.fields.entries.single()
+        val aim =
+            when (field) {
+                Field.ARTIST -> Aim.ARTISTS
+                Field.TITLE -> Aim.SONGS
+                Field.ALBUM -> Aim.ALBUMS
+                Field.LYRICS, Field.PLAYLIST -> return null
+            }
+        return Reading(value, aim)
+    }
+
     fun rank(
         typed: String,
         recents: List<String>,
         remote: RemoteSuggestions,
+        submitted: Boolean = false,
     ): List<Suggestion> {
-        val q = TrackIdentity.fold(typed)
-        if (q.length < 2) return emptyList()
+        val reading = read(typed) ?: return emptyList()
+        val budget = SuggestionPolicy.budget(reading.text, submitted)
+        if (budget.hidden) return emptyList()
+        val q = TrackIdentity.fold(reading.text)
+        val aim = reading.aim
 
         val scored = ArrayList<Scored>()
 
-        recents.forEachIndexed { index, text ->
-            val m = matchScore(q, text)
-            if (m >= MIN_ENTITY_SCORE) {
-                scored += Scored(Suggestion.Text(text, Suggestion.Origin.RECENT), m + 30.0 - index.coerceAtMost(8))
+        if (aim == Aim.ANY) {
+            recents.forEachIndexed { index, text ->
+                val m = matchScore(q, text)
+                if (m >= MIN_ENTITY_SCORE) {
+                    scored += Scored(Suggestion.Text(text, Suggestion.Origin.RECENT), m + 30.0 - index.coerceAtMost(8))
+                }
             }
+
+            remote.completions.forEachIndexed { index, text ->
+                val m = maxOf(matchScore(q, text), 40)
+                scored += Scored(Suggestion.Text(text, Suggestion.Origin.COMPLETION), m + 5.0 - index.coerceAtMost(8) * 0.75)
+            }
+
+            tagFor(q)?.let { scored += it }
         }
 
-        remote.completions.forEachIndexed { index, text ->
-            val m = maxOf(matchScore(q, text), 40)
-            scored += Scored(Suggestion.Text(text, Suggestion.Origin.COMPLETION), m + 5.0 - index.coerceAtMost(8) * 0.75)
-        }
-
-        val entities = reconcileFollowed(remote.entities)
+        val entities =
+            reconcileFollowed(remote.entities).filter {
+                when (aim) {
+                    Aim.ANY -> true
+                    Aim.ARTISTS -> it is Suggestion.Artist
+                    Aim.SONGS -> it is Suggestion.Song
+                    Aim.ALBUMS -> it is Suggestion.Album
+                }
+            }
         entities.forEachIndexed { index, entity ->
             val s = entityScore(q, entity) ?: return@forEachIndexed
             scored += Scored(entity, s - index * 0.1)
@@ -262,35 +313,64 @@ internal object SuggestionRanker {
         val artistNames = HashSet<String>()
         entities.forEach { if (it is Suggestion.Artist) artistNames += TrackIdentity.fold(it.name) }
         val out = ArrayList<Suggestion>()
+        val outScores = ArrayList<Double>()
         var artists = 0
         var songs = 0
         var albums = 0
         var recentRows = 0
+        var tags = 0
         for (item in sorted) {
-            if (out.size >= MAX_ROWS) break
+            if (out.size >= budget.maxRows) break
             val s = item.suggestion
             if (!seen.add(s.key)) continue
             when (s) {
                 is Suggestion.Artist -> {
-                    if (artists++ >= MAX_ARTISTS) continue
+                    if (artists++ >= budget.maxArtists) continue
                 }
 
                 is Suggestion.Song -> {
-                    if (songs++ >= MAX_SONGS) continue
+                    if (songs++ >= budget.maxSongs) continue
                 }
 
                 is Suggestion.Album -> {
-                    if (albums++ >= MAX_ALBUMS) continue
+                    if (albums++ >= budget.maxAlbums) continue
+                }
+
+                is Suggestion.Tag -> {
+                    if (tags++ >= MAX_TAGS) continue
                 }
 
                 is Suggestion.Text -> {
                     if (s.origin == Suggestion.Origin.COMPLETION && TrackIdentity.fold(s.text) in artistNames) continue
-                    if (s.origin == Suggestion.Origin.RECENT && recentRows++ >= MAX_RECENTS) continue
+                    if (s.origin == Suggestion.Origin.RECENT && recentRows++ >= budget.maxRecents) continue
                 }
             }
             out += s
+            outScores += item.score
         }
-        return out
+        return out.take(SuggestionPolicy.rowsToShow(budget, q.length, outScores))
+    }
+
+    private fun tagFor(q: String): Scored? {
+        if (q.contains(' ') || q.length < 2) return null
+        var best: Scored? = null
+
+        fun consider(
+            words: Collection<String>,
+            tag: Suggestion.Tag,
+        ) {
+            for (word in words.map { TrackIdentity.fold(it).replace(" ", "") }) {
+                if (word.isEmpty() || !word.startsWith(q)) continue
+                if (word != q && q.length < TAG_MIN_CHARS) continue
+                val coverage = q.length.toDouble() / word.length
+                if (word != q && coverage < TAG_MIN_COVERAGE) continue
+                val score = 62.0 + 20.0 * coverage
+                if (best == null || score > best!!.score) best = Scored(tag, score)
+            }
+        }
+        Vocabulary.vibes.forEach { v -> consider(v.synonyms + v.id + v.label, Suggestion.Tag(v.label, "#${v.id}", "Vibe")) }
+        Vocabulary.genres.forEach { g -> consider(g.synonyms + g.id + g.label, Suggestion.Tag(g.label, "#${g.id}", "Type")) }
+        return best
     }
 
     private fun reconcileFollowed(entities: List<Suggestion>): List<Suggestion> {
@@ -346,7 +426,7 @@ internal object SuggestionRanker {
                 if (m < MIN_ENTITY_SCORE) null else m - 8.0
             }
 
-            is Suggestion.Text -> {
+            is Suggestion.Text, is Suggestion.Tag -> {
                 null
             }
         }

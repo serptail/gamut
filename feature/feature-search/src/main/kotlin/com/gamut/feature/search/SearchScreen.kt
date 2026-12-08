@@ -3,14 +3,11 @@ package com.gamut.feature.search
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -205,7 +202,8 @@ fun SearchScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val discover by viewModel.discover.collectAsStateWithLifecycle()
-    val artistHit by viewModel.artistHit.collectAsStateWithLifecycle()
+    val overview by viewModel.overview.collectAsStateWithLifecycle()
+    val pages by viewModel.pages.collectAsStateWithLifecycle()
     val remoteSuggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val preview by viewModel.preview.collectAsStateWithLifecycle()
     val stationLoading by viewModel.stationLoading.collectAsStateWithLifecycle()
@@ -263,6 +261,14 @@ fun SearchScreen(
             recents.add(q)
             recentList = recents.all()
         }
+        var submittedQuery by remember { mutableStateOf<String?>(null) }
+        val submitted = submittedQuery != null && submittedQuery == state.query
+        val submit: (String) -> Unit = { q ->
+            saveRecent(q)
+            viewModel.updateQuery(q)
+            submittedQuery = q
+            keyboard?.hide()
+        }
         val trendingSearches =
             remember(discover.tabs) {
                 discover.tabs
@@ -274,8 +280,8 @@ fun SearchScreen(
             }
         val showingRecents = showingDiscover && fieldFocused && (recentList.isNotEmpty() || trendingSearches.isNotEmpty())
         val suggestionRows =
-            remember(state.query, recentList, remoteSuggestions) {
-                SuggestionRanker.rank(state.query, recentList, remoteSuggestions)
+            remember(state.query, recentList, remoteSuggestions, submitted) {
+                SuggestionRanker.rank(state.query, recentList, remoteSuggestions, submitted)
             }
 
         LaunchedEffect(focusSearchTick) {
@@ -329,6 +335,23 @@ fun SearchScreen(
                     else -> state.tracks
                 }
             }
+
+        val allSongs =
+            remember(visibleTracks, pages.songs.items, activeFilter) {
+                val more =
+                    pages.songs.items.filter {
+                        when (activeFilter) {
+                            FILTER_CATALOG -> it.source != TrackSource.YOUTUBE
+                            FILTER_YOUTUBE -> it.source == TrackSource.YOUTUBE
+                            else -> true
+                        }
+                    }
+                if (more.isEmpty()) visibleTracks else visibleTracks + more
+            }
+        val resultTabs = remember(overview.intent) { tabsFor(overview.intent) }
+        var pickedScope by remember(overview.intent.scope) { mutableStateOf<SearchScope?>(null) }
+        val activeScope = (pickedScope ?: overview.intent.scope).takeIf { it in resultTabs } ?: SearchScope.TOP
+        LaunchedEffect(activeScope) { listState.scrollToItem(0) }
 
         val wide = isLargeWideLayout()
         val gutter = if (wide) wideGutter() else adaptiveGutter()
@@ -402,7 +425,7 @@ fun SearchScreen(
                     accent = accent,
                     focusRequester = searchFocus,
                     onFocusChange = { fieldFocused = it },
-                    onSubmit = { saveRecent(state.query) },
+                    onSubmit = { submit(state.query) },
                     armTick = focusSearchTick,
                 )
                 Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).height(2.dp)) {
@@ -463,7 +486,7 @@ fun SearchScreen(
                             onTrackSelected = { picked ->
                                 viewModel.stopPreview()
                                 saveRecent(state.query)
-                                onTrackSelected(picked, visibleTracks)
+                                onTrackSelected(picked, allSongs)
                             },
                         )
                     }
@@ -633,8 +656,16 @@ fun SearchScreen(
                                     },
                                 )
                             } else {
-                                val loadingEmpty = state.tracks.isEmpty() && (state.isLoading || !settled)
-                                val noResults = state.tracks.isEmpty() && !loadingEmpty
+                                val loadingEmpty = overview.isEmpty && (state.isLoading || !overview.isFinal || !settled)
+                                val noResults = overview.isEmpty && !loadingEmpty
+
+                                if (fieldFocused && !submitted) {
+                                    item(key = "tags") {
+                                        SearchTagRow(query = state.query, onQuery = viewModel::updateQuery, onPick = { submit(it) })
+                                    }
+                                } else if (!overview.isEmpty) {
+                                    item(key = "scopes") { SearchScopeRow(resultTabs, activeScope) { pickedScope = it } }
+                                }
 
                                 item(key = "suggestions") {
                                     Spacer(Modifier.height(1.dp).fillMaxWidth())
@@ -674,35 +705,14 @@ fun SearchScreen(
                                                     viewModel.updateQuery(album.searchText)
                                                 }
                                             },
-                                            onSearch = { picked ->
-                                                saveRecent(picked)
-                                                viewModel.updateQuery(picked)
-                                                keyboard?.hide()
-                                            },
+                                            onTag = { tag -> submit(tag.query) },
+                                            onSearch = { picked -> submit(picked) },
                                             onFill = { viewModel.updateQuery("$it ") },
                                         )
                                     }
                                 }
 
-                                artistHit?.let { hit ->
-                                    item(key = "artist-hit") {
-                                        val visible = remember { MutableTransitionState(false).apply { targetState = true } }
-                                        AnimatedVisibility(
-                                            visibleState = visible,
-                                            enter = fadeIn(tween(240)) + expandVertically(tween(240)),
-                                        ) {
-                                            Column(Modifier.padding(horizontal = 12.dp)) {
-                                                SectionLabel("Top result", Modifier.padding(horizontal = 8.dp))
-                                                ArtistHit(hit) { id ->
-                                                    saveRecent(state.query)
-                                                    onArtistSelected(id)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (hasYoutube) {
+                                if (hasYoutube && activeScope == SearchScope.SONGS) {
                                     item(key = "filters") {
                                         Row(
                                             Modifier.fillMaxWidth().padding(horizontal = DiscoverInset, vertical = 4.dp),
@@ -711,28 +721,6 @@ fun SearchScreen(
                                             Pill("All", activeFilter == FILTER_ALL) { filter = FILTER_ALL }
                                             Pill("Catalog", activeFilter == FILTER_CATALOG) { filter = FILTER_CATALOG }
                                             Pill("YouTube", activeFilter == FILTER_YOUTUBE) { filter = FILTER_YOUTUBE }
-                                        }
-                                    }
-                                }
-
-                                if (state.tracks.isNotEmpty()) {
-                                    item(key = "results-title") {
-                                        Row(
-                                            Modifier.fillMaxWidth().padding(start = DiscoverInset, end = DiscoverInset, top = 14.dp, bottom = 6.dp),
-                                            verticalAlignment = Alignment.Bottom,
-                                        ) {
-                                            Text(
-                                                "Songs",
-                                                style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
-                                                color = TextPrimary,
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(
-                                                visibleTracks.size.toString(),
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = TextTertiary,
-                                                modifier = Modifier.padding(bottom = 2.dp),
-                                            )
                                         }
                                     }
                                 }
@@ -749,21 +737,56 @@ fun SearchScreen(
                                     }
 
                                     else -> {
-                                        if (wide) {
-                                            itemsIndexed(visibleTracks.chunked(2), key = {
-                                                i,
-                                                pair,
-                                                ->
-                                                "${pair.first().isrc}#$i"
-                                            }) { _, pair ->
-                                                Row(Modifier.fillMaxWidth()) {
-                                                    pair.forEach { track -> Box(Modifier.weight(1f)) { resultCell(track) } }
-                                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                        overviewItems(
+                                            overview = overview,
+                                            pages = pages,
+                                            scope = activeScope,
+                                            songs = allSongs,
+                                            wide = wide,
+                                            resultCell = resultCell,
+                                            onScope = { pickedScope = it },
+                                            onArtist = { a ->
+                                                saveRecent(state.query)
+                                                keyboard?.hide()
+                                                openArtistItem(DiscoverItem(id = "suggest-${a.name}", title = a.name, subtitle = "", imageUrl = a.imageUrl.orEmpty()))
+                                            },
+                                            onAlbum = { a ->
+                                                saveRecent(state.query)
+                                                keyboard?.hide()
+                                                if (a.id > 0) {
+                                                    onAlbumSelected(
+                                                        DiscoverItem(
+                                                            id = FeedRepository.DEEZER_ALBUM_PREFIX + a.id,
+                                                            title = a.title,
+                                                            subtitle = a.artist,
+                                                            imageUrl = a.imageUrl.orEmpty(),
+                                                        ),
+                                                    )
+                                                } else {
+                                                    viewModel.updateQuery("${a.title} ${a.artist}".trim())
                                                 }
-                                            }
-                                        } else {
-                                            itemsIndexed(visibleTracks, key = { i, t -> "${t.isrc}#$i" }) { _, track -> resultCell(track) }
-                                        }
+                                            },
+                                            onPlaylist = { p ->
+                                                saveRecent(state.query)
+                                                keyboard?.hide()
+                                                viewModel.playPlaylist(
+                                                    p,
+                                                    onReady = { first, queue -> onTrackSelected(first, queue) },
+                                                    onFailed = {
+                                                        notifier.show(
+                                                            "Couldn\u2019t load that playlist. Check your connection and try again.",
+                                                            com.gamut.core.designsystem.NoticeKind.Warning,
+                                                        )
+                                                    },
+                                                )
+                                            },
+                                            onSong = { t ->
+                                                viewModel.stopPreview()
+                                                saveRecent(state.query)
+                                                onTrackSelected(t, allSongs)
+                                            },
+                                            onLoadMore = viewModel::loadMore,
+                                        )
                                     }
                                 }
                             }
@@ -1248,56 +1271,6 @@ internal fun InteractiveSurface(
             ).padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) { content(this, hovered || pressed) }
-}
-
-@Composable
-private fun ArtistHit(
-    item: DiscoverItem,
-    onClick: (Long) -> Unit,
-) {
-    InteractiveSurface(
-        shape = CardShapeLarge,
-        pressedScale = 0.97f,
-        onClick = { item.artistId?.let(onClick) },
-        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp).background(ink(0.05f), CardShapeLarge),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-    ) { active ->
-        ArtImage(
-            url = item.imageUrl,
-            modifier =
-                Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .thumbnailBorder(CircleShape),
-            contentDescription = item.title,
-            fallback = { ArtworkFallbackIcon() },
-        )
-        Column(Modifier.weight(1f).padding(start = 18.dp, end = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    item.title,
-                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 20.sp, lineHeight = 24.sp),
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (isVerifiedArtist(item.followers)) VerifiedBadge(Modifier.padding(start = 8.dp), size = 22.dp)
-            }
-            Text("Artist", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-        }
-        val slide by animateDpAsState(
-            targetValue = if (active) 4.dp else 0.dp,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-            label = "artist-arrow",
-        )
-        Icon(
-            TablerIcons.ArrowRight,
-            "Open artist",
-            tint = ink(if (active) 0.9f else 0.5f),
-            modifier = Modifier.offset(x = slide).size(22.dp),
-        )
-    }
 }
 
 @Composable

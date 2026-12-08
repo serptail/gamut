@@ -322,7 +322,7 @@ private fun ItunesTrackDto.toDomain(): Track {
     )
 }
 
-private fun DeezerTrackDto.toDomain(): Track =
+internal fun DeezerTrackDto.toDomain(): Track =
     Track(
         isrc = "deezer:$id",
         title =

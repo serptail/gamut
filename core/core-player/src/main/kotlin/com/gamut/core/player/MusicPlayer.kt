@@ -74,6 +74,10 @@ interface MusicPlayer {
         playNext: Boolean = false,
     )
 
+    fun addAllToQueue(tracks: List<Track>) {
+        tracks.forEach { addToQueue(it) }
+    }
+
     fun removeFromQueue(index: Int)
 
     fun moveInQueue(

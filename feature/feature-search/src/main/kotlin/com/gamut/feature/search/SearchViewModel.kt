@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gamut.core.common.TrackIdentity
 import com.gamut.core.model.Track
+import com.gamut.core.player.MusicPlayer
 import com.gamut.feature.resolver.PrefetchCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -11,6 +12,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,9 +23,9 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -35,6 +37,27 @@ data class SearchUiState(
     val tracks: List<Track> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
+)
+
+internal data class SectionPages(
+    val songs: PagedList<Track> = PagedList(),
+    val artists: PagedList<ArtistEntry> = PagedList(),
+    val albums: PagedList<AlbumEntry> = PagedList(),
+    val playlists: PagedList<PlaylistEntry> = PagedList(),
+)
+
+private enum class PageKind { SONGS, ARTISTS, ALBUMS, PLAYLISTS }
+
+private class OverviewUpdate(
+    val overview: SearchOverview,
+    val songsFinal: Boolean,
+    val failed: Boolean,
+)
+
+private class SongUpdate(
+    val tracks: List<Track>,
+    val isFinal: Boolean,
+    val failed: Boolean,
 )
 
 private data class FeedTail(
@@ -51,6 +74,14 @@ private const val MIN_QUERY_LENGTH = 2
 private const val DISCOVER_ERROR = "Discover is unavailable. Check your connection and try again."
 
 private const val SUGGESTION_PLAY_TIMEOUT_MS = 6_000L
+
+private const val PAGE_WAIT_MS = 5_000L
+
+private const val MAX_EMPTY_PAGES = 3
+
+private const val QUEUE_WAIT_MS = 45_000L
+
+private val PLAYLIST_RETRY_DELAYS_MS = longArrayOf(1_500L, 4_000L)
 private val DISCOVER_RETRY_DELAYS_MS = longArrayOf(4_000L, 12_000L, 30_000L)
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -59,6 +90,8 @@ class SearchViewModel
     @Inject
     constructor(
         private val repository: SearchRepository,
+        private val overviewRepository: OverviewRepository,
+        private val musicPlayer: MusicPlayer,
         private val prefetch: PrefetchCoordinator,
         private val discoverRepository: DiscoverRepository,
         private val suggestionEngine: SuggestionEngine,
@@ -181,30 +214,16 @@ class SearchViewModel
             }
         }
 
-        private val artistSignal = MutableStateFlow<ArtistSignal?>(null)
+        private val _overview = MutableStateFlow(SearchOverview())
 
-        private val rawArtistHit =
-            query
-                .debounce(300)
-                .distinctUntilChanged()
-                .mapLatest { value ->
-                    if (value.trim().length < MIN_QUERY_LENGTH) {
-                        null
-                    } else {
-                        try {
-                            discoverRepository.artistHit(value)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            null
-                        }
-                    }
-                }
+        internal val overview: StateFlow<SearchOverview> = _overview.asStateFlow()
 
-        val artistHit: StateFlow<DiscoverItem?> =
-            combine(rawArtistHit, artistSignal, _state) { hit, signal, ui ->
-                hit?.takeIf { SearchRanking.showArtistCard(ui.query, it.title, signal, ui.tracks) }
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        private val _pages = MutableStateFlow(SectionPages())
+
+        internal val pages: StateFlow<SectionPages> = _pages.asStateFlow()
+
+        private val pageJobs = HashMap<PageKind, Job>()
+        private var playlistJob: Job? = null
 
         val suggestions: StateFlow<RemoteSuggestions> =
             query
@@ -307,35 +326,234 @@ class SearchViewModel
                 combine(query.debounce(250), coverArt.preferSingleCovers) { value, _ -> value }
                     .flatMapLatest { value ->
                         if (value.trim().length < MIN_QUERY_LENGTH) {
-                            flowOf(SearchResult(emptyList(), true) to false)
+                            flowOf(OverviewUpdate(SearchOverview(isFinal = true), songsFinal = true, failed = false))
                         } else {
-                            repository
-                                .search(value)
-                                .map { it to false }
-                                .catch { emit(SearchResult(emptyList(), true) to true) }
+                            overviewFlow(QueryParser.parse(value))
                         }
-                    }.collect { (result, failed) ->
+                    }.collect { update ->
                         val stillSearching = query.value.trim().length >= MIN_QUERY_LENGTH
-                        val tracks = if (stillSearching) result.tracks else emptyList()
-                        artistSignal.value = if (stillSearching) result.artist else null
+                        val shown = if (stillSearching) update.overview else SearchOverview(isFinal = true)
+                        if (shown.intent.raw != _overview.value.intent.raw) resetPages()
+                        _overview.value = shown
+                        val tracks = shown.songs
                         _state.update {
                             it.copy(
                                 tracks = tracks,
-                                isLoading = stillSearching && !result.isFinal,
-                                error = if (failed && stillSearching) "Search failed. Check your connection and try again." else null,
+                                isLoading = stillSearching && !update.songsFinal,
+                                error = if (update.failed && stillSearching && shown.isEmpty) "Search failed. Check your connection and try again." else null,
                             )
                         }
-                        if (result.isFinal && stillSearching && tracks.isNotEmpty()) {
+                        if (update.songsFinal && stillSearching && tracks.isNotEmpty()) {
                             prefetch.prefetch(tracks.take(PREFETCH_LIMIT))
                         }
                     }
             }
         }
 
+        private fun overviewFlow(intent: QueryIntent): Flow<OverviewUpdate> {
+            val songs =
+                repository
+                    .search(overviewRepository.pagedText(intent))
+                    .map { SongUpdate(it.tracks, it.isFinal, failed = false) }
+                    .catch { emit(SongUpdate(emptyList(), isFinal = true, failed = true)) }
+                    .onStart { emit(SongUpdate(emptyList(), isFinal = false, failed = false)) }
+            val extras =
+                overviewRepository
+                    .extras(intent)
+                    .catch { e -> if (e is CancellationException) throw e else emit(OverviewRepository.Extras(done = true)) }
+                    .onStart { emit(OverviewRepository.Extras()) }
+            return combine(songs, extras) { s, e ->
+                val artists = OverviewRanker.rankArtists(intent, e.artists)
+                val albums = OverviewRanker.rankAlbums(intent, e.albums, artists)
+                val playlists = OverviewRanker.rankPlaylists(intent, e.playlists)
+                val merged = OverviewRanker.diversify(OverviewRanker.withRelated(s.tracks, e.related))
+                OverviewUpdate(
+                    overview =
+                        SearchOverview(
+                            intent = intent,
+                            top = OverviewRanker.pickTop(intent, merged, artists, albums, playlists),
+                            songs = merged,
+                            artists = artists,
+                            albums = albums,
+                            playlists = playlists,
+                            isFinal = s.isFinal && e.done,
+                        ),
+                    songsFinal = s.isFinal,
+                    failed = s.failed,
+                )
+            }
+        }
+
+        private fun resetPages() {
+            pageJobs.values.forEach { it.cancel() }
+            pageJobs.clear()
+            _pages.value = SectionPages()
+        }
+
+        internal fun loadMore(scope: SearchScope) {
+            when (scope) {
+                SearchScope.SONGS, SearchScope.LYRICS ->
+                    loadPage<Track>(
+                        kind = PageKind.SONGS,
+                        read = { it.songs },
+                        write = { p, v -> p.copy(songs = v) },
+                        seed = { PagedList(nextIndex = SONG_FIRST_PAGE) },
+                        fetch = { intent, index -> overviewRepository.songsPage(intent, index) },
+                        rank = { intent, rows, shown ->
+                            val on = shown.songs.mapTo(HashSet()) { TrackIdentity.key(it.title, it.artist) }
+                            val candidates = rows.mapIndexed { i, t -> Candidate(t, popularity = 0.0, position = SONG_FIRST_PAGE + i) }
+                            SearchRanking.rank(overviewRepository.pagedText(intent), candidates)
+                                .filterNot { TrackIdentity.key(it.title, it.artist) in on }
+                        },
+                        key = { TrackIdentity.key(it.title, it.artist) },
+                    )
+
+                SearchScope.ARTISTS ->
+                    loadPage<ArtistEntry>(
+                        kind = PageKind.ARTISTS,
+                        read = { it.artists },
+                        write = { p, v -> p.copy(artists = v) },
+                        seed = { o -> PagedList(o.artists, SECTION_FIRST_PAGE, exhausted = o.intent.isTagOnly) },
+                        fetch = { intent, index -> overviewRepository.artistsPage(intent, index) },
+                        rank = { intent, rows, _ -> OverviewRanker.rankArtists(intent, rows) },
+                        key = { it.id.toString() },
+                    )
+
+                SearchScope.ALBUMS ->
+                    loadPage<AlbumEntry>(
+                        kind = PageKind.ALBUMS,
+                        read = { it.albums },
+                        write = { p, v -> p.copy(albums = v) },
+                        seed = { o -> PagedList(o.albums, SECTION_FIRST_PAGE, exhausted = o.intent.isTagOnly) },
+                        fetch = { intent, index -> overviewRepository.albumsPage(intent, index) },
+                        rank = { intent, rows, shown -> OverviewRanker.rankAlbums(intent, rows, shown.artists) },
+                        key = { it.id.toString() },
+                    )
+
+                SearchScope.PLAYLISTS, SearchScope.VIBES ->
+                    loadPage<PlaylistEntry>(
+                        kind = PageKind.PLAYLISTS,
+                        read = { it.playlists },
+                        write = { p, v -> p.copy(playlists = v) },
+                        seed = { o -> PagedList(o.playlists, SECTION_FIRST_PAGE) },
+                        fetch = { intent, index -> overviewRepository.playlistsPage(intent, index) },
+                        rank = { intent, rows, _ -> OverviewRanker.rankPlaylists(intent, rows) },
+                        key = { it.id.toString() },
+                    )
+
+                SearchScope.TOP -> Unit
+            }
+        }
+
+        private fun <T> loadPage(
+            kind: PageKind,
+            read: (SectionPages) -> PagedList<T>,
+            write: (SectionPages, PagedList<T>) -> SectionPages,
+            seed: (SearchOverview) -> PagedList<T>,
+            fetch: suspend (QueryIntent, Int) -> OverviewRepository.PageResult<T>?,
+            rank: (QueryIntent, List<T>, SearchOverview) -> List<T>,
+            key: (T) -> String,
+        ) {
+            if (pageJobs[kind]?.isActive == true) return
+            val asked = _overview.value.intent
+            if (asked.raw.isBlank()) return
+            pageJobs[kind] =
+                viewModelScope.launch {
+                    val settled = withTimeoutOrNull(PAGE_WAIT_MS) { _overview.first { it.intent.raw == asked.raw && it.isFinal } }
+                    val shown = settled ?: _overview.value
+                    if (shown.intent.raw != asked.raw) return@launch
+
+                    var page = read(_pages.value)
+                    if (page.items.isEmpty() && page.nextIndex == 0) page = seed(shown)
+                    if (page.exhausted) {
+                        _pages.update { write(it, page) }
+                        return@launch
+                    }
+                    _pages.update { write(it, page.copy(loading = true, failed = false)) }
+
+                    var emptyRun = 0
+                    while (true) {
+                        val result = fetch(asked, page.nextIndex)
+                        if (result == null) {
+                            if (_overview.value.intent.raw == asked.raw) _pages.update { write(it, page.copy(loading = false, failed = true)) }
+                            return@launch
+                        }
+                        val before = page.items.size
+                        page =
+                            OverviewRanker.appendPage(
+                                page,
+                                rank(asked, result.items, shown),
+                                requested = SEARCH_PAGE_SIZE,
+                                rawCount = result.rawCount,
+                                key = key,
+                            )
+                        if (page.items.size > before || page.exhausted) break
+                        if (++emptyRun >= MAX_EMPTY_PAGES) {
+                            page = page.copy(exhausted = true)
+                            break
+                        }
+                    }
+                    if (_overview.value.intent.raw == asked.raw) _pages.update { write(it, page) }
+                }
+        }
+
+        internal fun playPlaylist(
+            entry: PlaylistEntry,
+            onReady: (Track, List<Track>) -> Unit,
+            onFailed: () -> Unit,
+        ) {
+            playlistJob?.cancel()
+            playlistJob =
+                viewModelScope.launch {
+                    val page = overviewRepository.playlistTracksPage(entry.id, 0, PlaylistQueue.limitFor(0))
+                    val head = page?.items.orEmpty().distinctBy { it.isrc }
+                    val first = head.firstOrNull()
+                    if (page == null || first == null) {
+                        onFailed()
+                        return@launch
+                    }
+                    onReady(first, head)
+                    appendRestOfPlaylist(entry, head, page.rawCount)
+                }
+        }
+
+        private suspend fun appendRestOfPlaylist(
+            entry: PlaylistEntry,
+            head: List<Track>,
+            firstRawCount: Int,
+        ) {
+            val anchor = head.mapTo(HashSet()) { it.isrc }
+            withTimeoutOrNull(QUEUE_WAIT_MS) {
+                musicPlayer.queue.first { q -> PlaylistQueue.holds(q.tracks.map { it.isrc }, anchor) }
+            } ?: return
+            var index = 0
+            var rawCount = firstRawCount
+            while (true) {
+                index = PlaylistQueue.nextIndex(index, rawCount, entry.trackCount) ?: return
+                val page = fetchPlaylistPage(entry.id, index) ?: return
+                rawCount = page.rawCount
+                val queued = musicPlayer.queue.value.tracks
+                if (!PlaylistQueue.holds(queued.map { it.isrc }, anchor)) return
+                val fresh = PlaylistQueue.fresh(page.items, queued.mapTo(HashSet()) { it.isrc })
+                if (fresh.isNotEmpty()) musicPlayer.addAllToQueue(fresh)
+            }
+        }
+
+        private suspend fun fetchPlaylistPage(
+            id: Long,
+            index: Int,
+        ): OverviewRepository.PageResult<Track>? {
+            var attempt = 0
+            while (true) {
+                overviewRepository.playlistTracksPage(id, index, PlaylistQueue.limitFor(index))?.let { return it }
+                if (attempt >= PLAYLIST_RETRY_DELAYS_MS.size) return null
+                delay(PLAYLIST_RETRY_DELAYS_MS[attempt++])
+            }
+        }
+
         fun updateQuery(value: String) {
             val changed = query.value != value
             query.value = value
-            if (value.isBlank()) artistSignal.value = null
             val searching = value.trim().length >= MIN_QUERY_LENGTH
             _state.update {
                 if (value.isBlank()) {

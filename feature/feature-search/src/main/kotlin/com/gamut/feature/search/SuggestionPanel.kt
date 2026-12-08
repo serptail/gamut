@@ -45,6 +45,7 @@ internal fun SuggestionPanel(
     onArtist: (Suggestion.Artist) -> Unit,
     onSong: (Suggestion.Song) -> Unit,
     onAlbum: (Suggestion.Album) -> Unit,
+    onTag: (Suggestion.Tag) -> Unit,
     onSearch: (String) -> Unit,
     onFill: (String) -> Unit,
 ) {
@@ -57,7 +58,7 @@ internal fun SuggestionPanel(
         ) {
             suggestions.forEachIndexed { index, suggestion ->
                 if (index > 0) {
-                    val inset = if (suggestion is Suggestion.Text) 48.dp else 70.dp
+                    val inset = if (suggestion is Suggestion.Text || suggestion is Suggestion.Tag) 48.dp else 64.dp
                     Box(Modifier.fillMaxWidth().padding(start = inset).height(0.5.dp).background(ink(0.08f)))
                 }
                 when (suggestion) {
@@ -97,6 +98,10 @@ internal fun SuggestionPanel(
                         )
                     }
 
+                    is Suggestion.Tag -> {
+                        TagRow(tag = suggestion, onClick = { onTag(suggestion) })
+                    }
+
                     is Suggestion.Text -> {
                         TextRow(
                             text = suggestion.text,
@@ -112,7 +117,7 @@ internal fun SuggestionPanel(
     }
 }
 
-private val EntityArtSize: Dp = 42.dp
+private val EntityArtSize: Dp = 38.dp
 
 @Composable
 private fun EntityRow(
@@ -129,7 +134,7 @@ private fun EntityRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .height(52.dp)
             .pressScale(onClick = onClick, scaleDown = 0.985f)
             .padding(start = 14.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -159,6 +164,34 @@ private fun EntityRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+@Composable
+private fun TagRow(
+    tag: Suggestion.Tag,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .pressScale(onClick = onClick, scaleDown = 0.985f)
+            .padding(start = 14.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(EntityArtSize - 14.dp), contentAlignment = Alignment.CenterStart) {
+            Text("#", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = ink(0.4f))
+        }
+        Text(
+            tag.label,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+            color = ink(0.85f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+        )
+        Text(tag.kind, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
     }
 }
 

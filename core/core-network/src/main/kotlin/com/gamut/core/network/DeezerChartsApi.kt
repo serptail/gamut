@@ -71,6 +71,13 @@ interface DeezerChartsApi {
         @Query("limit") limit: Int,
     ): DeezerTrackResponse
 
+    @GET("playlist/{id}/tracks")
+    suspend fun playlistTracksPage(
+        @Path("id") id: Long,
+        @Query("limit") limit: Int,
+        @Query("index") index: Int,
+    ): DeezerTrackResponse
+
     @GET("artist/{id}/albums")
     suspend fun artistAlbums(
         @Path("id") id: Long,
@@ -81,5 +88,33 @@ interface DeezerChartsApi {
     suspend fun albumTracks(
         @Path("id") id: Long,
         @Query("limit") limit: Int,
+    ): DeezerTrackResponse
+
+    @GET("search/artist")
+    suspend fun searchArtistsPage(
+        @Query("q") query: String,
+        @Query("limit") limit: Int,
+        @Query("index") index: Int,
+    ): DeezerArtistSearchResponse
+
+    @GET("search/album")
+    suspend fun searchAlbumsPage(
+        @Query("q") query: String,
+        @Query("limit") limit: Int,
+        @Query("index") index: Int,
+    ): DeezerAlbumResponse
+
+    @GET("search/playlist")
+    suspend fun searchPlaylistsPage(
+        @Query("q") query: String,
+        @Query("limit") limit: Int,
+        @Query("index") index: Int,
+    ): DeezerPlaylistResponse
+
+    @GET("search/track")
+    suspend fun searchTracksPage(
+        @Query("q") query: String,
+        @Query("limit") limit: Int,
+        @Query("index") index: Int,
     ): DeezerTrackResponse
 }
