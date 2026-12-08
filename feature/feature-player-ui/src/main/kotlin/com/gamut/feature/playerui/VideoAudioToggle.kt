@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +42,8 @@ private val ThumbWidth = (TrackWidth - TrackInset * 2) / 2
 private val ThumbHeight = TrackHeight - TrackInset * 2
 private val OnThumbInk = Color(0xFF111111)
 
+internal val LocalVideoLoading = compositionLocalOf { false }
+
 @Composable
 internal fun VideoAudioToggle(
     videoOn: Boolean,
@@ -51,6 +55,7 @@ internal fun VideoAudioToggle(
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
         label = "avThumb",
     )
+    val loading = LocalVideoLoading.current && videoOn
     val audioInk by animateColorAsState(
         targetValue = if (videoOn) Color.White.copy(alpha = 0.85f) else OnThumbInk,
         animationSpec = tween(200),
@@ -66,7 +71,7 @@ internal fun VideoAudioToggle(
         modifier
             .semantics(mergeDescendants = true) {
                 role = Role.Switch
-                contentDescription = if (videoOn) "Music video on. Switch to audio only" else "Audio only. Switch to music video"
+                contentDescription = if (loading) "Music video loading. Switch to audio only" else if (videoOn) "Music video on. Switch to audio only" else "Audio only. Switch to music video"
             }.bounceTap(onClick = onToggle)
             .padding(horizontal = 8.dp, vertical = 5.dp),
     ) {
@@ -90,7 +95,11 @@ internal fun VideoAudioToggle(
                     Icon(PhosphorIcons.Bold.MusicNotes, contentDescription = null, tint = audioInk, modifier = Modifier.size(15.dp))
                 }
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    Icon(PhosphorIcons.Bold.VideoCamera, contentDescription = null, tint = videoInk, modifier = Modifier.size(15.dp))
+                    if (loading) {
+                        CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp, color = videoInk)
+                    } else {
+                        Icon(PhosphorIcons.Bold.VideoCamera, contentDescription = null, tint = videoInk, modifier = Modifier.size(15.dp))
+                    }
                 }
             }
         }

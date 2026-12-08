@@ -28,10 +28,9 @@ class MotionCoverResolver
         @ApplicationContext private val context: Context,
         private val prefs: MotionCoverPreferences,
         apple: AppleMotionCoverSource,
-        tidal: TidalMotionCoverSource,
         community: CommunityMotionCoverSource,
     ) : MotionCoverProvider {
-        private val sources: List<MotionCoverSource> = listOf(apple, tidal, community)
+        private val sources: List<MotionCoverSource> = listOf(apple, community)
         private val cache = ConcurrentHashMap<String, Cached>()
 
         private data class Cached(

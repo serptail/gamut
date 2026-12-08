@@ -439,6 +439,7 @@ fun PlaylistScreen(
                         tags = playlist?.tags.orEmpty(),
                         songCount = songs.size,
                         artistCount = artistCount,
+                        totalMs = songs.sumOf { it.durationMs.toLong() },
                         statusLine = headerStatus,
                         downloadUi = downloadUi,
                         offline = downloadUi.status == PlaylistDownloadStatus.Done,
@@ -751,6 +752,15 @@ fun PlaylistScreen(
                         }
                     }
                     SheetCard {
+                        if (streamedIsrcs.isNotEmpty() && downloadUi.status != PlaylistDownloadStatus.Done) {
+                            val running = downloadUi.status == PlaylistDownloadStatus.Active
+                            SheetActionRow(
+                                icon = if (running) TablerIcons.Close else TablerIcons.Download,
+                                label = if (running) "Cancel download" else "Download playlist",
+                                onClick = { closeSheet(state) { onDownloadClick() } },
+                            )
+                            SheetCardDivider()
+                        }
                         SheetActionRow(
                             icon = TablerIcons.Photo,
                             label = "Change cover art",
@@ -1042,6 +1052,54 @@ private fun SearchField(
     }
 }
 
+private val ClassicCoverShape = RoundedCornerShape(16.dp)
+
+private fun metaLine(
+    songCount: Int,
+    totalMs: Long,
+    offline: Boolean,
+): String =
+    if (songCount == 0) {
+        "Empty"
+    } else {
+        buildList {
+            add(plural(songCount, "song"))
+            if (totalMs > 0) add(vinylLength(totalMs))
+            if (offline) add("Offline")
+        }.joinToString("  \u00B7  ")
+    }
+
+@Composable
+private fun MetaText(
+    text: String,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign? = null,
+) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp, fontFeatureSettings = "tnum"),
+        color = ink(0.55f),
+        textAlign = textAlign,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun StatusText(
+    text: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign? = null,
+) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),
+        color = if (active) MaterialTheme.colorScheme.primary else ink(0.55f),
+        textAlign = textAlign,
+        modifier = modifier,
+    )
+}
+
 @Composable
 private fun PlaylistHeader(
     title: String,
@@ -1049,6 +1107,7 @@ private fun PlaylistHeader(
     tags: List<String>,
     songCount: Int,
     artistCount: Int,
+    totalMs: Long,
     statusLine: String?,
     downloadUi: PlaylistDownloadUi,
     offline: Boolean,
@@ -1057,67 +1116,65 @@ private fun PlaylistHeader(
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (songCount > 0 || !coverUrl.isNullOrBlank()) {
-            Box(Modifier.fillMaxWidth(0.62f).aspectRatio(1f)) {
-                if (coverUrl.isNullOrBlank()) {
-                    Box(Modifier.fillMaxSize().clip(HeaderCoverShape).background(ink(0.07f)), contentAlignment = Alignment.Center) {
-                        Icon(PhosphorIcons.Bold.VinylRecord, null, tint = ink(0.6f), modifier = Modifier.size(56.dp))
+    val hasCover = songCount > 0 || !coverUrl.isNullOrBlank()
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            if (hasCover) {
+                Box(Modifier.size(132.dp)) {
+                    if (coverUrl.isNullOrBlank()) {
+                        Box(Modifier.fillMaxSize().clip(ClassicCoverShape).background(ink(0.07f)), contentAlignment = Alignment.Center) {
+                            Icon(PhosphorIcons.Bold.VinylRecord, null, tint = ink(0.6f), modifier = Modifier.size(40.dp))
+                        }
+                    } else {
+                        CoverImage(
+                            remember(coverUrl) { resolveCoverUrl(coverUrl, 400) },
+                            Modifier
+                                .fillMaxSize()
+                                .shadow(
+                                    16.dp,
+                                    ClassicCoverShape,
+                                    clip = false,
+                                    ambientColor = Color.Black.copy(alpha = 0.30f),
+                                    spotColor = Color.Black.copy(alpha = 0.30f),
+                                ).clip(ClassicCoverShape)
+                                .thumbnailBorder(ClassicCoverShape),
+                        )
                     }
-                } else {
-                    CoverImage(
-                        remember(coverUrl) { resolveCoverUrl(coverUrl, 600) },
-                        Modifier
-                            .fillMaxSize()
-                            .shadow(
-                                22.dp,
-                                HeaderCoverShape,
-                                clip = false,
-                                ambientColor = Color.Black.copy(alpha = 0.35f),
-                                spotColor = Color.Black.copy(alpha = 0.35f),
-                            ).clip(HeaderCoverShape)
-                            .thumbnailBorder(HeaderCoverShape),
-                    )
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, lineHeight = 30.sp),
+                    color = ink(),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                MetaText(metaLine(songCount, totalMs, offline), Modifier.padding(top = 8.dp))
+                if (statusLine != null) {
+                    StatusText(statusLine, downloadUi.status == PlaylistDownloadStatus.Active, Modifier.padding(top = 2.dp))
                 }
             }
         }
-        Text(
-            title,
-            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-            color = ink(),
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 24.dp).padding(top = 22.dp),
-        )
-        Text(
-            when {
-                songCount == 0 -> "Empty"
-                offline -> "${plural(songCount, "song")} \u00B7 ${plural(artistCount, "artist")} \u00B7 Available offline"
-                else -> "${plural(songCount, "song")} \u00B7 ${plural(artistCount, "artist")}"
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = ink(0.6f),
-            modifier = Modifier.padding(top = 6.dp),
-        )
-        if (statusLine != null) {
-            Text(
-                statusLine,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (downloadUi.status == PlaylistDownloadStatus.Active) MaterialTheme.colorScheme.primary else ink(0.6f),
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-        if (tags.isNotEmpty()) TagsRow(tags, Modifier.padding(horizontal = 24.dp).padding(top = 14.dp))
+        if (tags.isNotEmpty()) TagsRow(tags, Modifier.padding(horizontal = 24.dp).padding(top = 14.dp), centered = false)
         if (songCount > 0 || onMore != null) {
-            val onFill = LocalCoverPalette.current.base
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 20.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (songCount > 0) {
+                    ActionCircle(PhosphorIcons.Fill.Play, "Play", 52.dp, filled = true, onClick = onPlay)
+                    Spacer(Modifier.width(10.dp))
+                    ActionCircle(PhosphorIcons.Bold.Shuffle, "Shuffle", 44.dp, filled = false, onClick = onShuffle)
+                }
+                Spacer(Modifier.weight(1f))
                 if (songCount > 0) {
                     DownloadButton(
                         downloadUi,
                         onDownload,
                         size = 44.dp,
-                        glyphSize = 26.dp,
+                        glyphSize = 24.dp,
                         accent = MaterialTheme.colorScheme.primary,
                         idleIcon = PhosphorIcons.Bold.ArrowCircleDown,
                         doneIcon = PhosphorIcons.Fill.CheckCircle,
@@ -1126,23 +1183,6 @@ private fun PlaylistHeader(
                 if (onMore != null) {
                     Box(Modifier.size(44.dp).pressScale(onClick = onMore), contentAlignment = Alignment.Center) {
                         Icon(PhosphorIcons.Bold.DotsThreeVertical, "Playlist options", tint = ink(0.85f), modifier = Modifier.size(22.dp))
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                if (songCount > 0) {
-                    Box(Modifier.size(44.dp).pressScale(onClick = onShuffle), contentAlignment = Alignment.Center) {
-                        Icon(PhosphorIcons.Bold.Shuffle, "Shuffle", tint = ink(0.85f), modifier = Modifier.size(24.dp))
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(ink())
-                            .pressScale(onClick = onPlay, scaleDown = 0.94f, focusCorner = 28.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(PhosphorIcons.Fill.Play, "Play", tint = onFill, modifier = Modifier.size(24.dp))
                     }
                 }
             }
@@ -1232,27 +1272,6 @@ private fun WidePlaylistHero(
     }
 }
 
-@Composable
-private fun ActionPill(
-    label: String,
-    icon: ImageVector,
-    filled: Boolean,
-    onClick: () -> Unit,
-) {
-    val isLight = LocalCoverPalette.current.isLight
-    val content = if (filled) (if (isLight) Color.White else Color.Black) else ink()
-    Row(
-        Modifier
-            .pressScale(onClick = onClick)
-            .background(if (filled) ink() else ink(0.10f), PillShape)
-            .padding(horizontal = 18.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = content, modifier = Modifier.size(16.dp))
-        Text(label, style = MaterialTheme.typography.titleMedium, color = content, modifier = Modifier.padding(start = 8.dp))
-    }
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 private fun Modifier.rowPress(
     onClick: () -> Unit,
@@ -1300,7 +1319,7 @@ private fun PlaylistTrackRow(
                 Text(
                     track.title,
                     style =
-                        MaterialTheme.typography.titleMedium.copy(
+                        MaterialTheme.typography.bodyLarge.copy(
                             fontWeight = if (isPlaying) FontWeight.SemiBold else FontWeight.Medium,
                         ),
                     color = if (isPlaying) accent else ink(),
@@ -1312,8 +1331,8 @@ private fun PlaylistTrackRow(
             ArtistLine(track.artist, track.album, onArtist, stackSize = 18.dp, modifier = Modifier.padding(vertical = 1.dp)) { m ->
                 Text(
                     track.artist,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink(0.6f),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink(0.55f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = m,
@@ -1368,17 +1387,6 @@ private fun VinylHeader(
         } else {
             null
         }
-    val summary =
-        if (songCount == 0) {
-            "Empty"
-        } else {
-            buildString {
-                append(plural(songCount, "song"))
-                append(" \u00B7 ")
-                append(plural(artistCount, "artist"))
-                if (totalMs > 0) append(" \u00B7 ${vinylLength(totalMs)}")
-            }
-        }
 
     Column(
         Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp),
@@ -1386,7 +1394,7 @@ private fun VinylHeader(
     ) {
         if (songCount > 0) {
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-                val sleeve = (maxWidth / 1.5f * 0.94f).coerceAtMost(260.dp)
+                val sleeve = (maxWidth / 1.5f * 0.86f).coerceAtMost(232.dp)
                 val disc = sleeve * 0.96f
                 Box(Modifier.width(sleeve * 1.5f).height(sleeve).align(Alignment.Center)) {
                     Box(Modifier.size(disc).align(Alignment.CenterEnd)) {
@@ -1414,7 +1422,7 @@ private fun VinylHeader(
                                 Modifier.fillMaxSize().clip(VinylSleeveShape).background(ink(0.07f)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(PhosphorIcons.Bold.VinylRecord, null, tint = ink(0.6f), modifier = Modifier.size(56.dp))
+                                Icon(PhosphorIcons.Bold.VinylRecord, null, tint = ink(0.6f), modifier = Modifier.size(48.dp))
                             }
                         } else {
                             CoverImage(
@@ -1437,49 +1445,66 @@ private fun VinylHeader(
         }
         Text(
             title,
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
             color = ink(),
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 24.dp).padding(top = 22.dp),
+            modifier = Modifier.padding(horizontal = 24.dp).padding(top = 20.dp),
         )
-        Text(
-            summary,
-            style = MaterialTheme.typography.bodyMedium,
-            color = ink(0.6f),
-            modifier = Modifier.padding(top = 4.dp),
-        )
+        MetaText(metaLine(songCount, totalMs, offline), Modifier.padding(top = 6.dp), TextAlign.Center)
         if (statusLine != null) {
-            Text(statusLine, style = MaterialTheme.typography.bodyMedium, color = ink(0.6f), modifier = Modifier.padding(top = 2.dp))
+            StatusText(statusLine, downloadUi.status == PlaylistDownloadStatus.Active, Modifier.padding(top = 2.dp), TextAlign.Center)
         }
         if (tags.isNotEmpty()) TagsRow(tags, Modifier.padding(horizontal = 24.dp).padding(top = 14.dp))
-        if (offline) AvailableOfflineLine(Modifier.padding(top = if (tags.isNotEmpty()) 10.dp else 8.dp))
         if (songCount > 0 || onMore != null) {
-            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .padding(top = 18.dp)
+                    .clip(PillShape)
+                    .background(ink(0.07f))
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (songCount > 0) {
-                    ActionPill("Play", PhosphorIcons.Fill.Play, filled = true, onClick = onPlay)
-                    Spacer(Modifier.width(10.dp))
-                    ActionPill("Shuffle", PhosphorIcons.Bold.Shuffle, filled = false, onClick = onShuffle)
-                }
-                Spacer(Modifier.weight(1f))
-                if (songCount > 0) {
+                    DeckButton(PhosphorIcons.Bold.Shuffle, "Shuffle", 44.dp, filled = false, onClick = onShuffle)
+                    DeckButton(PhosphorIcons.Fill.Play, "Play", 52.dp, filled = true, onClick = onPlay)
                     DownloadButton(
                         downloadUi,
                         onDownload,
-                        size = 40.dp,
+                        size = 44.dp,
                         glyphSize = 22.dp,
                         idleIcon = PhosphorIcons.Bold.BoxArrowDown,
                         doneIcon = PhosphorIcons.Fill.Archive,
                     )
                 }
                 if (onMore != null) {
-                    Box(Modifier.size(40.dp).pressScale(onClick = onMore), contentAlignment = Alignment.Center) {
-                        Icon(PhosphorIcons.Bold.DotsThreeVertical, "Playlist options", tint = ink(0.85f), modifier = Modifier.size(20.dp))
-                    }
+                    DeckButton(PhosphorIcons.Bold.DotsThreeVertical, "Playlist options", 44.dp, filled = false, onClick = onMore)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DeckButton(
+    icon: ImageVector,
+    description: String,
+    size: Dp,
+    filled: Boolean,
+    onClick: () -> Unit,
+) {
+    val isLight = LocalCoverPalette.current.isLight
+    val tint = if (filled) (if (isLight) Color.White else Color.Black) else ink(0.85f)
+    Box(
+        Modifier
+            .size(size)
+            .pressScale(onClick = onClick)
+            .background(if (filled) ink() else Color.Transparent, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, description, tint = tint, modifier = Modifier.size(size * 0.42f))
     }
 }
 
@@ -1545,7 +1570,7 @@ private fun VinylTrackRow(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val fill by animateColorAsState(
-        targetValue = if (isPlaying) accent.copy(alpha = 0.14f) else ink(if (pressed) 0.12f else 0.07f),
+        targetValue = if (isPlaying) accent.copy(alpha = 0.14f) else ink(if (pressed) 0.10f else 0.05f),
         animationSpec = tween(140),
         label = "table-row-fill",
     )
@@ -1564,7 +1589,7 @@ private fun VinylTrackRow(
                 if (isPlaying) {
                     NowPlayingBars(color = accent)
                 } else {
-                    Text(label, style = MaterialTheme.typography.bodyMedium, color = ink(0.4f))
+                    Text(label, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = ink(0.4f))
                 }
             }
             BadgedCover(local = track.isLocal) {
@@ -1674,17 +1699,6 @@ private fun ImmersiveHeader(
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
 ) {
-    val summary =
-        if (songCount == 0) {
-            "Empty"
-        } else {
-            buildString {
-                append(plural(songCount, "song"))
-                append(" \u00B7 ")
-                append(plural(artistCount, "artist"))
-                if (totalMs > 0) append(" \u00B7 ${vinylLength(totalMs)}")
-            }
-        }
     Column(
         Modifier.fillMaxWidth().padding(top = if (hasArt) 0.dp else 8.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1692,24 +1706,18 @@ private fun ImmersiveHeader(
         if (hasArt) Spacer(Modifier.height(artSpace))
         Text(
             title,
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
             color = ink(),
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 28.dp),
         )
-        Text(
-            summary,
-            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.7.sp),
-            color = ink(0.6f),
-            modifier = Modifier.padding(top = 6.dp),
-        )
+        MetaText(metaLine(songCount, totalMs, offline), Modifier.padding(top = 6.dp), TextAlign.Center)
         if (statusLine != null) {
-            Text(statusLine, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.7.sp), color = ink(0.6f), modifier = Modifier.padding(top = 2.dp))
+            StatusText(statusLine, downloadUi.status == PlaylistDownloadStatus.Active, Modifier.padding(top = 2.dp), TextAlign.Center)
         }
         if (tags.isNotEmpty()) TagsRow(tags, Modifier.padding(horizontal = 24.dp).padding(top = 14.dp))
-        if (offline) AvailableOfflineLine(Modifier.padding(top = if (tags.isNotEmpty()) 10.dp else 8.dp))
         if (songCount > 0 || onMore != null) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 18.dp),

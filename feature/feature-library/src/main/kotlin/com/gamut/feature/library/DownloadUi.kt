@@ -2,12 +2,10 @@ package com.gamut.feature.library
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -15,26 +13,30 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,33 +49,39 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Bold
 import com.adamglin.phosphoricons.Fill
 import com.adamglin.phosphoricons.bold.ArrowCircleDown
 import com.adamglin.phosphoricons.fill.CheckCircle
 import com.gamut.core.designsystem.collectIsPulsedAsState
+import com.gamut.core.designsystem.focusRing
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.feature.resolver.DownloadStage
 import com.gamut.feature.resolver.DownloadState
 import com.gamut.feature.resolver.describe
 import com.gamut.feature.resolver.formatSpeed
-import com.gamut.core.designsystem.focusRing
 
 private val FailureColor = Color(0xFFFF6B6B)
 
@@ -139,8 +147,59 @@ fun playlistDownloadUi(
 }
 
 private val GlyphSize = 28.dp
-private val ChipShape = RoundedCornerShape(11.dp)
 private val PillShape = RoundedCornerShape(percent = 50)
+private val PanelShape = RoundedCornerShape(18.dp)
+
+private const val TabularFigures = "tnum"
+
+private const val RingTrackAlpha = 0.16f
+
+@Composable
+private fun DownloadRing(
+    progress: Float?,
+    color: Color,
+    diameter: Dp,
+    stroke: Dp,
+    modifier: Modifier = Modifier,
+    trackColor: Color = color.copy(alpha = RingTrackAlpha),
+    content: @Composable BoxScope.() -> Unit = {},
+) {
+    val shown by animateFloatAsState(progress?.coerceIn(0f, 1f) ?: 0f, tween(260, easing = LinearEasing), label = "ringProgress")
+    val spin = if (progress == null) rememberInfiniteTransition(label = "ringSpin") else null
+    val angle = spin?.animateFloat(0f, 360f, infiniteRepeatable(tween(1000, easing = LinearEasing)), label = "ringAngle")?.value ?: 0f
+    Box(modifier.size(diameter), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val width = stroke.toPx()
+            val topLeft = Offset(width / 2f, width / 2f)
+            val arc = Size(this.size.width - width, this.size.height - width)
+            drawArc(trackColor, 0f, 360f, false, topLeft, arc, style = Stroke(width))
+            if (progress == null) {
+                drawArc(color, angle - 90f, 96f, false, topLeft, arc, style = Stroke(width, cap = StrokeCap.Round))
+            } else if (shown > 0f) {
+                drawArc(color, -90f, 360f * shown, false, topLeft, arc, style = Stroke(width, cap = StrokeCap.Round))
+            }
+        }
+        content()
+    }
+}
+
+@Composable
+private fun StopMark(
+    color: Color,
+    size: Dp,
+) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(color))
+}
+
+@Composable
+private fun BreathingDot(
+    color: Color,
+    size: Dp = 6.dp,
+) {
+    val transition = rememberInfiniteTransition(label = "breath")
+    val alpha by transition.animateFloat(0.25f, 0.9f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "breathAlpha")
+    Box(Modifier.size(size).graphicsLayer { this.alpha = alpha }.clip(CircleShape).background(color))
+}
 
 @Composable
 fun DownloadButton(
@@ -160,6 +219,7 @@ fun DownloadButton(
     var watched by remember { mutableStateOf(false) }
     LaunchedEffect(ui.status) { if (ui.status == PlaylistDownloadStatus.Active) watched = true }
     val active = ui.status == PlaylistDownloadStatus.Active
+    val plate by animateColorAsState(if (active) tint.copy(alpha = 0.09f) else Color.Transparent, tween(220), label = "downloadPlate")
     val label =
         when (ui.status) {
             PlaylistDownloadStatus.Idle -> "Download playlist"
@@ -176,6 +236,7 @@ fun DownloadButton(
                 scaleX = press
                 scaleY = press
             }.clip(PillShape)
+            .background(plate)
             .semantics { contentDescription = label }
             .focusRing(PillShape)
             .clickable(
@@ -201,26 +262,20 @@ fun DownloadButton(
                 }
 
                 PlaylistDownloadStatus.Active -> {
-                    val shown by animateFloatAsState(ui.progress.coerceIn(0f, 1f), tween(300), label = "playlistRing")
+                    val ring = glyphSize - 6.dp
                     Row(
-                        Modifier.padding(horizontal = 8.dp),
+                        Modifier.padding(start = 10.dp, end = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        if (ui.progress > 0f) {
-                            CircularProgressIndicator(
-                                progress = { shown },
-                                modifier = Modifier.size(glyphSize - 4.dp),
-                                color = accent,
-                                trackColor = tint.copy(alpha = 0.15f),
-                                strokeWidth = 2.5.dp,
-                            )
-                        } else {
-                            CircularProgressIndicator(modifier = Modifier.size(glyphSize - 4.dp), color = accent, strokeWidth = 2.5.dp)
-                        }
+                        DownloadRing(ui.progress.takeIf { it > 0f }, accent, ring, 2.5.dp) { StopMark(accent, ring * 0.32f) }
                         Text(
                             "${ui.percent}%",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            style =
+                                MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = TabularFigures,
+                                ),
                             color = accent,
                             maxLines = 1,
                         )
@@ -267,7 +322,6 @@ fun TrackDownloadButton(
             is DownloadState.Failed -> Kind.Failed
         }
     val percent = ((state as? DownloadState.Active)?.progress ?: 0f).coerceIn(0f, 1f)
-    val chip = glyph + 12.dp
     val description =
         when (kind) {
             Kind.Idle -> "Download"
@@ -292,73 +346,25 @@ fun TrackDownloadButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Crossfade(kind, modifier = Modifier.size(chip), animationSpec = tween(180), label = "trackDownload") { shown ->
-            Box(Modifier.size(chip), contentAlignment = Alignment.Center) {
+        Crossfade(kind, modifier = Modifier.size(glyph), animationSpec = tween(180), label = "trackDownload") { shown ->
+            Box(Modifier.size(glyph), contentAlignment = Alignment.Center) {
                 when (shown) {
-                    Kind.Idle -> {
-                        Icon(PhosphorIcons.Bold.ArrowCircleDown, null, tint = tint, modifier = Modifier.size(glyph))
-                    }
+                    Kind.Idle -> Icon(PhosphorIcons.Bold.ArrowCircleDown, null, tint = tint, modifier = Modifier.size(glyph))
 
-                    Kind.Failed -> {
-                        Box(
-                            Modifier.fillMaxSize().clip(ChipShape).border(1.5.dp, FailureColor, ChipShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(PhosphorIcons.Bold.ArrowCircleDown, null, tint = FailureColor, modifier = Modifier.size(glyph - 4.dp))
+                    Kind.Failed -> Icon(PhosphorIcons.Bold.ArrowCircleDown, null, tint = FailureColor, modifier = Modifier.size(glyph))
+
+                    Kind.Queued ->
+                        DownloadRing(0f, tint, glyph - 2.dp, 2.dp, trackColor = tint.copy(alpha = 0.4f)) {
+                            BreathingDot(tint)
                         }
-                    }
 
-                    Kind.Queued -> {
-                        Box(
-                            Modifier.fillMaxSize().clip(ChipShape).border(1.dp, tint.copy(alpha = 0.4f), ChipShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            PulseDots(tint)
-                        }
-                    }
+                    Kind.Preparing -> DownloadRing(null, accent, glyph - 2.dp, 2.dp) { StopMark(accent, glyph * 0.3f) }
 
-                    Kind.Preparing -> {
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .clip(ChipShape)
-                                .background(accent.copy(alpha = 0.08f))
-                                .border(1.dp, accent.copy(alpha = 0.3f), ChipShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            PulseDots(accent)
-                        }
-                    }
+                    Kind.Downloading -> DownloadRing(percent, accent, glyph - 2.dp, 2.dp) { StopMark(accent, glyph * 0.3f) }
 
-                    Kind.Downloading, Kind.Finishing -> {
-                        val fill by animateFloatAsState(percent, tween(250), label = "tileFill")
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .clip(ChipShape)
-                                .background(tint.copy(alpha = 0.12f))
-                                .border(1.dp, accent.copy(alpha = 0.35f), ChipShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                                Box(Modifier.fillMaxWidth().fillMaxHeight(fill).background(accent.copy(alpha = 0.3f)))
-                            }
-                            Text(
-                                if (shown == Kind.Finishing) "\u2026" else "${(percent * 100).toInt()}",
-                                style =
-                                    MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    ),
-                                color = accent,
-                                maxLines = 1,
-                            )
-                        }
-                    }
+                    Kind.Finishing -> DownloadRing(null, accent, glyph - 2.dp, 2.dp) { StopMark(accent, glyph * 0.3f) }
 
-                    Kind.Done -> {
-                        CheckCirclePop(animate = watched, color = accent, size = glyph)
-                    }
+                    Kind.Done -> CheckCirclePop(animate = watched, color = accent, size = glyph)
                 }
             }
         }
@@ -399,21 +405,11 @@ fun TrackDownloadStatus(
         contentAlignment = Alignment.Center,
     ) {
         when (state) {
-            DownloadState.Queued -> Box(Modifier.size(9.dp).border(1.5.dp, ink(0.35f), CircleShape))
+            DownloadState.Queued -> DownloadRing(0f, ink(0.5f), 16.dp, 1.75.dp, trackColor = ink(0.3f))
 
             is DownloadState.Active -> {
-                val shown by animateFloatAsState(state.progress.coerceIn(0f, 1f), tween(250), label = "trackRing")
-                if (state.stage == DownloadStage.Downloading && state.progress > 0f) {
-                    CircularProgressIndicator(
-                        progress = { shown },
-                        modifier = Modifier.size(18.dp),
-                        color = accent,
-                        trackColor = ink(0.12f),
-                        strokeWidth = 2.dp,
-                    )
-                } else {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = accent, strokeWidth = 2.dp)
-                }
+                val determinate = state.stage == DownloadStage.Downloading && state.progress > 0f
+                DownloadRing(if (determinate) state.progress else null, accent, 18.dp, 2.dp, trackColor = ink(0.12f))
             }
 
             DownloadState.Done -> Icon(PhosphorIcons.Fill.CheckCircle, null, tint = ink(0.4f), modifier = Modifier.size(15.dp))
@@ -439,37 +435,44 @@ fun DownloadProgressLine(
         exit = fadeOut(tween(220)) + shrinkVertically(tween(260)),
     ) {
         val shown = last
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val failed = shown is DownloadState.Failed
             val bar = if (failed) FailureColor else color
             when (shown) {
                 is DownloadState.Active ->
                     if (shown.stage == DownloadStage.Downloading) {
-                        TrackBar(shown.progress, bar)
+                        TrackBar(shown.progress, bar, height = 3.dp)
                     } else {
-                        IndeterminateBar(bar)
+                        IndeterminateBar(bar, height = 3.dp)
                     }
 
-                is DownloadState.Failed -> TrackBar(1f, bar.copy(alpha = 0.5f))
+                is DownloadState.Failed -> TrackBar(1f, bar.copy(alpha = 0.5f), height = 3.dp)
 
-                else -> IndeterminateBar(bar)
+                else -> IndeterminateBar(bar, height = 3.dp)
             }
+            val muted = if (failed) FailureColor else ink(0.55f)
             val text =
-                when (shown) {
-                    is DownloadState.Active ->
-                        if (shown.stage == DownloadStage.Downloading) {
-                            "${(shown.progress.coerceIn(0f, 1f) * 100).toInt()}% \u00b7 ${shown.describe()}"
-                        } else {
-                            shown.describe()
-                        }
+                buildAnnotatedString {
+                    when (shown) {
+                        is DownloadState.Active ->
+                            if (shown.stage == DownloadStage.Downloading) {
+                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = ink(0.85f))) {
+                                    append("${(shown.progress.coerceIn(0f, 1f) * 100).toInt()}%")
+                                }
+                                append("  \u00b7  ${shown.describe()}")
+                            } else {
+                                append(shown.describe())
+                            }
 
-                    is DownloadState.Failed -> "Failed \u00b7 ${shown.message.take(48)} \u00b7 tap to retry"
-                    else -> "Waiting in queue"
+                        is DownloadState.Failed -> append("Failed \u00b7 ${shown.message.take(48)} \u00b7 tap to retry")
+
+                        else -> append("Waiting in queue")
+                    }
                 }
             Text(
                 text,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (failed) FailureColor else ink(0.6f),
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TabularFigures),
+                color = muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -493,40 +496,61 @@ fun PlaylistDownloadPanel(
         exit = fadeOut(tween(200)) + shrinkVertically(tween(240)),
     ) {
         val shown = last
+        val active = shown.status == PlaylistDownloadStatus.Active
+        val barColor = if (active) color else FailureColor
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(color.copy(alpha = 0.08f))
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .clip(PanelShape)
+                .background(color.copy(alpha = 0.06f))
+                .border(1.dp, color.copy(alpha = 0.08f), PanelShape)
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        if (active) "Downloading" else "Download paused",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        if (active) "${minOf(shown.done + 1, shown.total)} of ${shown.total} songs" else "${shown.done} of ${shown.total} songs saved",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TabularFigures),
+                        color = ink(0.6f),
+                        maxLines = 1,
+                    )
+                }
                 Text(
-                    if (shown.status == PlaylistDownloadStatus.Active) "Downloading ${minOf(shown.done + 1, shown.total)} of ${shown.total}" else "Download paused",
-                    style = MaterialTheme.typography.titleSmall,
+                    "${shown.percent}%",
+                    style =
+                        MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = TabularFigures,
+                        ),
                     color = color,
-                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                )
+            }
+            TrackBar(shown.progress, barColor, height = 4.dp)
+            val line =
+                buildList {
+                    if (active && shown.bytesPerSec > 0) add(formatSpeed(shown.bytesPerSec))
+                    if (shown.waiting > 0) add("${shown.waiting} waiting")
+                    if (shown.failed > 0) add("${shown.failed} failed")
+                }.joinToString("  \u00b7  ")
+            if (line.isNotEmpty()) {
+                Text(
+                    line,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TabularFigures),
+                    color = if (shown.failed > 0 && !active) FailureColor else ink(0.55f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text("${shown.percent}%", style = MaterialTheme.typography.titleSmall, color = color)
             }
-            TrackBar(shown.progress, color, height = 6.dp)
-            val line =
-                buildList {
-                    if (shown.bytesPerSec > 0) add(formatSpeed(shown.bytesPerSec))
-                    if (shown.waiting > 0) add("${shown.waiting} waiting")
-                    add("${shown.done} done")
-                    if (shown.failed > 0) add("${shown.failed} failed")
-                }.joinToString(" \u00b7 ")
-            Text(
-                line,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (shown.failed > 0 && shown.status != PlaylistDownloadStatus.Active) FailureColor else ink(0.6f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }
@@ -543,7 +567,7 @@ private fun TrackBar(
             .fillMaxWidth()
             .height(height)
             .clip(CircleShape)
-            .background(color.copy(alpha = 0.16f)),
+            .background(color.copy(alpha = RingTrackAlpha)),
     ) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(shown).clip(CircleShape).background(color))
     }
@@ -559,7 +583,7 @@ private fun IndeterminateBar(
             .fillMaxWidth()
             .height(height)
             .clip(CircleShape)
-            .background(color.copy(alpha = 0.16f)),
+            .background(color.copy(alpha = RingTrackAlpha)),
     ) {
         IndeterminateSweep(color, Modifier.fillMaxSize())
     }
@@ -576,25 +600,7 @@ private fun IndeterminateSweep(
         val segment = size.width * 0.35f
         val x = -segment + phase * (size.width + segment)
         clipRect {
-            drawRoundRect(color, Offset(x, 0f), androidx.compose.ui.geometry.Size(segment, size.height), CornerRadius(size.height / 2f))
-        }
-    }
-}
-
-@Composable
-private fun PulseDots(color: Color) {
-    val transition = rememberInfiniteTransition(label = "dots")
-    val phase by transition.animateFloat(0f, 3f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "dotsPhase")
-    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-        repeat(3) { i ->
-            val behind = (phase - i + 3f) % 3f
-            Box(
-                Modifier
-                    .size(4.dp)
-                    .graphicsLayer { alpha = 1f - (behind / 3f) * 0.75f }
-                    .clip(CircleShape)
-                    .background(color),
-            )
+            drawRoundRect(color, Offset(x, 0f), Size(segment, size.height), CornerRadius(size.height / 2f))
         }
     }
 }

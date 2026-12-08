@@ -119,18 +119,19 @@ internal fun TagChip(
 internal fun TagsRow(
     tags: List<String>,
     modifier: Modifier = Modifier,
+    centered: Boolean = true,
 ) {
     FlowRow(
         modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, if (centered) Alignment.CenterHorizontally else Alignment.Start),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         tags.forEach { tag ->
             Text(
                 tag,
-                style = MaterialTheme.typography.labelLarge,
-                color = ink(0.8f),
-                modifier = Modifier.background(ink(0.08f), TagShape).padding(horizontal = 14.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = ink(0.75f),
+                modifier = Modifier.background(ink(0.07f), TagShape).padding(horizontal = 12.dp, vertical = 5.dp),
             )
         }
     }
