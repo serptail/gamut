@@ -32,7 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -226,7 +226,9 @@ internal class AlbumThread(
     val headerKey: Any,
     val songKeys: List<Any>,
     val color: Color,
-)
+) {
+    val lastSongKey: Any? = songKeys.lastOrNull()
+}
 
 internal fun ListEntry.Album.songKey(position: Int): String = "${items[position].value.isrc}-${items[position].index}"
 
@@ -236,18 +238,24 @@ internal fun albumThreads(
     folds: AlbumFolds,
     nowPlayingIsrc: String?,
     accent: Color,
-): List<AlbumThread> =
-    entries.mapNotNull { entry ->
-        if (entry is ListEntry.Album && folds.isOpen(entry.id)) {
-            AlbumThread(
-                headerKey = entry.key,
-                songKeys = entry.items.indices.map { entry.songKey(it) },
-                color = railColor(accent, nowPlayingIsrc != null && entry.holds(nowPlayingIsrc)),
-            )
-        } else {
-            null
+): List<AlbumThread> {
+    val quiet = railColor(accent, playing = false)
+    val active = railColor(accent, playing = true)
+    val open = folds.open
+    return remember(entries, open, nowPlayingIsrc, quiet, active) {
+        entries.mapNotNull { entry ->
+            if (entry is ListEntry.Album && entry.id in open) {
+                AlbumThread(
+                    headerKey = entry.key,
+                    songKeys = List(entry.items.size) { entry.songKey(it) },
+                    color = if (entry.holds(nowPlayingIsrc)) active else quiet,
+                )
+            } else {
+                null
+            }
         }
     }
+}
 
 internal fun Modifier.albumThreads(
     state: LazyListState,
@@ -258,42 +266,57 @@ internal fun Modifier.albumThreads(
     if (threads.isEmpty()) {
         this
     } else {
-        drawWithContent {
-            drawContent()
-            val info = state.layoutInfo
-            val visible = info.visibleItemsInfo
-            if (visible.isEmpty()) return@drawWithContent
-            val byKey = HashMap<Any, LazyListItemInfo>(visible.size * 2).also { m -> visible.forEach { m[it.key] = it } }
-            val origin = -info.viewportStartOffset.toFloat()
-            val lineX = x.toPx()
-            val radius = RailRadius.toPx()
-            val branch = RailBranch.toPx()
-            val startY = fromY.toPx()
-            clipRect(0f, 0f, size.width, size.height) {
-                threads.forEach { thread ->
-                    val header = byKey[thread.headerKey]
-                    val songs = thread.songKeys.mapNotNull { byKey[it] }
-                    if (header == null && songs.isEmpty()) return@forEach
-                    val endsHere = songs.isNotEmpty() && songs.last().key == thread.songKeys.last()
-                    val top = if (header != null) origin + header.offset + startY else -radius
-                    val bottom =
-                        if (endsHere) origin + songs.last().offset + songs.last().size / 2f - radius else size.height + radius
-                    val path = Path()
-                    if (bottom > top) {
-                        path.moveTo(lineX, top)
-                        path.lineTo(lineX, bottom)
+        drawWithCache {
+            val headerOf = HashMap<Any, Int>(threads.size * 2)
+            val songOf = HashMap<Any, Int>()
+            threads.forEachIndexed { t, thread ->
+                headerOf[thread.headerKey] = t
+                thread.songKeys.forEach { songOf[it] = t }
+            }
+            val headers = arrayOfNulls<LazyListItemInfo>(threads.size)
+            val songs = Array(threads.size) { ArrayList<LazyListItemInfo>() }
+            val path = Path()
+            onDrawWithContent {
+                drawContent()
+                val info = state.layoutInfo
+                val visible = info.visibleItemsInfo
+                if (visible.isEmpty()) return@onDrawWithContent
+                headers.fill(null)
+                songs.forEach { it.clear() }
+                for (item in visible) {
+                    headerOf[item.key]?.let { headers[it] = item }
+                    songOf[item.key]?.let { songs[it].add(item) }
+                }
+                val origin = -info.viewportStartOffset.toFloat()
+                val lineX = x.toPx()
+                val radius = RailRadius.toPx()
+                val branch = RailBranch.toPx()
+                val startY = fromY.toPx()
+                val stroke = Stroke(width = RailWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                clipRect(0f, 0f, size.width, size.height) {
+                    for (t in threads.indices) {
+                        val thread = threads[t]
+                        val header = headers[t]
+                        val rows = songs[t]
+                        if (header == null && rows.isEmpty()) continue
+                        val last = rows.lastOrNull()
+                        val endsHere = last != null && last.key == thread.lastSongKey
+                        val top = if (header != null) origin + header.offset + startY else -radius
+                        val bottom =
+                            if (endsHere) origin + last!!.offset + last.size / 2f - radius else size.height + radius
+                        path.rewind()
+                        if (bottom > top) {
+                            path.moveTo(lineX, top)
+                            path.lineTo(lineX, bottom)
+                        }
+                        for (song in rows) {
+                            val mid = origin + song.offset + song.size / 2f
+                            path.moveTo(lineX, mid - radius)
+                            path.arcTo(Rect(lineX, mid - radius * 2f, lineX + radius * 2f, mid), 180f, -90f, false)
+                            path.lineTo(lineX + radius + branch, mid)
+                        }
+                        drawPath(path, thread.color, style = stroke)
                     }
-                    songs.forEach { song ->
-                        val mid = origin + song.offset + song.size / 2f
-                        path.moveTo(lineX, mid - radius)
-                        path.arcTo(Rect(lineX, mid - radius * 2f, lineX + radius * 2f, mid), 180f, -90f, false)
-                        path.lineTo(lineX + radius + branch, mid)
-                    }
-                    drawPath(
-                        path,
-                        thread.color,
-                        style = Stroke(width = RailWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-                    )
                 }
             }
         }

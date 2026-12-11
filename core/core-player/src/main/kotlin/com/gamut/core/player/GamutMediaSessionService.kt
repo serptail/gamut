@@ -131,15 +131,6 @@ class GamutMediaSessionService : MediaLibraryService() {
                 }
                 add(
                     CommandButton
-                        .Builder(if (state.shuffle) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
-                        .setDisplayName(if (state.shuffle) "Shuffle on" else "Shuffle off")
-                        .setSessionCommand(shuffleCommand)
-                        .setCustomIconResId(if (state.shuffle) R.drawable.gamut_ic_shuffle_on else R.drawable.gamut_ic_shuffle_off)
-                        .setSlots(CommandButton.SLOT_OVERFLOW)
-                        .build(),
-                )
-                add(
-                    CommandButton
                         .Builder(
                             when (state.repeat) {
                                 RepeatMode.OFF -> CommandButton.ICON_REPEAT_OFF
@@ -160,6 +151,15 @@ class GamutMediaSessionService : MediaLibraryService() {
                                 RepeatMode.ONE -> R.drawable.gamut_ic_repeat_one
                             },
                         ).setSlots(CommandButton.SLOT_OVERFLOW)
+                        .build(),
+                )
+                add(
+                    CommandButton
+                        .Builder(if (state.shuffle) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
+                        .setDisplayName(if (state.shuffle) "Shuffle on" else "Shuffle off")
+                        .setSessionCommand(shuffleCommand)
+                        .setCustomIconResId(if (state.shuffle) R.drawable.gamut_ic_shuffle_on else R.drawable.gamut_ic_shuffle_off)
+                        .setSlots(CommandButton.SLOT_OVERFLOW)
                         .build(),
                 )
             }

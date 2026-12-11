@@ -141,7 +141,7 @@ import com.gamut.core.designsystem.wideGutter
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.rememberArtistTap
 import com.gamut.core.designsystem.splitArtists
-import com.gamut.core.designsystem.squareArtUrl
+import com.gamut.core.designsystem.thumbArtUrl
 import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.core.model.Track
 import com.gamut.core.model.TrackSource
@@ -1314,7 +1314,7 @@ private fun TrackResultRow(
             },
         ) {
             ArtImage(
-                url = remember(track.albumArtUrl) { squareArtUrl(track.albumArtUrl, 256) },
+                url = remember(track.albumArtUrl) { thumbArtUrl(track.albumArtUrl, 256) },
                 modifier =
                     Modifier
                         .size(width = if (isYoutubeThumb) 84.dp else 48.dp, height = 48.dp)

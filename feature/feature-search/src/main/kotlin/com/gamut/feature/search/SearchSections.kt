@@ -39,7 +39,7 @@ import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
-import com.gamut.core.designsystem.squareArtUrl
+import com.gamut.core.designsystem.thumbArtUrl
 import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.core.model.Track
 
@@ -145,7 +145,7 @@ private fun EntryImage(
     description: String,
 ) {
     ArtImage(
-        url = remember(url) { url?.let { squareArtUrl(it, 320) } },
+        url = remember(url) { thumbArtUrl(url, 320) },
         modifier = Modifier.size(size).clip(shape).thumbnailBorder(shape),
         contentDescription = description,
         fallback = { ArtworkFallbackIcon() },

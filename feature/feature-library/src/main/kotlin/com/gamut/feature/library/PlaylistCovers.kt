@@ -13,7 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
-import com.gamut.core.designsystem.squareArtUrl
+import com.gamut.core.designsystem.thumbArtUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,7 +30,7 @@ internal fun resolveCoverUrl(
     when {
         url.isNullOrBlank() -> ""
         url.startsWith("file:") || url.startsWith("content:") -> url
-        else -> squareArtUrl(url, size).orEmpty()
+        else -> thumbArtUrl(url, size).orEmpty()
     }
 
 @Composable

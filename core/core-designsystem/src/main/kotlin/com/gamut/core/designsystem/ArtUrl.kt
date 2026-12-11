@@ -1,5 +1,18 @@
 package com.gamut.core.designsystem
 
+fun artBucket(px: Int): Int =
+    when {
+        px <= 160 -> 160
+        px <= 320 -> 320
+        px <= 640 -> 640
+        else -> 1000
+    }
+
+fun thumbArtUrl(
+    url: String?,
+    px: Int = 320,
+): String? = squareArtUrl(url, artBucket(px))
+
 fun squareArtUrl(
     url: String?,
     px: Int = 800,

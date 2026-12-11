@@ -64,7 +64,14 @@
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
         <service android:name="com.gamut.feature.resolver.DownloadService" android:foregroundServiceType="dataSync" android:exported="false" />
         <service android:name="com.gamut.feature.resolver.MigrationService" android:foregroundServiceType="dataSync" android:exported="false" />
-        <service android:name=".ShazamListenService" android:foregroundServiceType="microphone" android:exported="false" />
+        <service android:name=".ShazamListenService" android:foregroundServiceType="microphone|shortService" android:exported="false" />
+        <!-- Quick Settings tile that identifies the song playing nearby. -->
+        <service android:name=".ShazamTileService" android:exported="true" android:icon="@drawable/ic_tile_identify" android:label="Identify song"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <activity android:name=".ShazamTileActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <receiver android:name="com.gamut.update.UpdateInstallReceiver" android:exported="false" />
         <provider
             android:name="androidx.startup.InitializationProvider"

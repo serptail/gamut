@@ -43,7 +43,7 @@ import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.TrackRowSkeleton
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
-import com.gamut.core.designsystem.squareArtUrl
+import com.gamut.core.designsystem.thumbArtUrl
 import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.core.model.Track
 
@@ -339,7 +339,7 @@ private fun ArtistBubble(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         ArtImage(
-            url = item.imageUrl,
+            url = remember(item.imageUrl) { thumbArtUrl(item.imageUrl, 320) },
             modifier =
                 Modifier
                     .size(92.dp)
@@ -372,7 +372,7 @@ private fun AlbumCard(
     val hold = onLongClick ?: if (item.track == null) albumActions?.let { open -> { open(item) } } else null
     Column(Modifier.width(size).pressScale(onClick = onClick, scaleDown = 0.96f, onLongClick = hold)) {
         ArtImage(
-            url = remember(item.imageUrl) { squareArtUrl(item.imageUrl, 400) },
+            url = remember(item.imageUrl) { thumbArtUrl(item.imageUrl, 400) },
             modifier =
                 Modifier
                     .size(size)
@@ -442,7 +442,7 @@ private fun ChartRow(
             }
         }
         ArtImage(
-            url = remember(item.imageUrl) { squareArtUrl(item.imageUrl, 256) },
+            url = remember(item.imageUrl) { thumbArtUrl(item.imageUrl, 256) },
             modifier =
                 Modifier
                     .size(52.dp)

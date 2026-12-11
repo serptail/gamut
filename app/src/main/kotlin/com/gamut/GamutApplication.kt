@@ -25,6 +25,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -60,6 +62,13 @@ class GamutApplication :
         ImageLoader
             .Builder(this)
             .components { add(NetworkRetryInterceptor(networkMonitor)) }
+            .okHttpClient {
+                OkHttpClient
+                    .Builder()
+                    .dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 16 })
+                    .build()
+            }.respectCacheHeaders(false)
+            .crossfade(false)
             .build()
 
     override fun onCreate() {
