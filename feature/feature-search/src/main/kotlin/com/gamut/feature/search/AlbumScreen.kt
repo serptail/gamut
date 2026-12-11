@@ -77,6 +77,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Bold
@@ -1077,14 +1078,15 @@ private fun ArtistAvatar(
 ) {
     val modifier = Modifier.size(24.dp).clip(CircleShape)
     if (url != null) {
-        SubcomposeAsyncImage(
-            model = url,
-            contentDescription = artist,
-            modifier = modifier.thumbnailBorder(CircleShape),
-            contentScale = ContentScale.Crop,
-            loading = { ArtistAvatarFallback() },
-            error = { ArtistAvatarFallback() },
-        )
+        Box(modifier.thumbnailBorder(CircleShape)) {
+            ArtistAvatarFallback()
+            AsyncImage(
+                model = url,
+                contentDescription = artist,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        }
     } else {
         Box(modifier) { ArtistAvatarFallback() }
     }

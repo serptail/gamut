@@ -136,10 +136,10 @@ import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.LocalNavSettled
 import com.gamut.core.designsystem.NowPlayingBars
 import com.gamut.core.designsystem.PlaylistStyle
+import com.gamut.core.designsystem.PressPulseSource
 import com.gamut.core.designsystem.ShareSheet
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.TransparentStatusBar
-import com.gamut.core.designsystem.collectIsPulsedAsState
 import com.gamut.core.designsystem.focusRing
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.isWideLayout
@@ -1278,12 +1278,11 @@ private fun Modifier.rowPress(
     onLongClick: () -> Unit,
 ): Modifier =
     composed {
-        val source = remember { MutableInteractionSource() }
-        val pulsed by source.collectIsPulsedAsState()
-        val scale by animateFloatAsState(if (pulsed) 0.98f else 1f, tween(90), label = "row-press")
+        val scope = rememberCoroutineScope()
+        val source = remember { PressPulseSource(scope, pressedScale = 0.98f) }
         graphicsLayer {
-            scaleX = scale
-            scaleY = scale
+            scaleX = source.scale
+            scaleY = source.scale
         }.onMenuKey(onLongClick)
             .focusRing(RoundedCornerShape(12.dp))
             .combinedClickable(interactionSource = source, indication = null, onClick = onClick, onLongClick = onLongClick)

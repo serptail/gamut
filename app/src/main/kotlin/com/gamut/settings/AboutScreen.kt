@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Bold
+import com.adamglin.phosphoricons.bold.ArrowCircleDown
 import com.adamglin.phosphoricons.bold.ArrowUpRight
 import com.adamglin.phosphoricons.bold.Code
 import com.adamglin.phosphoricons.bold.GithubLogo
@@ -43,6 +44,8 @@ import com.adamglin.phosphoricons.bold.Globe
 import com.adamglin.phosphoricons.bold.PaintBrush
 import com.adamglin.phosphoricons.bold.Scales
 import com.adamglin.phosphoricons.bold.User
+import com.gamut.changelog.Changelog
+import com.gamut.changelog.ChangelogDialog
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.LocalNotifier
 import com.gamut.core.designsystem.ink
@@ -81,6 +84,7 @@ fun AboutScreen(
     val clipboard = LocalClipboardManager.current
     val version = remember { versionLabel(context) }
     var showLibraries by remember { mutableStateOf(false) }
+    var showChangelog by remember { mutableStateOf(false) }
 
     val open: (String) -> Unit = { url ->
         runCatching { uriHandler.openUri(url) }.onFailure { notifier.info("No app can open this link") }
@@ -105,6 +109,13 @@ fun AboutScreen(
 
         GroupedHeader("Project")
         SettingsBlock(Modifier.padding(top = 0.dp)) {
+            GroupedRow(
+                "What\u2019s new",
+                PhosphorIcons.Bold.ArrowCircleDown,
+                subtitle = "See what changed in this update",
+                onClick = { showChangelog = true },
+            )
+            GroupedDivider()
             GroupedRow(
                 "Website",
                 PhosphorIcons.Bold.Globe,
@@ -162,6 +173,10 @@ fun AboutScreen(
         Spacer(Modifier.height(8.dp))
         SupportRow()
         Spacer(Modifier.height(16.dp))
+    }
+
+    if (showChangelog) {
+        ChangelogDialog(releases = Changelog.releases, onClose = { showChangelog = false })
     }
 
     if (showLibraries) {

@@ -124,6 +124,7 @@ import com.gamut.core.designsystem.NowPlayingBars
 import com.gamut.core.designsystem.ShareSheet
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.TransparentStatusBar
+import com.gamut.core.designsystem.PressPulseSource
 import com.gamut.core.designsystem.collectIsPulsedAsState
 import com.gamut.core.designsystem.glass
 import com.gamut.core.designsystem.ink
@@ -796,10 +797,9 @@ private fun FavoriteRow(
     val shape = blockShape(first, last)
     val downloading = downloadState != null && downloadState != DownloadState.Done && downloadState !is DownloadState.Failed
 
-    val interaction = remember { MutableInteractionSource() }
-    val pulsed by interaction.collectIsPulsedAsState()
+    val scope = rememberCoroutineScope()
+    val interaction = remember { PressPulseSource(scope, pressedScale = 0.985f, spec = spring()) }
     val focused by interaction.collectIsFocusedAsState()
-    val scale by animateFloatAsState(if (pulsed) 0.985f else 1f, label = "rowPress")
     val fill by animateColorAsState(
         if (playing) accent.copy(alpha = 0.14f) else ink(if (focused) 0.12f else 0.07f),
         tween(GamutMotion.CONTENT_MS),
@@ -810,7 +810,7 @@ private fun FavoriteRow(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = PageInset)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .graphicsLayer { scaleX = interaction.scale; scaleY = interaction.scale }
             .clip(shape)
             .background(fill)
             .then(if (focused) Modifier.border(2.dp, ink(0.9f), shape) else Modifier)
@@ -918,10 +918,9 @@ private fun FavoriteBlockRow(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = blockShape(first, last)
-    val interaction = remember { MutableInteractionSource() }
-    val pulsed by interaction.collectIsPulsedAsState()
+    val scope = rememberCoroutineScope()
+    val interaction = remember { PressPulseSource(scope, pressedScale = 0.985f, spec = spring()) }
     val focused by interaction.collectIsFocusedAsState()
-    val scale by animateFloatAsState(if (pulsed) 0.985f else 1f, label = "rowPress")
     val fill by animateColorAsState(
         if (lit) accent.copy(alpha = 0.14f) else ink(if (focused) 0.12f else 0.07f),
         tween(GamutMotion.CONTENT_MS),
@@ -931,7 +930,7 @@ private fun FavoriteBlockRow(
         Column(
             Modifier
                 .fillMaxWidth()
-                .graphicsLayer { scaleX = scale; scaleY = scale }
+                .graphicsLayer { scaleX = interaction.scale; scaleY = interaction.scale }
                 .clip(shape)
                 .background(fill)
                 .then(if (focused) Modifier.border(2.dp, ink(0.9f), shape) else Modifier)

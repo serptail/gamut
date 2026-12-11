@@ -1,6 +1,15 @@
 package com.gamut.core.designsystem
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.interaction.Interaction
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -35,7 +44,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,7 +69,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.statusBarsPadding
 
@@ -78,9 +85,8 @@ fun Modifier.pressScale(
     focusIndicator: Boolean = true,
 ): Modifier =
     composed {
-        val interaction = remember { MutableInteractionSource() }
-        val scale = remember { Animatable(1f) }
-        val ring = remember { Animatable(0f) }
+        val scope = rememberCoroutineScope()
+        val interaction = remember { PressVisuals(scope) }
         val ringColor = ink(0.9f)
         val fillColor = ink(0.10f)
         val haptic = LocalHapticFeedback.current
@@ -88,49 +94,12 @@ fun Modifier.pressScale(
         val tv = LocalFormFactor.current == FormFactor.Tv
         val focusScaleResolved = if (focusScale == AutoFocusScale) (if (tv) TvFocusScale else 1f) else focusScale
         val ringWidth = if (tv) TvFocusRingWidth else FocusRingWidth
-        LaunchedEffect(interaction, scaleDown, hoverScale, focusScaleResolved) {
-            val pressSpec = spring<Float>(dampingRatio = 1f, stiffness = 900f)
-            val releaseSpec = spring<Float>(dampingRatio = 0.42f, stiffness = 420f)
-            var hovered = false
-            var focused = false
-            var pulse: Job? = null
-
-            fun rest() =
-                when {
-                    focused -> focusScaleResolved
-                    hovered -> hoverScale
-                    else -> 1f
-                }
-            coroutineScope {
-                interaction.interactions.collect { event ->
-                    when (event) {
-                        is PressInteraction.Press -> {
-                            pulse?.cancel()
-                            pulse =
-                                launch {
-                                    scale.animateTo(scaleDown, pressSpec)
-                                    scale.animateTo(rest(), releaseSpec)
-                                }
-                        }
-
-                        is HoverInteraction.Enter -> hovered = true
-
-                        is HoverInteraction.Exit -> hovered = false
-
-                        is FocusInteraction.Focus -> focused = true
-
-                        is FocusInteraction.Unfocus -> focused = false
-                    }
-                    if (event !is PressInteraction.Press) {
-                        launch { ring.animateTo(if (focused) 1f else 0f, tween(120)) }
-                        if (pulse?.isActive != true) launch { scale.animateTo(rest(), releaseSpec) }
-                    }
-                }
-            }
-        }
+        interaction.scaleDown = scaleDown
+        interaction.hoverScale = hoverScale
+        interaction.focusScale = focusScaleResolved
         this
             .graphicsLayer {
-                val s = scale.value
+                val s = interaction.scale
                 if (s > 1f && size.width > 0f && size.height > 0f) {
                     val grow = FocusMaxGrow.toPx()
                     scaleX = 1f + minOf(s - 1f, grow / size.width)
@@ -140,7 +109,7 @@ fun Modifier.pressScale(
                     scaleY = s
                 }
             }.drawWithContent {
-                val a = if (focusIndicator) ring.value else 0f
+                val a = if (focusIndicator) interaction.ring else 0f
                 val corner = minOf(focusCorner.toPx(), size.minDimension / 2f)
                 if (a > 0.01f) {
                     drawRoundRect(
@@ -179,6 +148,123 @@ fun Modifier.pressScale(
                 },
             )
     }
+
+@Stable
+private class PressVisuals(
+    private val scope: CoroutineScope,
+) : MutableInteractionSource {
+    var scale by mutableFloatStateOf(1f)
+        private set
+    var ring by mutableFloatStateOf(0f)
+        private set
+
+    var scaleDown = 0.94f
+    var hoverScale = 1.02f
+    var focusScale = 1f
+
+    private var hovered = false
+    private var focused = false
+    private var pulse: Job? = null
+    private var settle: Job? = null
+    private var ringJob: Job? = null
+
+    override val interactions: Flow<Interaction> = emptyFlow()
+
+    override suspend fun emit(interaction: Interaction) = handle(interaction)
+
+    override fun tryEmit(interaction: Interaction): Boolean {
+        handle(interaction)
+        return true
+    }
+
+    private fun rest() =
+        when {
+            focused -> focusScale
+            hovered -> hoverScale
+            else -> 1f
+        }
+
+    private fun handle(event: Interaction) {
+        when (event) {
+            is PressInteraction.Press -> {
+                settle?.cancel()
+                pulse?.cancel()
+                pulse =
+                    scope.launch {
+                        animateScale(scaleDown, BounceDefaults.PressSpec)
+                        animateScale(rest(), BounceDefaults.ReleaseSpec)
+                    }
+                return
+            }
+
+            is HoverInteraction.Enter -> hovered = true
+
+            is HoverInteraction.Exit -> hovered = false
+
+            is FocusInteraction.Focus -> focused = true
+
+            is FocusInteraction.Unfocus -> focused = false
+
+            else -> Unit
+        }
+        val ringTarget = if (focused) 1f else 0f
+        if (ring != ringTarget) {
+            ringJob?.cancel()
+            ringJob = scope.launch { animate(ring, ringTarget, animationSpec = tween(120)) { v, _ -> ring = v } }
+        }
+        if (pulse?.isActive != true && scale != rest()) {
+            settle?.cancel()
+            settle = scope.launch { animateScale(rest(), BounceDefaults.ReleaseSpec) }
+        }
+    }
+
+    private suspend fun animateScale(
+        to: Float,
+        spec: AnimationSpec<Float>,
+    ) {
+        animate(scale, to, animationSpec = spec) { v, _ -> scale = v }
+    }
+}
+
+@Stable
+class PressPulseSource(
+    private val scope: CoroutineScope,
+    private val pressedScale: Float,
+    private val holdMs: Long = BounceDefaults.PulseMs,
+    private val spec: AnimationSpec<Float> = tween(PulseTweenMs),
+) : MutableInteractionSource {
+    var scale by mutableFloatStateOf(1f)
+        private set
+
+    private var pulse: Job? = null
+    private val forward = lazy(LazyThreadSafetyMode.NONE) { MutableInteractionSource() }
+
+    override val interactions: Flow<Interaction> get() = forward.value.interactions
+
+    override suspend fun emit(interaction: Interaction) {
+        handle(interaction)
+        if (forward.isInitialized()) forward.value.emit(interaction)
+    }
+
+    override fun tryEmit(interaction: Interaction): Boolean {
+        handle(interaction)
+        return if (forward.isInitialized()) forward.value.tryEmit(interaction) else true
+    }
+
+    private fun handle(event: Interaction) {
+        if (event !is PressInteraction.Press) return
+        pulse?.cancel()
+        pulse =
+            scope.launch {
+                val down = launch { animate(scale, pressedScale, animationSpec = spec) { v, _ -> scale = v } }
+                delay(holdMs)
+                down.cancel()
+                animate(scale, 1f, animationSpec = spec) { v, _ -> scale = v }
+            }
+    }
+}
+
+private const val PulseTweenMs = 90
 
 fun Modifier.focusRing(
     shape: Shape = RoundedCornerShape(14.dp),
