@@ -1,3 +1,9 @@
+/*
+ * Adapted from BitChord (https://github.com/kushagrasinghx/BitChord), GPL-3.0.
+ * BitChord's device-verification handshake (bitchordAuth) is not ported: it exists only for addons that
+ * serve the genuine BitChord app.
+ */
+
 package com.gamut.feature.resolver.lossless
 
 import android.util.Log

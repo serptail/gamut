@@ -1,3 +1,7 @@
+/*
+ * Adapted from BitChord (https://github.com/kushagrasinghx/BitChord), GPL-3.0.
+ */
+
 package com.gamut.core.player.audio
 
 import android.media.MediaCodecList

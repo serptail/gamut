@@ -1,3 +1,14 @@
+/*
+ * Copyright (C) 2026 BitChord Project
+ * Adapted from BitChord (https://github.com/kushagrasinghx/BitChord), GPL-3.0.
+ *
+ * Adapted from Mornye (https://github.com/mornyeapp/Mornye),
+ * rust_backend/crates/mobile/src/usb_audio/descriptors.rs,
+ * Copyright 2026 zarzet.
+ *
+ * SPDX-License-Identifier: LGPL-3.0-only
+ */
+
 package com.gamut.core.player.audio.bitperfect.usb
 
 import com.gamut.core.player.audio.bitperfect.BitPerfectPcm
