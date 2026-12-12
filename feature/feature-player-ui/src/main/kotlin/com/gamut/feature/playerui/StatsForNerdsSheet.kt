@@ -26,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.core.designsystem.GamutSheet
 import com.gamut.core.designsystem.SheetBadge
 import com.gamut.core.designsystem.SheetCard
@@ -85,8 +85,8 @@ internal fun StatsForNerdsSheet(
     accent: Color,
     onDismiss: () -> Unit,
 ) {
-    val path by AudioPipelineInfo.state.collectAsState()
-    val details by AudioPipelineInfo.details.collectAsState()
+    val path by AudioPipelineInfo.state.collectAsStateWithLifecycle()
+    val details by AudioPipelineInfo.details.collectAsStateWithLifecycle()
     val report = remember(path, details) { AudioStatsReport.build(path, details) }
     val clipboard = LocalClipboardManager.current
 

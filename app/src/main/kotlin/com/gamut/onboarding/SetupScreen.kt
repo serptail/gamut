@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.ui.res.colorResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.core.designsystem.CoverTheme
 import com.gamut.core.designsystem.TransparentStatusBar
 import com.gamut.feature.library.MissingSongUi
@@ -83,7 +84,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -170,7 +170,7 @@ private const val SPOTIFY_DATA_URL = "https://www.spotify.com/account/privacy/"
 @Composable
 fun SetupScreen(vm: SetupViewModel = hiltViewModel()) {
     val brand = colorResource(R.color.ic_launcher_background)
-    val appearance by vm.appearance.collectAsState()
+    val appearance by vm.appearance.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val dark =
         when (appearance.mode) {
@@ -223,7 +223,7 @@ private fun SetupContent(vm: SetupViewModel) {
     var applePasted by rememberSaveable { mutableStateOf("") }
     var deezerOpen by rememberSaveable { mutableStateOf(false) }
     var deezerPasted by rememberSaveable { mutableStateOf("") }
-    val importState by vm.importState.collectAsState()
+    val importState by vm.importState.collectAsStateWithLifecycle()
     val busy = importState is ImportState.Reading || importState is ImportState.Matching
     val keyboard = WindowInsets.isImeVisible && !tv
 
@@ -455,7 +455,7 @@ private fun NamePage(
 
 @Composable
 private fun LookPage(vm: SetupViewModel) {
-    val appearance by vm.appearance.collectAsState()
+    val appearance by vm.appearance.collectAsStateWithLifecycle()
     val previewDark = appearance.mode != AppThemeMode.Light
     PageTitle("Pick your palette")
     Spacer(Modifier.height(14.dp))
@@ -542,7 +542,7 @@ private fun LookPage(vm: SetupViewModel) {
 
 @Composable
 private fun FolderPage(vm: SetupViewModel) {
-    val folder by vm.folder.collectAsState()
+    val folder by vm.folder.collectAsStateWithLifecycle()
     var rejected by remember { mutableStateOf(false) }
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree: Uri? ->
@@ -622,7 +622,7 @@ private fun ImportPage(
     onAppleMusic: () -> Unit,
     onDeezer: () -> Unit,
 ) {
-    val state by vm.importState.collectAsState()
+    val state by vm.importState.collectAsStateWithLifecycle()
     val busy = state is ImportState.Reading || state is ImportState.Matching
 
     PageTitle("Bring your music along")
@@ -692,7 +692,7 @@ private fun SourceMark(
 
 @Composable
 private fun AccountPage(vm: SetupViewModel) {
-    val account by vm.account.collectAsState()
+    val account by vm.account.collectAsStateWithLifecycle()
     PageTitle("Keep it all in sync")
     Spacer(Modifier.height(14.dp))
     PageBody(
@@ -1323,7 +1323,7 @@ private fun AccountActions(
     onBack: () -> Unit,
     primaryFocus: FocusRequester = remember { FocusRequester() },
 ) {
-    val account by vm.account.collectAsState()
+    val account by vm.account.collectAsStateWithLifecycle()
     val context = LocalContext.current
     BarFrame {
         GoogleButton(busy = account.busy, onClick = { vm.signIn(context) }, modifier = Modifier.focusRequester(primaryFocus))

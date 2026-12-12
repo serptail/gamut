@@ -85,7 +85,7 @@ object ArtistInfoRepository {
 
     private fun lead(artist: String) = artist.split(artistSplit).firstOrNull { it.isNotBlank() }?.trim() ?: artist
 
-    private fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+    private fun norm(s: String) = s.lowercase().replace(NON_LETTER_DIGIT_RUN, " ").trim()
 
     private fun enc(v: String) = URLEncoder.encode(v, "UTF-8")
 
@@ -377,3 +377,5 @@ internal fun ArtistAboutSection(
         }
     }
 }
+
+private val NON_LETTER_DIGIT_RUN = Regex("[^\\p{L}\\p{N}]+")

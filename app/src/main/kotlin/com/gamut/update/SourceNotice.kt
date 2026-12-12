@@ -10,7 +10,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.core.designsystem.bounceOnTouch
 import com.gamut.feature.resolver.PlaybackHealth
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -40,7 +40,7 @@ fun SourceNoticeBanner(
     modifier: Modifier = Modifier,
     viewModel: SourceNoticeViewModel = hiltViewModel(),
 ) {
-    val failing by viewModel.failing.collectAsState()
+    val failing by viewModel.failing.collectAsStateWithLifecycle()
     var dismissed by remember(failing) { mutableStateOf(false) }
     if (!failing || dismissed) return
 

@@ -38,7 +38,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -68,6 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Bug
@@ -125,8 +125,8 @@ fun FeedbackScreen(
     vm: FeedbackViewModel = hiltViewModel(),
     account: AccountViewModel = hiltViewModel(),
 ) {
-    val ui by vm.ui.collectAsState()
-    val accEmail by account.email.collectAsState()
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val accEmail by account.email.collectAsStateWithLifecycle()
     val notifier = LocalNotifier.current
     val focus = LocalFocusManager.current
     val activity = LocalContext.current.findActivity()

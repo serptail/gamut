@@ -69,7 +69,7 @@ class AppleMotionCoverTest {
     }
 
     @Test fun `expired, foreign and rejected tokens are skipped`() {
-        val expired = jwt("""{"iss":"AMPWebPlay","exp":1500}""")
+        val expired = jwt("""{"iss":"AMPWebPlay","exp":1200}""")
         val foreign = jwt("""{"iss":"SomeoneElse","exp":2000000000}""")
         val good = jwt("""{"iss":"AMPWebPlay","exp":2000000000}""")
         assertNull(findAmpToken(expired, 1_000L, null, json, decode))

@@ -122,7 +122,7 @@ internal object OverviewRanker {
 
         fun isEdition(title: String): Boolean = BRACKET.findAll(title).any { m -> FuzzyScore.words(TrackIdentity.fold(m.value)).any { it in EDITION_WORDS } }
 
-        fun strip(title: String): String = title.replace(BRACKET, " ").replace(Regex("\\s+"), " ").trim()
+        fun strip(title: String): String = title.replace(BRACKET, " ").replace(WHITESPACE_RUN, " ").trim()
     }
 
     fun rankPlaylists(
@@ -224,3 +224,5 @@ internal object OverviewRanker {
         )
     }
 }
+
+private val WHITESPACE_RUN = Regex("\\s+")

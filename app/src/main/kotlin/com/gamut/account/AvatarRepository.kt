@@ -139,20 +139,23 @@ class AvatarRepository
                 .apply()
         }
 
+        private fun ContentResolver.openRequired(uri: Uri): java.io.InputStream =
+            openInputStream(uri) ?: error("Unreadable image")
+
         private fun encode(
             resolver: ContentResolver,
             uri: Uri,
         ): ByteArray {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            resolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, bounds) }
+            resolver.openRequired(uri).use { BitmapFactory.decodeStream(it, null, bounds) }
             var sample = 1
             while (min(bounds.outWidth, bounds.outHeight) / (sample * 2) >= SIZE) sample *= 2
             val src =
-                resolver.openInputStream(uri)!!.use {
+                resolver.openRequired(uri).use {
                     BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
                 } ?: error("Unreadable image")
             val rotation =
-                resolver.openInputStream(uri)!!.use {
+                resolver.openRequired(uri).use {
                     when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
                         ExifInterface.ORIENTATION_ROTATE_90 -> 90f
                         ExifInterface.ORIENTATION_ROTATE_180 -> 180f

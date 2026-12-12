@@ -36,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +59,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.R
 import com.gamut.core.designsystem.AdaptiveLayout
 import com.gamut.core.designsystem.CoverTheme
@@ -82,7 +82,7 @@ fun OnboardingGate(
     vm: WelcomeViewModel = hiltViewModel(),
     app: @Composable () -> Unit,
 ) {
-    val rawGate by vm.gate.collectAsState()
+    val rawGate by vm.gate.collectAsStateWithLifecycle()
     var appShown by remember { mutableStateOf(false) }
     if (rawGate == Gate.Ready) appShown = true
     val gate = if (rawGate == Gate.Loading && appShown) Gate.Ready else rawGate
@@ -102,7 +102,7 @@ fun OnboardingGate(
 
 @Composable
 private fun AppearanceRoot(content: @Composable () -> Unit) {
-    val appearance by hiltViewModel<AppearanceViewModel>().settings.collectAsState()
+    val appearance by hiltViewModel<AppearanceViewModel>().settings.collectAsStateWithLifecycle()
     val palette = appNeutralPalette(appearance)
     TransparentStatusBar(darkIcons = palette.isLight)
     CompositionLocalProvider(LocalAppearance provides appearance) {
@@ -140,7 +140,7 @@ fun WelcomeScreen(
         )
     },
 ) {
-    val ui by vm.ui.collectAsState()
+    val ui by vm.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val palette = LocalCoverPalette.current
 

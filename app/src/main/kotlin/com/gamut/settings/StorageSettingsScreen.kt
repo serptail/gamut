@@ -35,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Bold
 import com.adamglin.phosphoricons.Regular
@@ -146,13 +146,13 @@ fun StorageSettingsScreen(
     val notifier = LocalNotifier.current
     val scope = rememberCoroutineScope()
     val active = LocalPageActive.current
-    val snap by vm.snapshot.collectAsState()
-    val songs by vm.songs.collectAsState()
-    val stats by vm.stats.collectAsState()
-    val cfg by vm.settings.state.collectAsState()
-    val musicFolder by vm.musicFolder.collectAsState()
-    val folderOk by vm.folderAvailable.collectAsState()
-    val migration by vm.migration.collectAsState()
+    val snap by vm.snapshot.collectAsStateWithLifecycle()
+    val songs by vm.songs.collectAsStateWithLifecycle()
+    val stats by vm.stats.collectAsStateWithLifecycle()
+    val cfg by vm.settings.state.collectAsStateWithLifecycle()
+    val musicFolder by vm.musicFolder.collectAsStateWithLifecycle()
+    val folderOk by vm.folderAvailable.collectAsStateWithLifecycle()
+    val migration by vm.migration.collectAsStateWithLifecycle()
     val icons = PhosphorIcons.Regular
     val fmt: (Long) -> String = remember(context) { { b: Long -> Formatter.formatShortFileSize(context, b) } }
 
@@ -732,8 +732,8 @@ private fun QueueCard(
     onClearFailed: () -> Unit,
     onAllowMobile: () -> Unit,
 ) {
-    val batch by manager.batch.collectAsState()
-    val live by manager.states.collectAsState()
+    val batch by manager.batch.collectAsStateWithLifecycle()
+    val live by manager.states.collectAsStateWithLifecycle()
     val failed = live.values.count { it is DownloadState.Failed }
     val progress =
         live.values

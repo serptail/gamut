@@ -41,6 +41,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.core.designsystem.navRailWidth
 import com.gamut.core.designsystem.isLargeWideLayout
 import com.gamut.core.designsystem.GamutNavRail
@@ -338,8 +339,8 @@ class MainActivity : FragmentActivity() {
             }
         }
         setContent {
-            val appearance by appearanceStore.settings.collectAsState()
-            val bannerVisible by restoredBanner.collectAsState()
+            val appearance by appearanceStore.settings.collectAsStateWithLifecycle()
+            val bannerVisible by restoredBanner.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalAppearance provides appearance) {
                 Box(Modifier.fillMaxSize()) {
                     com.gamut.update.UpdateGate {
@@ -387,9 +388,9 @@ private fun GamutApp(
     val nav = rememberNavController()
     val notifier = rememberNotifier()
     val supportVm = hiltViewModel<SupportViewModel>()
-    val supportNudge by supportVm.store.nudge.collectAsState()
+    val supportNudge by supportVm.store.nudge.collectAsStateWithLifecycle()
     val changelogVm = hiltViewModel<com.gamut.changelog.ChangelogViewModel>()
-    val changelogPending by changelogVm.store.pending.collectAsState()
+    val changelogPending by changelogVm.store.pending.collectAsStateWithLifecycle()
     val updateVm = hiltViewModel<com.gamut.update.AppUpdateViewModel>(viewModelStoreOwner = LocalContext.current as ComponentActivity)
     LaunchedEffect(downloadManager) {
         downloadManager.summaries.collect { s ->
@@ -404,7 +405,7 @@ private fun GamutApp(
         }
     }
     val searchVm = hiltViewModel<SearchViewModel>()
-    val discover by searchVm.discover.collectAsState()
+    val discover by searchVm.discover.collectAsStateWithLifecycle()
     LaunchedEffect(discover.albums, discover.artists) {
         EmptyStateCovers.offer(discover.albums.map { it.imageUrl } + discover.artists.map { it.imageUrl })
     }
@@ -552,7 +553,7 @@ private fun GamutApp(
         }
     }
     val closePlayer: () -> Unit = { playerMotion.close() }
-    val incoming by incomingAudio.collectAsState()
+    val incoming by incomingAudio.collectAsStateWithLifecycle()
     LaunchedEffect(incoming) {
         val audio = incoming ?: return@LaunchedEffect
         selectedTrack = audio.track
@@ -606,7 +607,7 @@ private fun GamutApp(
     var showConnect by remember { mutableStateOf(false) }
     var resolvingIsrc by remember { mutableStateOf<String?>(null) }
     var resolveJob by remember { mutableStateOf<Job?>(null) }
-    val playback by player.playbackState.collectAsState()
+    val playback by player.playbackState.collectAsStateWithLifecycle()
     val loadedTrack by remember {
         derivedStateOf { (playback as? PlaybackState.Playing)?.track ?: (playback as? PlaybackState.Paused)?.track }
     }
@@ -614,7 +615,7 @@ private fun GamutApp(
     LaunchedEffect(loadedTrack?.isrc) { loadedTrack?.let { selectedTrack = it } }
 
     val shazamVm = hiltViewModel<ShazamViewModel>()
-    val shazamState by shazamVm.state.collectAsState()
+    val shazamState by shazamVm.state.collectAsStateWithLifecycle()
     val appLibraryVm = hiltViewModel<LibraryViewModel>()
     LaunchedEffect(appLibraryVm) {
         appLibraryVm.tracksByPlaylist.collect { map -> supportVm.store.recordPlaylistSize(map.values.maxOfOrNull { it.size } ?: 0) }
@@ -930,7 +931,7 @@ private fun GamutApp(
                                         parentShift = { settingsX.value },
                                         parentActive = currentRoute == "settings",
                                     ) {
-                                        val recent by recentVm.tracks.collectAsState()
+                                        val recent by recentVm.tracks.collectAsStateWithLifecycle()
                                         RecentlyPlayedScreen(
                                             tracks = recent,
                                             onBack = closeLayer,
@@ -947,7 +948,7 @@ private fun GamutApp(
                                         parentShift = { settingsX.value },
                                         parentActive = currentRoute == "settings",
                                     ) {
-                                        val shazamHistory by shazamVm.history.collectAsState()
+                                        val shazamHistory by shazamVm.history.collectAsStateWithLifecycle()
                                         ShazamHistoryScreen(
                                             entries = shazamHistory,
                                             onBack = closeLayer,
@@ -1074,9 +1075,10 @@ private fun GamutApp(
                                             }
                                         }
                                         composable("favorites") {
-                                            val favoriteRows by appLibraryVm.favoriteRows.collectAsState()
+                                            val favoriteRows by appLibraryVm.favoriteRows.collectAsStateWithLifecycle()
                                             val downloadsVm = hiltViewModel<PlaylistDownloadsViewModel>()
-                                            val favoritesStyle by hiltViewModel<AppearanceViewModel>().favoritesStyle.collectAsState()
+                                            val favoritesStyleVm = hiltViewModel<AppearanceViewModel>()
+                                            val favoritesStyle by favoritesStyleVm.favoritesStyle.collectAsStateWithLifecycle()
                                             Settled {
                                                 NativeDensity {
                                                 FavoritesScreen(
@@ -1103,17 +1105,18 @@ private fun GamutApp(
                                         composable("playlist/{id}") { entry ->
                                             val playlistVm = hiltViewModel<com.gamut.feature.library.PlaylistViewModel>()
                                             val downloadsVm = hiltViewModel<PlaylistDownloadsViewModel>()
-                                            val storedPlaylistTracks by playlistVm.tracks.collectAsState()
-                                            val existingLocal by localAvailabilityVm.existing.collectAsState()
+                                            val storedPlaylistTracks by playlistVm.tracks.collectAsStateWithLifecycle()
+                                            val existingLocal by localAvailabilityVm.existing.collectAsStateWithLifecycle()
                                             val playlistTracks =
                                                 remember(
                                                     storedPlaylistTracks,
                                                     existingLocal,
                                                 ) { storedPlaylistTracks.withoutMissingLocal(existingLocal) }
-                                            val allPlaylists by appLibraryVm.playlists.collectAsState()
-                                            val favoriteIsrcs by appLibraryVm.favoriteIsrcs.collectAsState()
+                                            val allPlaylists by appLibraryVm.playlists.collectAsStateWithLifecycle()
+                                            val favoriteIsrcs by appLibraryVm.favoriteIsrcs.collectAsStateWithLifecycle()
                                             val id = entry.arguments?.getString("id").orEmpty()
-                                            val playlistStyle by hiltViewModel<AppearanceViewModel>().playlistStyle.collectAsState()
+                                            val playlistStyleVm = hiltViewModel<AppearanceViewModel>()
+                                            val playlistStyle by playlistStyleVm.playlistStyle.collectAsStateWithLifecycle()
                                             val importReports = hiltViewModel<com.gamut.onboarding.importer.ImportReportViewModel>()
                                             val importedId = id.toLongOrNull()
                                             var importSummary by remember(id) { mutableStateOf(importedId?.let(importReports::summary)) }
@@ -1224,12 +1227,12 @@ private fun GamutApp(
                             }
                             PlayerLayer(composed = playerComposed, open = playerOpen, motion = playerMotion, dock = playerDock) { active ->
                                 val libraryVm = appLibraryVm
-                                val favoriteIsrcs by libraryVm.favoriteIsrcs.collectAsState()
-                                val playlists by libraryVm.playlists.collectAsState()
-                                val tracksByPlaylist by libraryVm.tracksByPlaylist.collectAsState()
-                                val playlistInfo by libraryVm.playlistInfo.collectAsState()
-                                val downloaded by downloadIndex.downloads.collectAsState()
-                                val downloadStates by downloadManager.states.collectAsState()
+                                val favoriteIsrcs by libraryVm.favoriteIsrcs.collectAsStateWithLifecycle()
+                                val playlists by libraryVm.playlists.collectAsStateWithLifecycle()
+                                val tracksByPlaylist by libraryVm.tracksByPlaylist.collectAsStateWithLifecycle()
+                                val playlistInfo by libraryVm.playlistInfo.collectAsStateWithLifecycle()
+                                val downloaded by downloadIndex.downloads.collectAsStateWithLifecycle()
+                                val downloadStates by downloadManager.states.collectAsStateWithLifecycle()
                                 NativeDensity {
                                 PlayerScreen(
                                     player,
@@ -1311,11 +1314,11 @@ private fun GamutApp(
                             BackHandler(enabled = layerOpen && currentRoute == "settings" && !playerOpen) { closeLayer() }
                             BackHandler(enabled = createOpen && !playerOpen) { closeCreate() }
                             if (shazamState !is ShazamState.Idle) {
-                                val shazamLevel by shazamVm.level.collectAsState()
-                                val favoriteIsrcs by appLibraryVm.favoriteIsrcs.collectAsState()
-                                val libraryPlaylists by appLibraryVm.playlists.collectAsState()
-                                val playlistInfo by appLibraryVm.playlistInfo.collectAsState()
-                                val tracksByPlaylist by appLibraryVm.tracksByPlaylist.collectAsState()
+                                val shazamLevel by shazamVm.level.collectAsStateWithLifecycle()
+                                val favoriteIsrcs by appLibraryVm.favoriteIsrcs.collectAsStateWithLifecycle()
+                                val libraryPlaylists by appLibraryVm.playlists.collectAsStateWithLifecycle()
+                                val playlistInfo by appLibraryVm.playlistInfo.collectAsStateWithLifecycle()
+                                val tracksByPlaylist by appLibraryVm.tracksByPlaylist.collectAsStateWithLifecycle()
                                 val playlists =
                                     remember(libraryPlaylists, playlistInfo, tracksByPlaylist) {
                                         libraryPlaylists.map {
@@ -1397,13 +1400,13 @@ private fun NowPlayingStrip(
     onDevicesClick: () -> Unit,
 ) {
     val outputs = rememberOutputDevices()
-    val state by player.playbackState.collectAsState()
+    val state by player.playbackState.collectAsStateWithLifecycle()
     val trackState by remember { derivedStateOf { (state as? PlaybackState.Playing)?.track ?: (state as? PlaybackState.Paused)?.track } }
     val track: Track? = trackState
     val isPlaying by remember { derivedStateOf { state is PlaybackState.Playing } }
     val isLoading by remember { derivedStateOf { state is PlaybackState.Loading } }
-    val loadProgress by player.loadProgress.collectAsState()
-    val streamDuration by player.streamDurationMs.collectAsState()
+    val loadProgress by player.loadProgress.collectAsStateWithLifecycle()
+    val streamDuration by player.streamDurationMs.collectAsStateWithLifecycle()
     val position = (state as? PlaybackState.Playing)?.positionMs ?: (state as? PlaybackState.Paused)?.positionMs ?: 0L
     var last by remember { mutableStateOf(track) }
     if (track != null && track != last) last = track
@@ -1513,7 +1516,7 @@ private fun HomeTabs(
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val followVm = hiltViewModel<com.gamut.core.sync.FollowViewModel>()
-    val followedEntities by followVm.artists.collectAsState()
+    val followedEntities by followVm.artists.collectAsStateWithLifecycle()
     val followedArtists =
         remember(followedEntities) {
             followedEntities.orEmpty().map {
@@ -1523,19 +1526,19 @@ private fun HomeTabs(
         }
     val accountVm = hiltViewModel<AccountViewModel>()
     val supportVm = hiltViewModel<SupportViewModel>()
-    val profileName by accountVm.displayName.collectAsState()
-    val profileId by accountVm.userId.collectAsState()
-    val avatar by accountVm.avatar.collectAsState()
-    val favoriteIsrcs by libraryVm.favoriteIsrcs.collectAsState()
-    val libraryPlaylists by libraryVm.playlists.collectAsState()
-    val playlistInfo by libraryVm.playlistInfo.collectAsState()
+    val profileName by accountVm.displayName.collectAsStateWithLifecycle()
+    val profileId by accountVm.userId.collectAsStateWithLifecycle()
+    val avatar by accountVm.avatar.collectAsStateWithLifecycle()
+    val favoriteIsrcs by libraryVm.favoriteIsrcs.collectAsStateWithLifecycle()
+    val libraryPlaylists by libraryVm.playlists.collectAsStateWithLifecycle()
+    val playlistInfo by libraryVm.playlistInfo.collectAsStateWithLifecycle()
     val importVm = hiltViewModel<com.gamut.onboarding.importer.ImportProgressViewModel>()
-    val importProgress by importVm.progress.collectAsState()
+    val importProgress by importVm.progress.collectAsStateWithLifecycle()
     var spotifySheetOpen by rememberSaveable { mutableStateOf(false) }
     var youTubeSheetOpen by rememberSaveable { mutableStateOf(false) }
     var appleMusicSheetOpen by rememberSaveable { mutableStateOf(false) }
     var deezerSheetOpen by rememberSaveable { mutableStateOf(false) }
-    val tracksByPlaylist by libraryVm.tracksByPlaylist.collectAsState()
+    val tracksByPlaylist by libraryVm.tracksByPlaylist.collectAsStateWithLifecycle()
     val playlistOptions =
         remember(libraryPlaylists, playlistInfo, tracksByPlaylist) {
             libraryPlaylists.map {
@@ -1892,10 +1895,10 @@ private fun ArtistRoute(
     nowPlayingIsrc: String?,
     nowPlaying: @Composable () -> Unit,
 ) {
-    val favoriteIsrcs by libraryVm.favoriteIsrcs.collectAsState()
-    val libraryPlaylists by libraryVm.playlists.collectAsState()
-    val playlistInfo by libraryVm.playlistInfo.collectAsState()
-    val tracksByPlaylist by libraryVm.tracksByPlaylist.collectAsState()
+    val favoriteIsrcs by libraryVm.favoriteIsrcs.collectAsStateWithLifecycle()
+    val libraryPlaylists by libraryVm.playlists.collectAsStateWithLifecycle()
+    val playlistInfo by libraryVm.playlistInfo.collectAsStateWithLifecycle()
+    val tracksByPlaylist by libraryVm.tracksByPlaylist.collectAsStateWithLifecycle()
     val playlistOptions =
         remember(libraryPlaylists, playlistInfo, tracksByPlaylist) {
             libraryPlaylists.map {
@@ -1909,8 +1912,8 @@ private fun ArtistRoute(
             }
         }
     val followVm = hiltViewModel<com.gamut.core.sync.FollowViewModel>()
-    val followedKeys by followVm.followedKeys.collectAsState()
-    val artistStyle by hiltViewModel<AppearanceViewModel>().artistStyle.collectAsState()
+    val followedKeys by followVm.followedKeys.collectAsStateWithLifecycle()
+    val artistStyle by hiltViewModel<AppearanceViewModel>().artistStyle.collectAsStateWithLifecycle()
     DiscoverArtistScreen(
         style = artistStyle,
         followedKeys = followedKeys,
@@ -1943,11 +1946,11 @@ private fun AlbumRoute(
     nowPlayingIsrc: String?,
     nowPlaying: @Composable () -> Unit,
 ) {
-    val albumStyle by hiltViewModel<AppearanceViewModel>().albumStyle.collectAsState()
-    val favoriteIsrcs by libraryVm.favoriteIsrcs.collectAsState()
-    val libraryPlaylists by libraryVm.playlists.collectAsState()
-    val playlistInfo by libraryVm.playlistInfo.collectAsState()
-    val tracksByPlaylist by libraryVm.tracksByPlaylist.collectAsState()
+    val albumStyle by hiltViewModel<AppearanceViewModel>().albumStyle.collectAsStateWithLifecycle()
+    val favoriteIsrcs by libraryVm.favoriteIsrcs.collectAsStateWithLifecycle()
+    val libraryPlaylists by libraryVm.playlists.collectAsStateWithLifecycle()
+    val playlistInfo by libraryVm.playlistInfo.collectAsStateWithLifecycle()
+    val tracksByPlaylist by libraryVm.tracksByPlaylist.collectAsStateWithLifecycle()
     val playlistOptions =
         remember(libraryPlaylists, playlistInfo, tracksByPlaylist) {
             libraryPlaylists.map {

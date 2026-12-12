@@ -474,17 +474,9 @@ class LocalMetadataResolver
             return (0 until arr.length()).map { arr.getJSONObject(it) }
         }
 
-        private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+        private fun norm(s: String) = LocalTitleCleaner.normalize(s)
 
-        private fun clean(raw: String): String =
-            raw
-                .replace('_', ' ')
-                .replace(Regex("^\\s*\\d{1,3}\\s*[-.)]?\\s+"), "")
-                .replace(
-                    Regex("\\s*[(\\[](official|lyrics?|video|audio|hd|hq|4k|remaster|visualizer)[^)\\]]*[)\\]]", RegexOption.IGNORE_CASE),
-                    "",
-                ).replace(Regex("\\s+"), " ")
-                .trim()
+        private fun clean(raw: String): String = LocalTitleCleaner.clean(raw)
 
         private fun online(t: Track): Track? =
             runCatching {

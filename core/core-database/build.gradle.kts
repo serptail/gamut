@@ -11,6 +11,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation(project(":core:core-model"))
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

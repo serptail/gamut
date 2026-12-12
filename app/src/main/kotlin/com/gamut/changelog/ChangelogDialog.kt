@@ -29,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +47,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.core.designsystem.CoverTheme
 import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.LocalCoverPalette
@@ -70,7 +70,7 @@ fun ChangelogHost(
     ready: Boolean,
     vm: ChangelogViewModel = hiltViewModel(),
 ) {
-    val pending by vm.store.pending.collectAsState()
+    val pending by vm.store.pending.collectAsStateWithLifecycle()
     if (!ready || pending.isEmpty()) return
     CoverTheme(LocalCoverPalette.current) {
         ChangelogDialog(releases = pending, onClose = vm.store::markSeen)

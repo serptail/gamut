@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +27,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.core.model.MotionCover
 import com.gamut.core.model.MotionCoverProvider
 import com.gamut.core.model.Track
@@ -75,9 +75,9 @@ internal fun MotionCoverLayer(
 
     val foreground = rememberMotionForeground()
     val allowPlay by rememberUpdatedState(playing && foreground)
-    val rendered by player.rendered.collectAsState()
-    val failed by player.failed.collectAsState()
-    val aspect by player.videoAspect.collectAsState()
+    val rendered by player.rendered.collectAsStateWithLifecycle()
+    val failed by player.failed.collectAsStateWithLifecycle()
+    val aspect by player.videoAspect.collectAsStateWithLifecycle()
     val reportFailed by rememberUpdatedState(onFailed)
 
     LaunchedEffect(player) { player.load(url) }

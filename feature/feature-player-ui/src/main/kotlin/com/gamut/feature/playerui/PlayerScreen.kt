@@ -1,5 +1,6 @@
 package com.gamut.feature.playerui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.core.player.SoundCheck
 import android.content.Context
 import android.media.AudioManager
@@ -44,7 +45,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -190,7 +190,7 @@ fun PlayerScreen(
     onDownload: ((Track) -> Unit)? = null,
     downloadStatusOf: (Track) -> String? = { null },
 ) {
-    val state by player.playbackState.collectAsState()
+    val state by player.playbackState.collectAsStateWithLifecycle()
     val liveTrack by remember { derivedStateOf { (state as? PlaybackState.Playing)?.track ?: (state as? PlaybackState.Paused)?.track } }
     var lastTrack by remember { mutableStateOf<Track?>(null) }
     LaunchedEffect(liveTrack) { liveTrack?.let { lastTrack = it } }
@@ -206,9 +206,9 @@ fun PlayerScreen(
             shownPlaying = false
         }
     }
-    val showLoading by player.loadingTrack.collectAsState()
-    val loadProgressState = player.loadProgress.collectAsState()
-    val awaiting by player.awaitingAudio.collectAsState()
+    val showLoading by player.loadingTrack.collectAsStateWithLifecycle()
+    val loadProgressState = player.loadProgress.collectAsStateWithLifecycle()
+    val awaiting by player.awaitingAudio.collectAsStateWithLifecycle()
     var bufferingShown by remember { mutableStateOf(false) }
     LaunchedEffect(awaiting) {
         if (awaiting) {
@@ -220,36 +220,36 @@ fun PlayerScreen(
     }
     val spinnerOn = showLoading || bufferingShown
 
-    val streamDuration by player.streamDurationMs.collectAsState()
+    val streamDuration by player.streamDurationMs.collectAsStateWithLifecycle()
     val catalogDuration = track?.durationMs ?: 0L
     val streamPlausible =
         streamDuration > 0L &&
             (catalogDuration <= 0L || streamDuration in (catalogDuration / 2)..(catalogDuration * 2))
     val effectiveDurationMs = if (streamPlausible) streamDuration else catalogDuration
     val duration = effectiveDurationMs.coerceAtLeast(1L)
-    val shuffleOn by player.shuffleEnabled.collectAsState()
-    val repeatMode by player.repeatMode.collectAsState()
-    val queueState by player.queue.collectAsState()
+    val shuffleOn by player.shuffleEnabled.collectAsStateWithLifecycle()
+    val repeatMode by player.repeatMode.collectAsStateWithLifecycle()
+    val queueState by player.queue.collectAsStateWithLifecycle()
     var showQueue by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val eq = remember { EqualizerController.get(context) }
-    val eqState by eq.state.collectAsState()
+    val eqState by eq.state.collectAsStateWithLifecycle()
     var showEq by remember { mutableStateOf(false) }
     var showStats by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
     val cast = remember { CastController.get(context) }
-    val castState by cast.state.collectAsState()
+    val castState by cast.state.collectAsStateWithLifecycle()
     var showCast by remember { mutableStateOf(false) }
     LaunchedEffect(cast) { cast.ensureInitialized() }
     var showMore by remember { mutableStateOf(false) }
-    val pipelineDetails by AudioPipelineInfo.details.collectAsState()
+    val pipelineDetails by AudioPipelineInfo.details.collectAsStateWithLifecycle()
     var showShare by remember { mutableStateOf(false) }
     var showAddToPlaylist by remember { mutableStateOf(false) }
     val playlistChanges = remember { androidx.compose.runtime.mutableStateMapOf<String, Map<String, Boolean>>() }
-    val modState by ModController.state.collectAsState()
+    val modState by ModController.state.collectAsStateWithLifecycle()
     var showMod by remember { mutableStateOf(false) }
-    val sleepEndsAt by SleepTimer.endsAt.collectAsState()
+    val sleepEndsAt by SleepTimer.endsAt.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     val volumeHud = remember { VolumeHud(context.getSystemService(AudioManager::class.java), haptic) }
 

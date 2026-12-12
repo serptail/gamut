@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.core.designsystem.GamutSheet
 import com.gamut.core.designsystem.SheetBadge
 import com.gamut.core.designsystem.SheetChip
@@ -65,7 +65,7 @@ internal fun SleepTimerSheet(
     onTurnOff: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val endsAt by SleepTimer.endsAt.collectAsState()
+    val endsAt by SleepTimer.endsAt.collectAsStateWithLifecycle()
     val left = endsAt?.let { ((it - SystemClock.elapsedRealtime()) / 60_000L + 1).coerceAtLeast(1) }
     GamutSheet(onDismiss = onDismiss, scrollable = true) {
         SheetColumns(Modifier.sheetContent(), start = {

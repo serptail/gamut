@@ -37,7 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.ArrowSquareDown
@@ -110,18 +110,18 @@ fun ProfileScreen(
 ) {
     val context = LocalContext.current
     val notifier = LocalNotifier.current
-    val userId by vm.userId.collectAsState()
-    val name by vm.displayName.collectAsState()
-    val customName by vm.customName.collectAsState()
-    val email by vm.email.collectAsState()
-    val avatar by vm.avatar.collectAsState()
-    val status by vm.status.collectAsState()
-    val lastSynced by vm.lastSyncedMs.collectAsState()
-    val pending by vm.pendingCount.collectAsState()
-    val autoBackup by vm.autoBackup.collectAsState()
-    val backups by vm.backups.collectAsState()
-    val importSummary by vm.importSummary.collectAsState()
-    val restorePrompt by vm.restorePrompt.collectAsState()
+    val userId by vm.userId.collectAsStateWithLifecycle()
+    val name by vm.displayName.collectAsStateWithLifecycle()
+    val customName by vm.customName.collectAsStateWithLifecycle()
+    val email by vm.email.collectAsStateWithLifecycle()
+    val avatar by vm.avatar.collectAsStateWithLifecycle()
+    val status by vm.status.collectAsStateWithLifecycle()
+    val lastSynced by vm.lastSyncedMs.collectAsStateWithLifecycle()
+    val pending by vm.pendingCount.collectAsStateWithLifecycle()
+    val autoBackup by vm.autoBackup.collectAsStateWithLifecycle()
+    val backups by vm.backups.collectAsStateWithLifecycle()
+    val importSummary by vm.importSummary.collectAsStateWithLifecycle()
+    val restorePrompt by vm.restorePrompt.collectAsStateWithLifecycle()
 
     var editName by rememberSaveable { mutableStateOf(false) }
     var draft by remember(customName) { mutableStateOf(customName) }

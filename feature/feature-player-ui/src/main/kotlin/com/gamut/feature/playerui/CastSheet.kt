@@ -27,7 +27,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.core.cast.CastController
 import com.gamut.core.cast.CastDevice
 import com.gamut.core.cast.CastState
@@ -59,8 +59,8 @@ fun CastSheet(
 ) {
     val context = LocalContext.current
     val cast = remember { CastController.get(context) }
-    val castState by cast.state.collectAsState()
-    val devices by cast.devices.collectAsState()
+    val castState by cast.state.collectAsStateWithLifecycle()
+    val devices by cast.devices.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var gaveUp by remember { mutableStateOf(false) }
 

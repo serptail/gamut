@@ -234,4 +234,6 @@ private fun Track.resolutionKey(): String =
             artist,
             title,
             durationMs.toString(),
-        ).joinToString("|") { value -> value.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim() }}"
+        ).joinToString("|") { value -> value.lowercase().replace(KEY_NOISE_RUN, " ").trim() }}"
+
+private val KEY_NOISE_RUN = Regex("[^a-z0-9]+")

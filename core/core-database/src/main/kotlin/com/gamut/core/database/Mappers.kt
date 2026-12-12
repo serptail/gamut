@@ -35,7 +35,13 @@ fun Track.toEntity() =
     )
 
 fun ResolvedSourceEntity.toDomain() =
-    ResolvedSource(isrc, youtubeVideoId, ResolutionMethod.valueOf(resolutionMethod), confidenceScore, verifiedCount)
+    ResolvedSource(
+        isrc,
+        youtubeVideoId,
+        runCatching { ResolutionMethod.valueOf(resolutionMethod) }.getOrDefault(ResolutionMethod.HARD_FILTER),
+        confidenceScore,
+        verifiedCount,
+    )
 
 fun ResolvedSource.toEntity() = ResolvedSourceEntity(isrc, youtubeVideoId, resolutionMethod.name, confidenceScore, verifiedCount)
 

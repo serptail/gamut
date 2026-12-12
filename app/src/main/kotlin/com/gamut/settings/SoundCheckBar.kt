@@ -17,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +24,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
@@ -35,9 +35,9 @@ import com.gamut.core.player.SoundCheck
 
 @Composable
 internal fun SoundCheckBar(vm: PlaybackSettingsViewModel) {
-    val original by vm.sound.hearOriginal.collectAsState()
-    val playback by vm.player.playbackState.collectAsState()
-    val path by AudioPipelineInfo.state.collectAsState()
+    val original by vm.sound.hearOriginal.collectAsStateWithLifecycle()
+    val playback by vm.player.playbackState.collectAsStateWithLifecycle()
+    val path by AudioPipelineInfo.state.collectAsStateWithLifecycle()
 
     val track = (playback as? PlaybackState.Playing)?.track ?: (playback as? PlaybackState.Paused)?.track
     val playing = playback is PlaybackState.Playing

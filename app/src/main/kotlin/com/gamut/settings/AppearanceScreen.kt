@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +39,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.ArrowCounterClockwise
@@ -148,18 +148,18 @@ fun AppearanceScreen(
     nowPlaying: @Composable () -> Unit,
     vm: AppearanceViewModel = hiltViewModel(),
 ) {
-    val s by vm.settings.collectAsState()
-    val surface by vm.surfaceOpacity.collectAsState()
-    val solid by vm.surfaceSolid.collectAsState()
-    val surfaceColor by vm.surfaceColor.collectAsState()
-    val favoritesStyle by vm.favoritesStyle.collectAsState()
-    val albumStyle by vm.albumStyle.collectAsState()
-    val artistStyle by vm.artistStyle.collectAsState()
-    val playlistStyle by vm.playlistStyle.collectAsState()
-    val preferSingleCovers by vm.preferSingleCovers.collectAsState()
-    val preferYoutubeArtistPhotos by vm.preferYoutubeArtistPhotos.collectAsState()
-    val motionCoverEnabled by vm.motionCoverEnabled.collectAsState()
-    val motionCoverWifiOnly by vm.motionCoverWifiOnly.collectAsState()
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val surface by vm.surfaceOpacity.collectAsStateWithLifecycle()
+    val solid by vm.surfaceSolid.collectAsStateWithLifecycle()
+    val surfaceColor by vm.surfaceColor.collectAsStateWithLifecycle()
+    val favoritesStyle by vm.favoritesStyle.collectAsStateWithLifecycle()
+    val albumStyle by vm.albumStyle.collectAsStateWithLifecycle()
+    val artistStyle by vm.artistStyle.collectAsStateWithLifecycle()
+    val playlistStyle by vm.playlistStyle.collectAsStateWithLifecycle()
+    val preferSingleCovers by vm.preferSingleCovers.collectAsStateWithLifecycle()
+    val preferYoutubeArtistPhotos by vm.preferYoutubeArtistPhotos.collectAsStateWithLifecycle()
+    val motionCoverEnabled by vm.motionCoverEnabled.collectAsStateWithLifecycle()
+    val motionCoverWifiOnly by vm.motionCoverWifiOnly.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val showDark = s.resolvedDark(systemDark) ?: !LocalCoverPalette.current.isLight
     var confirmReset by remember { mutableStateOf(false) }

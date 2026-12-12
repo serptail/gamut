@@ -247,7 +247,7 @@ internal object SuggestionRanker {
     private fun read(typed: String): Reading? {
         val intent = QueryParser.parse(typed)
         if (intent.fields.isEmpty()) {
-            if (Regex("^\\s*[A-Za-z]+:\\s*$").containsMatchIn(typed)) return null
+            if (BARE_FIELD_OPERATOR.containsMatchIn(typed)) return null
             return Reading(typed, Aim.ANY)
         }
         if (intent.fields.size != 1 || intent.text.isNotBlank() || intent.vibes.isNotEmpty() || intent.genres.isNotEmpty()) return null
@@ -480,3 +480,5 @@ internal object SuggestionRanker {
         return if (a.length > b.length) a.substring(i + 1) == b.substring(i) else b.substring(i + 1) == a.substring(i)
     }
 }
+
+private val BARE_FIELD_OPERATOR = Regex("^\\s*[A-Za-z]+:\\s*$")

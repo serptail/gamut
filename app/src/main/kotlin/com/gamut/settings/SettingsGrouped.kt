@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CaretRight
@@ -78,9 +78,9 @@ fun SettingsBlock(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val vm = hiltViewModel<AppearanceViewModel>()
-    val opacity by vm.surfaceOpacity.collectAsState()
-    val solid by vm.surfaceSolid.collectAsState()
-    val picked by vm.surfaceColor.collectAsState()
+    val opacity by vm.surfaceOpacity.collectAsStateWithLifecycle()
+    val solid by vm.surfaceSolid.collectAsStateWithLifecycle()
+    val picked by vm.surfaceColor.collectAsStateWithLifecycle()
 
     val palette = LocalCoverPalette.current
     val isDark = !palette.isLight

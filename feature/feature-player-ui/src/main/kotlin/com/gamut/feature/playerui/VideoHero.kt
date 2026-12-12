@@ -26,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +42,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -140,9 +140,9 @@ internal fun VideoHero(
     val foreground = rememberVideoForeground()
     val allowPlay by rememberUpdatedState(foreground && active)
     val currentSpeed by rememberUpdatedState(speed)
-    val aspect by sync.videoAspect.collectAsState()
-    val rendered by sync.rendered.collectAsState()
-    val failed by sync.failed.collectAsState()
+    val aspect by sync.videoAspect.collectAsStateWithLifecycle()
+    val rendered by sync.rendered.collectAsStateWithLifecycle()
+    val failed by sync.failed.collectAsStateWithLifecycle()
     val reportFailed by rememberUpdatedState(onFailed)
     val reportRendered by rememberUpdatedState(onRendered)
     var textureView by remember { mutableStateOf<TextureView?>(null) }

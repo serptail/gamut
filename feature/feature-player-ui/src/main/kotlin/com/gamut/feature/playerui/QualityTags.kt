@@ -1,5 +1,6 @@
 package com.gamut.feature.playerui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.core.designsystem.TablerIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -19,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -81,8 +81,8 @@ private fun khz(hz: Int): String = java.lang.String.format(java.util.Locale.US, 
 
 @Composable
 internal fun QualityTagRow(modifier: Modifier = Modifier) {
-    val path by AudioPipelineInfo.state.collectAsState()
-    val details by AudioPipelineInfo.details.collectAsState()
+    val path by AudioPipelineInfo.state.collectAsStateWithLifecycle()
+    val details by AudioPipelineInfo.details.collectAsStateWithLifecycle()
     val tags = remember(path, details) { qualityTags(path, details) }
     if (tags.isEmpty()) return
     Row(

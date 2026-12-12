@@ -105,7 +105,14 @@ class YtMusicClient(
 
         var last: IOException? = null
         repeat(ATTEMPTS) { attempt ->
-            if (attempt > 0) Thread.sleep(BACKOFF_MS shl (attempt - 1))
+            if (attempt > 0) {
+                try {
+                    Thread.sleep(BACKOFF_MS shl (attempt - 1))
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw InterruptedIOException("Interrupted while backing off")
+                }
+            }
             try {
                 http.newCall(request).execute().use { response ->
                     if (response.code == 401 ||

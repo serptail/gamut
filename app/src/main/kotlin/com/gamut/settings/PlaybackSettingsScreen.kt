@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
@@ -181,18 +181,18 @@ fun PlaybackSettingsScreen(
     nowPlaying: @Composable () -> Unit,
     vm: PlaybackSettingsViewModel = hiltViewModel(),
 ) {
-    val s by vm.settings.state.collectAsState()
-    val snd by vm.sound.state.collectAsState()
-    val path by AudioPipelineInfo.state.collectAsState()
+    val s by vm.settings.state.collectAsStateWithLifecycle()
+    val snd by vm.sound.state.collectAsStateWithLifecycle()
+    val path by AudioPipelineInfo.state.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<PlaybackDialog?>(null) }
     var openSourceId by remember { mutableStateOf<Any?>(null) }
     var activeBand by remember { mutableStateOf<Int?>(null) }
     val settings = vm.settings
     val sound = vm.sound
     val icons = PhosphorIcons.Regular
-    val engine by vm.spatialEngine.engine.collectAsState()
-    val ll by vm.lossless.state.collectAsState()
-    val llOutput by LosslessOutput.state.collectAsState()
+    val engine by vm.spatialEngine.engine.collectAsStateWithLifecycle()
+    val ll by vm.lossless.state.collectAsStateWithLifecycle()
+    val llOutput by LosslessOutput.state.collectAsStateWithLifecycle()
     val customSources = ll.sources.filter { it.kind != SourceKind.JIOSAAVN }
 
     GamutPage(

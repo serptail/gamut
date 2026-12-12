@@ -168,11 +168,14 @@ class LosslessStreamResolver
             private fun fold(text: String): String =
                 Normalizer
                     .normalize(text, Normalizer.Form.NFD)
-                    .replace(Regex("\\p{M}+"), "")
+                    .replace(COMBINING_MARKS_RUN, "")
                     .lowercase(Locale.ROOT)
-                    .replace(Regex("[^a-z0-9]+"), " ")
+                    .replace(NON_ALNUM_RUN, " ")
                     .trim()
 
             private fun tokens(text: String): Set<String> = fold(text).split(' ').filter { it.length > 1 }.toSet()
         }
     }
+
+private val COMBINING_MARKS_RUN = Regex("\\p{M}+")
+private val NON_ALNUM_RUN = Regex("[^a-z0-9]+")

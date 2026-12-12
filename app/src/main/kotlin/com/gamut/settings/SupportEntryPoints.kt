@@ -33,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Bold
 import com.adamglin.phosphoricons.bold.TipJar
@@ -125,7 +125,7 @@ fun rememberOpenKoFi(): () -> Unit {
 @Composable
 fun SupportHeartButton(onClick: () -> Unit) {
     val vm: SupportViewModel = hiltViewModel()
-    val filled by vm.store.donateOpen.collectAsState()
+    val filled by vm.store.donateOpen.collectAsStateWithLifecycle()
     val fill by animateFloatAsState(if (filled) 1f else 0f, tween(220), label = "heart")
     Box(
         Modifier

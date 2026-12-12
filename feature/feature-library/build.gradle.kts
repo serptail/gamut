@@ -11,6 +11,7 @@ android {
     defaultConfig { minSdk = 26 }
 }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation(project(":core:core-model"))
     implementation(project(":core:core-database"))
     implementation(project(":core:core-designsystem"))
