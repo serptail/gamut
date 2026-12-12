@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
@@ -78,7 +79,7 @@ fun SettingsBlock(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val vm = hiltViewModel<AppearanceViewModel>()
-    val opacity by vm.surfaceOpacity.collectAsStateWithLifecycle()
+    val opacity = vm.surfaceOpacity.collectAsStateWithLifecycle()
     val solid by vm.surfaceSolid.collectAsStateWithLifecycle()
     val picked by vm.surfaceColor.collectAsStateWithLifecycle()
 
@@ -93,7 +94,8 @@ fun SettingsBlock(
 
     val shaped = modifier.fillMaxWidth().padding(top = topPadding).clip(BlockShape)
     if (solidFill == null) {
-        Column(shaped.background(ink(opacity)), content = content)
+        val colors = MaterialTheme.colorScheme
+        Column(shaped.drawBehind { drawRect(colors.onBackground.copy(alpha = opacity.value)) }, content = content)
     } else {
         val fillIsLight = solidFill.luminance() > 0.5f
         val onFillPalette =

@@ -341,6 +341,10 @@ class MainActivity : FragmentActivity() {
         setContent {
             val appearance by appearanceStore.settings.collectAsStateWithLifecycle()
             val bannerVisible by restoredBanner.collectAsStateWithLifecycle()
+            val paletteSettings =
+                remember(appearance.mode, appearance.adaptive, appearance.preset) {
+                    AppearanceSettings(mode = appearance.mode, adaptive = appearance.adaptive, preset = appearance.preset)
+                }
             CompositionLocalProvider(LocalAppearance provides appearance) {
                 Box(Modifier.fillMaxSize()) {
                     com.gamut.update.UpdateGate {
@@ -352,7 +356,7 @@ class MainActivity : FragmentActivity() {
                                 newPipe,
                                 downloadIndex,
                                 downloadManager,
-                                appearance,
+                                paletteSettings,
                                 telemetry,
                                 discoverRepository,
                                 videoStreams,

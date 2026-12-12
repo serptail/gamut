@@ -20,12 +20,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -86,7 +86,7 @@ data class CoverPalette(
 
 private const val ThemeTransitionMs = 450
 
-val LocalCoverPalette = staticCompositionLocalOf { CoverPalette.Neutral }
+val LocalCoverPalette = compositionLocalOf { CoverPalette.Neutral }
 
 @Composable
 fun CoverTheme(
@@ -130,9 +130,11 @@ fun CoverTheme(
     }
 }
 
+private const val PaletteCacheSize = 72
+
 private val paletteCache =
-    object : LinkedHashMap<String, CoverPalette>(24, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CoverPalette>?): Boolean = size > 24
+    object : LinkedHashMap<String, CoverPalette>(PaletteCacheSize, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CoverPalette>?): Boolean = size > PaletteCacheSize
     }
 
 @Composable
@@ -148,19 +150,28 @@ fun rememberCoverPalette(
             palette = neutral
             return@LaunchedEffect
         }
-        val key = "$url|$forceLight"
-        palette = paletteCache[key]
-            ?: withContext(Dispatchers.IO) { loadPalette(context, url, forceLight) }?.also { paletteCache[key] = it }
+        palette = paletteCache["$url|$forceLight"]
+            ?: withContext(Dispatchers.IO) { loadPalettes(context, url) }?.let { all ->
+                cachePalettes(url, all)
+                all[forceLight]
+            }
             ?: neutral
     }
-    return palette
+    if (url.isNullOrBlank()) return neutral
+    return paletteCache["$url|$forceLight"] ?: palette
 }
 
-private suspend fun loadPalette(
+private fun cachePalettes(
+    url: String,
+    all: Map<Boolean?, CoverPalette>,
+) {
+    for ((light, palette) in all) paletteCache["$url|$light"] = palette
+}
+
+private suspend fun loadPalettes(
     context: Context,
     url: String,
-    forceLight: Boolean?,
-): CoverPalette? =
+): Map<Boolean?, CoverPalette>? =
     runCatching {
         val request =
             ImageRequest
@@ -171,17 +182,14 @@ private suspend fun loadPalette(
                 .build()
         val result = context.imageLoader.execute(request) as? SuccessResult ?: return@runCatching null
         val bitmap = (result.drawable as? BitmapDrawable)?.bitmap ?: return@runCatching null
-        paletteFromBitmap(bitmap, forceLight)
+        val pixels = pixelsFromBitmap(bitmap)
+        listOf<Boolean?>(null, true, false).associateWith { paletteFromPixels(pixels, it) }
     }.getOrNull()
 
-private fun paletteFromBitmap(
-    bitmap: Bitmap,
-    forceLight: Boolean? = null,
-): CoverPalette {
+private fun pixelsFromBitmap(bitmap: Bitmap): IntArray {
     val size = 48
     val sample = bitmap.scale(size, size, true)
-    val pixels = IntArray(size * size) { i -> sample[i % size, i / size] }
-    return paletteFromPixels(pixels, forceLight)
+    return IntArray(size * size) { i -> sample[i % size, i / size] }
 }
 
 private const val ClusterCount = 8

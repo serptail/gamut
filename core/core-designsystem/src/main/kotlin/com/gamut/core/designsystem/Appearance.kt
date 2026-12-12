@@ -3,7 +3,7 @@ package com.gamut.core.designsystem
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 enum class AppThemeMode { Auto, System, Light, Dark }
@@ -55,7 +55,7 @@ data class AppearanceSettings(
     }
 }
 
-val LocalAppearance = staticCompositionLocalOf { AppearanceSettings() }
+val LocalAppearance = compositionLocalOf { AppearanceSettings() }
 
 val AppearanceLevel.flowStrength: Float get() =
     when (this) {

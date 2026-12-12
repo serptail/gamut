@@ -1,6 +1,8 @@
 package com.gamut.settings
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import com.gamut.core.designsystem.AlbumStyle
 import com.gamut.core.designsystem.AppThemeMode
 import com.gamut.core.designsystem.AppearanceLevel
@@ -25,6 +27,9 @@ class AppearanceStore
         @ApplicationContext context: Context,
     ) {
         private val prefs = context.getSharedPreferences("gamut_appearance", Context.MODE_PRIVATE)
+        private val mainHandler = Handler(Looper.getMainLooper())
+        private val persistSurfaceOpacity =
+            Runnable { prefs.edit().putFloat(KEY_SURFACE_OPACITY, _surfaceOpacity.value).apply() }
         private val _settings = MutableStateFlow(load())
         val settings: StateFlow<AppearanceSettings> = _settings
 
@@ -84,8 +89,10 @@ class AppearanceStore
 
         fun setSurfaceOpacity(value: Float) {
             val next = ((value * 100).roundToInt() / 100f).coerceIn(MIN_SURFACE_OPACITY, MAX_SURFACE_OPACITY)
+            if (next == _surfaceOpacity.value) return
             _surfaceOpacity.value = next
-            prefs.edit().putFloat(KEY_SURFACE_OPACITY, next).apply()
+            mainHandler.removeCallbacks(persistSurfaceOpacity)
+            mainHandler.postDelayed(persistSurfaceOpacity, SURFACE_OPACITY_PERSIST_DELAY_MS)
         }
 
         fun reset() {
@@ -101,6 +108,7 @@ class AppearanceStore
 
         fun update(transform: (AppearanceSettings) -> AppearanceSettings) {
             val next = transform(_settings.value)
+            if (next == _settings.value) return
             _settings.value = next
             save(next)
         }
@@ -163,5 +171,6 @@ class AppearanceStore
             const val DEFAULT_SURFACE_OPACITY = 0.06f
             const val MIN_SURFACE_OPACITY = 0f
             const val MAX_SURFACE_OPACITY = 0.4f
+            private const val SURFACE_OPACITY_PERSIST_DELAY_MS = 300L
         }
     }

@@ -20,12 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -105,11 +106,7 @@ private val LightBase = Color(0xFFF4F6FA)
 private fun AcrylicTone.base(): Color = if (this == AcrylicTone.Dark) DarkBase else LightBase
 
 @Composable
-private fun rememberGlassBase(): Color {
-    val target = LocalCoverPalette.current.base
-    val animated by animateColorAsState(target, tween(1400), label = "acrylic-base")
-    return animated
-}
+private fun rememberGlassBase(target: Color): State<Color> = animateColorAsState(target, tween(1400), label = "acrylic-base")
 
 @Composable
 fun AcrylicSurface(
@@ -134,8 +131,10 @@ fun AcrylicSurface(
             }
         }
     }
-    val base = rememberGlassBase()
-    val style = remember(material, base) { material.hazeStyle(base) }
+    val target = LocalCoverPalette.current.base
+    val base = rememberGlassBase(target)
+    val seed = remember(material, target) { material.hazeStyle(target) }
+    val fallbackAlpha = material.fallbackAlpha
     val highlight = Color.White
     val sheen =
         remember(material, tone) {
@@ -162,9 +161,9 @@ fun AcrylicSurface(
                 .clip(shape)
                 .then(
                     if (hazeState != null) {
-                        Modifier.hazeEffect(state = hazeState, style = style)
+                        Modifier.hazeEffect(state = hazeState, style = seed) { style = material.hazeStyle(base.value) }
                     } else {
-                        Modifier.background(base.copy(alpha = material.fallbackAlpha))
+                        Modifier.drawBehind { drawRect(base.value.copy(alpha = fallbackAlpha)) }
                     },
                 ).then(if (material.sheenAlpha > 0f) Modifier.background(sheen) else Modifier)
                 .then(if (material.rimAlpha > 0f) Modifier.border(0.75.dp, rim, shape) else Modifier),
@@ -256,12 +255,17 @@ fun Modifier.acrylicFill(
 ): Modifier {
     val appearance = LocalAppearance.current
     val material = material.adapted(appearance)
-    val base = rememberGlassBase()
-    val style = remember(material, base) { material.hazeStyle(base) }
+    val target = LocalCoverPalette.current.base
+    val base = rememberGlassBase(target)
+    val seed = remember(material, target) { material.hazeStyle(target) }
+    val fallbackAlpha = material.fallbackAlpha
     return if (state != null && appearance.glass) {
-        this.hazeEffect(state = state, style = style) { alpha = intensity() }
+        this.hazeEffect(state = state, style = seed) {
+            style = material.hazeStyle(base.value)
+            alpha = intensity()
+        }
     } else {
-        this.background(base.copy(alpha = material.fallbackAlpha))
+        this.drawBehind { drawRect(base.value.copy(alpha = fallbackAlpha)) }
     }
 }
 
@@ -278,8 +282,10 @@ fun AcrylicScrim(
     val appearance = LocalAppearance.current
     val material = material.adapted(appearance)
     val state = if (appearance.glass) state else null
-    val base = rememberGlassBase()
-    val style = remember(material, base) { material.hazeStyle(base) }
+    val target = LocalCoverPalette.current.base
+    val base = rememberGlassBase(target)
+    val seed = remember(material, target) { material.hazeStyle(target) }
+    val fallbackAlpha = material.fallbackAlpha
     val top = edge == AcrylicEdge.Top
     val fade =
         remember(edge) {
@@ -287,7 +293,8 @@ fun AcrylicScrim(
         }
     Box(
         if (state != null) {
-            modifier.hazeEffect(state = state, style = style) {
+            modifier.hazeEffect(state = state, style = seed) {
+                style = material.hazeStyle(base.value)
                 progressive =
                     HazeProgressive.verticalGradient(
                         startIntensity = if (top) 1f else 0f,
@@ -296,15 +303,10 @@ fun AcrylicScrim(
                 mask = fade
             }
         } else {
-            modifier.background(
-                Brush.verticalGradient(
-                    if (top) {
-                        listOf(base.copy(alpha = material.fallbackAlpha), Color.Transparent)
-                    } else {
-                        listOf(Color.Transparent, base.copy(alpha = material.fallbackAlpha))
-                    },
-                ),
-            )
+            modifier.drawBehind {
+                val tint = base.value.copy(alpha = fallbackAlpha)
+                drawRect(Brush.verticalGradient(if (top) listOf(tint, Color.Transparent) else listOf(Color.Transparent, tint)))
+            }
         },
     )
 }

@@ -165,12 +165,15 @@ fun AppearanceScreen(
     var confirmReset by remember { mutableStateOf(false) }
     val icons = PhosphorIcons.Regular
 
+    val adaptive = s.adaptive
     val modes =
-        buildList {
-            if (s.adaptive) add(Choice(AppThemeMode.Auto, "Auto"))
-            add(Choice(AppThemeMode.System, "System"))
-            add(Choice(AppThemeMode.Light, "Light"))
-            add(Choice(AppThemeMode.Dark, "Dark"))
+        remember(adaptive) {
+            buildList<Choice<AppThemeMode>> {
+                if (adaptive) add(Choice(AppThemeMode.Auto, "Auto"))
+                add(Choice(AppThemeMode.System, "System"))
+                add(Choice(AppThemeMode.Light, "Light"))
+                add(Choice(AppThemeMode.Dark, "Dark"))
+            }
         }
 
     GamutPage(title = "", onBack = onBack, nowPlaying = nowPlaying) {
@@ -213,13 +216,7 @@ fun AppearanceScreen(
                     GroupedSegmentedRow(
                         title = "Style",
                         icon = icons.Waves,
-                        options =
-                            listOf(
-                                Choice(FlowStyle.Flow, "Flow"),
-                                Choice(FlowStyle.Mercury, "Mercury"),
-                                Choice(FlowStyle.Metaballs, "Blobs"),
-                                Choice(FlowStyle.Dithering, "Dither"),
-                            ),
+                        options = FlowStyleChoices,
                         selected = s.flowStyle,
                         onSelect = { v -> vm.update { it.copy(flowStyle = v) } },
                     )
@@ -237,7 +234,7 @@ fun AppearanceScreen(
                             GroupedSegmentedRow(
                                 title = "Speed",
                                 icon = icons.Speedometer,
-                                options = levels("Slow", "Normal", "Fast"),
+                                options = SpeedChoices,
                                 selected = s.flowSpeed,
                                 onSelect = { v -> vm.update { it.copy(flowSpeed = v) } },
                             )
@@ -255,7 +252,7 @@ fun AppearanceScreen(
                     GroupedSegmentedRow(
                         title = "Intensity",
                         icon = icons.Sparkle,
-                        options = levels("Calm", "Balanced", "Vivid"),
+                        options = IntensityChoices,
                         selected = s.flowIntensity,
                         onSelect = { v -> vm.update { it.copy(flowIntensity = v) } },
                     )
@@ -295,7 +292,7 @@ fun AppearanceScreen(
                     GroupedSegmentedRow(
                         title = "Density",
                         icon = icons.Stack,
-                        options = levels("Light", "Balanced", "Dense"),
+                        options = DensityChoices,
                         selected = s.glassDensity,
                         onSelect = { v -> vm.update { it.copy(glassDensity = v) } },
                     )
@@ -340,13 +337,7 @@ fun AppearanceScreen(
             GroupedSegmentedRow(
                 title = "Style",
                 icon = icons.SquaresFour,
-                options =
-                    listOf(
-                        Choice(PlayerStyle.Classic, "Classic"),
-                        Choice(PlayerStyle.Mesh, "Mesh"),
-                        Choice(PlayerStyle.Cover, "Cover"),
-                        Choice(PlayerStyle.Immersive, "Immersive"),
-                    ),
+                options = PlayerStyleChoices,
                 selected = s.playerStyle,
                 onSelect = { v -> vm.update { it.copy(playerStyle = v) } },
                 hint =
@@ -361,11 +352,7 @@ fun AppearanceScreen(
             GroupedSegmentedRow(
                 title = "Video view",
                 icon = icons.MonitorPlay,
-                options =
-                    listOf(
-                        Choice(VideoViewMode.Full, "Full"),
-                        Choice(VideoViewMode.Boxed, "Boxed"),
-                    ),
+                options = VideoViewChoices,
                 selected = s.videoViewMode,
                 onSelect = { v -> vm.update { it.copy(videoViewMode = v) } },
                 hint =
@@ -388,11 +375,7 @@ fun AppearanceScreen(
             GroupedSegmentedRow(
                 title = "Favorites",
                 icon = icons.Heart,
-                options =
-                    listOf(
-                        Choice(FavoritesStyle.Grouped, "List"),
-                        Choice(FavoritesStyle.Wheel, "Wheel"),
-                    ),
+                options = FavoritesStyleChoices,
                 selected = favoritesStyle,
                 onSelect = { v -> vm.setFavoritesStyle(v) },
                 hint =
@@ -405,12 +388,7 @@ fun AppearanceScreen(
             GroupedSegmentedRow(
                 title = "Albums",
                 icon = icons.Stack,
-                options =
-                    listOf(
-                        Choice(AlbumStyle.Classic, "Classic"),
-                        Choice(AlbumStyle.Soft, "Soft"),
-                        Choice(AlbumStyle.Full, "Full"),
-                    ),
+                options = AlbumStyleChoices,
                 selected = albumStyle,
                 onSelect = { v -> vm.setAlbumStyle(v) },
                 hint =
@@ -424,12 +402,7 @@ fun AppearanceScreen(
             GroupedSegmentedRow(
                 title = "Artists",
                 icon = icons.User,
-                options =
-                    listOf(
-                        Choice(ArtistStyle.Classic, "Classic"),
-                        Choice(ArtistStyle.Full, "Full"),
-                        Choice(ArtistStyle.Showcase, "Showcase"),
-                    ),
+                options = ArtistStyleChoices,
                 selected = artistStyle,
                 onSelect = { v -> vm.setArtistStyle(v) },
                 hint =
@@ -443,12 +416,7 @@ fun AppearanceScreen(
             GroupedSegmentedRow(
                 title = "Playlists",
                 icon = icons.Playlist,
-                options =
-                    listOf(
-                        Choice(PlaylistStyle.Classic, "Classic"),
-                        Choice(PlaylistStyle.Vinyl, "Vinyl"),
-                        Choice(PlaylistStyle.Immersive, "Immersive"),
-                    ),
+                options = PlaylistStyleChoices,
                 selected = playlistStyle,
                 onSelect = { v -> vm.setPlaylistStyle(v) },
                 hint =
@@ -537,6 +505,44 @@ private fun levels(
     Choice(AppearanceLevel.Medium, mid),
     Choice(AppearanceLevel.High, high),
 )
+
+private val FlowStyleChoices =
+    listOf(
+        Choice(FlowStyle.Flow, "Flow"),
+        Choice(FlowStyle.Mercury, "Mercury"),
+        Choice(FlowStyle.Metaballs, "Blobs"),
+        Choice(FlowStyle.Dithering, "Dither"),
+    )
+private val SpeedChoices = levels("Slow", "Normal", "Fast")
+private val IntensityChoices = levels("Calm", "Balanced", "Vivid")
+private val DensityChoices = levels("Light", "Balanced", "Dense")
+private val PlayerStyleChoices =
+    listOf(
+        Choice(PlayerStyle.Classic, "Classic"),
+        Choice(PlayerStyle.Mesh, "Mesh"),
+        Choice(PlayerStyle.Cover, "Cover"),
+        Choice(PlayerStyle.Immersive, "Immersive"),
+    )
+private val VideoViewChoices = listOf(Choice(VideoViewMode.Full, "Full"), Choice(VideoViewMode.Boxed, "Boxed"))
+private val FavoritesStyleChoices = listOf(Choice(FavoritesStyle.Grouped, "List"), Choice(FavoritesStyle.Wheel, "Wheel"))
+private val AlbumStyleChoices =
+    listOf(
+        Choice(AlbumStyle.Classic, "Classic"),
+        Choice(AlbumStyle.Soft, "Soft"),
+        Choice(AlbumStyle.Full, "Full"),
+    )
+private val ArtistStyleChoices =
+    listOf(
+        Choice(ArtistStyle.Classic, "Classic"),
+        Choice(ArtistStyle.Full, "Full"),
+        Choice(ArtistStyle.Showcase, "Showcase"),
+    )
+private val PlaylistStyleChoices =
+    listOf(
+        Choice(PlaylistStyle.Classic, "Classic"),
+        Choice(PlaylistStyle.Vinyl, "Vinyl"),
+        Choice(PlaylistStyle.Immersive, "Immersive"),
+    )
 
 private enum class DeviceKind { Phone, Tablet, Tv }
 
