@@ -1,5 +1,6 @@
 package com.gamut.feature.playerui
 
+import android.graphics.Bitmap
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -196,7 +197,8 @@ internal fun StyledPlayerLayer(
     val bannerModel = remember(rawArt) { coverBannerModel(rawArt) }
     val backdropBlur = rememberArtworkBlurSet(if (style == PlayerStyle.Cover) bannerModel else blurArt, prepare = true)
     val lyricsBackdropImage = rememberFullArtworkBlurImage(blurArt, prepare = active)
-    val glow = if (style == PlayerStyle.Cover) rememberImmersiveGlow(blurArt ?: rawArt, motionActive = motion != null) else null
+    val glowState = if (style == PlayerStyle.Cover) rememberImmersiveGlow(blurArt ?: rawArt, motion) else null
+    val glow = glowState?.colors
     val density = LocalDensity.current
     val gutter = adaptiveGutter(AdaptiveLayout.PlayerMaxWidth)
     val edge = if (isWideLayout()) wideEdgeMargin() else 24.dp + gutter
@@ -265,6 +267,7 @@ internal fun StyledPlayerLayer(
             CoverBanner(
                 url = rawArt,
                 motion = motion,
+                onMotionFrame = glowState?.onMotionFrame,
                 playing = isPlaying && active,
                 height = bannerHeight,
                 fade = coverFade,
@@ -520,6 +523,7 @@ private fun coverBannerModel(url: String?): String? =
 private fun CoverBanner(
     url: String?,
     motion: MotionCover?,
+    onMotionFrame: ((Bitmap) -> Unit)?,
     playing: Boolean,
     height: Dp,
     fade: Dp,
@@ -554,6 +558,7 @@ private fun CoverBanner(
                     onFailed = { motionFailed = true },
                     modifier = Modifier.fillMaxSize(),
                     preferTall = true,
+                    onFirstFrame = onMotionFrame,
                 )
             }
             Box(

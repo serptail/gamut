@@ -35,6 +35,6 @@ class MotionCoverPreferences
             private const val KEY_ENABLED = "enabled"
             private const val KEY_WIFI_ONLY = "wifi_only"
             const val DEFAULT_ENABLED = true
-            const val DEFAULT_WIFI_ONLY = true
+            const val DEFAULT_WIFI_ONLY = false
         }
     }

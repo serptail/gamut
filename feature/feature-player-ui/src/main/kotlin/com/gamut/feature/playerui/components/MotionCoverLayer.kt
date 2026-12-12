@@ -2,6 +2,7 @@ package com.gamut.feature.playerui.components
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.Bitmap
 import android.util.Log
 import android.view.TextureView
 import android.view.ViewGroup
@@ -37,6 +38,11 @@ import kotlin.math.roundToInt
 
 private const val FIRST_FRAME_TIMEOUT_MS = 10_000L
 
+private const val FRAME_SAMPLE_WIDTH = 200
+
+private const val FRAME_GRAB_DELAY_MS = 250L
+private const val FRAME_GRAB_ATTEMPTS = 6
+
 private const val MinTextureAlpha = 0.01f
 
 @Composable
@@ -67,6 +73,7 @@ internal fun MotionCoverLayer(
     modifier: Modifier = Modifier,
     preferTall: Boolean = false,
     verticalBias: Float = 0.5f,
+    onFirstFrame: ((Bitmap) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val url = cover.urlFor(preferTall)
@@ -79,6 +86,8 @@ internal fun MotionCoverLayer(
     val failed by player.failed.collectAsStateWithLifecycle()
     val aspect by player.videoAspect.collectAsStateWithLifecycle()
     val reportFailed by rememberUpdatedState(onFailed)
+    val reportFrame by rememberUpdatedState(onFirstFrame)
+    val textureView = remember(player) { mutableStateOf<TextureView?>(null) }
 
     LaunchedEffect(player) { player.load(url) }
     LaunchedEffect(player, playing, foreground) { player.setPlaying(playing && foreground) }
@@ -94,6 +103,19 @@ internal fun MotionCoverLayer(
         reportFailed()
     }
 
+    LaunchedEffect(player, rendered) {
+        if (!rendered) return@LaunchedEffect
+        val report = reportFrame ?: return@LaunchedEffect
+        repeat(FRAME_GRAB_ATTEMPTS) {
+            delay(FRAME_GRAB_DELAY_MS)
+            val frame = textureView.value?.grabFrame(player.videoAspect.value)
+            if (frame != null) {
+                report(frame)
+                return@LaunchedEffect
+            }
+        }
+    }
+
     val alpha by animateFloatAsState(if (rendered) 1f else 0f, tween(durationMillis = 600), label = "motionCoverAlpha")
 
     Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
@@ -103,11 +125,15 @@ internal fun MotionCoverLayer(
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                     isOpaque = false
                     this.alpha = MinTextureAlpha
+                    textureView.value = this
                     player.attach(this)
                 }
             },
             update = { view -> view.alpha = maxOf(alpha, MinTextureAlpha) },
-            onRelease = { view -> player.detach(view) },
+            onRelease = { view ->
+                if (textureView.value === view) textureView.value = null
+                player.detach(view)
+            },
             modifier =
                 Modifier.layout { measurable, constraints ->
                     val width = constraints.maxWidth
@@ -120,6 +146,14 @@ internal fun MotionCoverLayer(
                 },
         )
     }
+}
+
+private fun TextureView.grabFrame(aspect: Float): Bitmap? {
+    if (!isAvailable || aspect <= 0f) return null
+    val w = FRAME_SAMPLE_WIDTH
+    val h = (w / aspect).roundToInt().coerceIn(w / 4, w * 4)
+    val frame = runCatching { getBitmap(w, h) }.getOrNull() ?: return null
+    return if ((frame.getPixel(w / 2, h / 2) ushr 24) == 0) null else frame
 }
 
 @Composable

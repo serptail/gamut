@@ -1,7 +1,7 @@
 package com.gamut.onboarding
 
 import android.content.Context
-import android.content.pm.PackageManager
+import com.gamut.InstallInfo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,11 +49,7 @@ class OnboardingStore
 
         private fun grandfatherExistingUsers(context: Context) {
             if (prefs.getBoolean(KEY_MIGRATED, false)) return
-            val isUpdate =
-                runCatching {
-                    val info = context.packageManager.getPackageInfo(context.packageName, 0)
-                    info.lastUpdateTime > info.firstInstallTime
-                }.getOrElse { it !is PackageManager.NameNotFoundException }
+            val isUpdate = InstallInfo.wasUpdated(context) ?: true
             val hadPriorState = prefs.getBoolean(KEY_LOCAL, false)
             val inProgress = prefs.getBoolean(KEY_SETUP_STARTED, false) && !prefs.getBoolean(KEY_SETUP, false)
             val edit = prefs.edit().putBoolean(KEY_MIGRATED, true)

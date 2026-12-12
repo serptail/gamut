@@ -4,8 +4,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
@@ -17,6 +23,7 @@ import coil.request.SuccessResult
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val SLOTS = 6
@@ -26,35 +33,65 @@ private const val MAX_COLOR_COUNT = 32
 private const val BITMAP_AREA = 8000
 private const val IMAGE_SIZE = 200
 
-private const val MOTION_CROP_START = 0.70f
+private const val MOTION_CACHE_SIZE = 12
 
 private val glowCache =
     object : LinkedHashMap<String, List<Color>>(24, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Color>>?): Boolean = size > 24
     }
 
+private val motionGlowCache =
+    object : LinkedHashMap<String, List<Color>>(MOTION_CACHE_SIZE, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Color>>?): Boolean = size > MOTION_CACHE_SIZE
+    }
+
 @Composable
 internal fun rememberImmersiveGlowSource(
     url: String?,
-    motionActive: Boolean,
     fallback: Color,
 ): State<List<Color>?> {
     val context = LocalContext.current
-    val key = url?.let { "$it|$motionActive" }
-    return produceState<List<Color>?>(initialValue = key?.let { synchronized(glowCache) { glowCache[it] } }, key, fallback) {
-        if (url.isNullOrBlank() || key == null) {
+    return produceState<List<Color>?>(initialValue = url?.let { synchronized(glowCache) { glowCache[it] } }, url, fallback) {
+        if (url.isNullOrBlank()) {
             value = null
             return@produceState
         }
-        val cached = synchronized(glowCache) { glowCache[key] }
+        val cached = synchronized(glowCache) { glowCache[url] }
         if (cached != null) {
             value = cached
             return@produceState
         }
-        val colors = loadGlowColors(context, url, motionActive, fallback.toArgb())
+        val colors = loadGlowColors(context, url, fallback.toArgb())
         if (colors != null) {
-            synchronized(glowCache) { glowCache[key] = colors }
+            synchronized(glowCache) { glowCache[url] = colors }
             value = colors
+        }
+    }
+}
+
+@Stable
+internal class MotionGlow(
+    val colors: State<List<Color>?>,
+    val onFrame: (Bitmap) -> Unit,
+)
+
+@Composable
+internal fun rememberMotionGlow(
+    clipUrl: String?,
+    fallback: Color,
+): MotionGlow {
+    val scope = rememberCoroutineScope()
+    val fallbackNow by rememberUpdatedState(fallback)
+    val colors = remember(clipUrl) { mutableStateOf(clipUrl?.let { synchronized(motionGlowCache) { motionGlowCache[it] } }) }
+    return remember(clipUrl) {
+        MotionGlow(colors) { frame ->
+            if (clipUrl != null && colors.value == null) {
+                scope.launch {
+                    val extracted = withContext(Dispatchers.Default) { glowColorsFrom(frame, fallbackNow.toArgb()) }
+                    synchronized(motionGlowCache) { motionGlowCache[clipUrl] = extracted }
+                    if (colors.value == null) colors.value = extracted
+                }
+            }
         }
     }
 }
@@ -62,7 +99,6 @@ internal fun rememberImmersiveGlowSource(
 private suspend fun loadGlowColors(
     context: Context,
     url: String,
-    motionActive: Boolean,
     fallbackColor: Int,
 ): List<Color>? =
     try {
@@ -79,31 +115,25 @@ private suspend fun loadGlowColors(
                 .build()
         val result = withContext(Dispatchers.IO) { context.imageLoader.execute(request) } as? SuccessResult
         val bitmap = (result?.drawable as? BitmapDrawable)?.bitmap
-        if (bitmap == null) {
-            null
-        } else {
-            withContext(Dispatchers.Default) {
-                val source =
-                    if (motionActive && bitmap.height > 4) {
-                        val startY = (bitmap.height * MOTION_CROP_START).toInt().coerceAtLeast(0)
-                        Bitmap.createBitmap(bitmap, 0, startY, bitmap.width, (bitmap.height - startY).coerceAtLeast(1))
-                    } else {
-                        bitmap
-                    }
-                val palette =
-                    Palette
-                        .from(source)
-                        .maximumColorCount(MAX_COLOR_COUNT)
-                        .resizeBitmapArea(BITMAP_AREA)
-                        .generate()
-                ImmersiveColorExtractor.extractGradientColors(palette, fallbackColor, majorityColor(source)).padded(SLOTS)
-            }
-        }
+        if (bitmap == null) null else withContext(Dispatchers.Default) { glowColorsFrom(bitmap, fallbackColor) }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         null
     }
+
+private fun glowColorsFrom(
+    bitmap: Bitmap,
+    fallbackColor: Int,
+): List<Color> {
+    val palette =
+        Palette
+            .from(bitmap)
+            .maximumColorCount(MAX_COLOR_COUNT)
+            .resizeBitmapArea(BITMAP_AREA)
+            .generate()
+    return ImmersiveColorExtractor.extractGradientColors(palette, fallbackColor, majorityColor(bitmap)).padded(SLOTS)
+}
 
 internal class Majority(
     val color: Color,

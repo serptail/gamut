@@ -92,7 +92,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -147,46 +146,6 @@ import com.gamut.core.designsystem.WideHeroTitle
 import com.gamut.core.designsystem.HeroPillButton
 import com.gamut.core.designsystem.wideEdgeMargin
 import com.gamut.core.designsystem.onMenuKey
-
-@Composable
-internal fun deviceBrush(): Brush {
-    val accent = MaterialTheme.colorScheme.primary
-    return Brush.linearGradient(listOf(accent.copy(alpha = 0.95f), accent.copy(alpha = 0.55f)))
-}
-
-@Composable
-internal fun DeviceTile(
-    size: Dp?,
-    shape: androidx.compose.ui.graphics.Shape,
-    modifier: Modifier = Modifier,
-    background: Boolean = true,
-    raised: Boolean = false,
-) {
-    val base = if (size != null) modifier.size(size) else modifier
-    val surface =
-        when {
-            raised -> base.softCover(shape).background(flatCoverFill())
-            background -> base.clip(shape).background(ink(0.10f))
-            else -> base.clip(shape)
-        }
-    Box(surface, contentAlignment = Alignment.Center) {
-        Icon(
-            PhosphorIcons.Fill.DeviceMobileCamera,
-            null,
-            tint = ink(0.9f),
-            modifier =
-                Modifier.size(
-                    if (size !=
-                        null
-                    ) {
-                        size * 0.48f
-                    } else {
-                        34.dp
-                    },
-                ),
-        )
-    }
-}
 
 @Composable
 internal fun BoxScopeDeviceBadge(modifier: Modifier = Modifier) {
@@ -391,23 +350,12 @@ fun LocalMusicScreen(
         val accent = MaterialTheme.colorScheme.primary
         val wide = isWideLayout()
         Column(Modifier.fillMaxSize().statusBarsPadding().then(if (searchFocused) Modifier.imePadding() else Modifier)) {
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp).pressScale(onClick = onBack), contentAlignment = Alignment.Center) {
                     Icon(PhosphorIcons.Bold.ArrowLeft, "Back", tint = ink(0.85f), modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.weight(1f))
                 if (hasPermission) {
-                    if (songs.isNotEmpty()) {
-                        Text(sort.label, style = MaterialTheme.typography.labelMedium, color = ink(0.55f))
-                        Box(
-                            Modifier.size(44.dp).pressScale(onClick = {
-                                val next = LocalSort.values()[(sort.ordinal + 1) % LocalSort.values().size]
-                                viewModel.setSort(next)
-                                notifier.info("Sorted by ${next.label.lowercase()}")
-                            }),
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(PhosphorIcons.Bold.ArrowsDownUp, "Sort: ${sort.label}", tint = ink(0.85f), modifier = Modifier.size(22.dp)) }
-                    }
                     Box(
                         Modifier.size(44.dp).pressScale(onClick = { importPicker.launch(arrayOf("audio/*", "application/ogg")) }),
                         contentAlignment = Alignment.Center,
@@ -422,7 +370,7 @@ fun LocalMusicScreen(
                     WideHero(
                         horizontalMargin = 20.dp,
                         clearsTopBar = false,
-                        art = { size -> DeviceTile(size, RoundedCornerShape(size / 5), raised = true) },
+                        art = {},
                     ) {
                         WideHeroTitle("On this device")
                         Text(
@@ -456,51 +404,40 @@ fun LocalMusicScreen(
                         }
                         if (hasPermission) ScanStatus(scan = scan, modifier = Modifier.padding(top = 16.dp).fillMaxWidth(0.6f))
                     }
-                } else Column(
-                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    DeviceTile(156.dp, RoundedCornerShape(30.dp), raised = true)
-                    Text(
-                        "On this device",
-                        style = MaterialTheme.typography.displayMedium,
-                        color = ink(),
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 24.dp).padding(top = 24.dp),
-                    )
-                    Text(
-                        when {
-                            !hasPermission -> "Allow access to see your music"
-                            songs.isEmpty() -> "No songs found yet"
-                            else -> plural(songs.size, "song") + " \u00B7 " + formatTotal(totalMs)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = ink(0.6f),
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
+                } else Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 6.dp, bottom = 18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "On this device",
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = ink(),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                when {
+                                    !hasPermission -> "Allow access to see your music"
+                                    songs.isEmpty() -> "No songs found yet"
+                                    else -> plural(songs.size, "song") + " \u00B7 " + formatTotal(totalMs)
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ink(0.55f),
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
                     if (hasPermission && songs.isNotEmpty()) {
-                        Row(
-                            Modifier.padding(top = 20.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            LocalPill("Play", PhosphorIcons.Fill.Play, filled = true) {
+                        Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LocalPill("Play", PhosphorIcons.Fill.Play, filled = true, modifier = Modifier.weight(1f)) {
                                 onTrackSelected(visibleTracks.first(), visibleTracks)
                             }
-                            LocalPill("Shuffle", PhosphorIcons.Bold.Shuffle, filled = false) {
+                            LocalPill("Shuffle", PhosphorIcons.Bold.Shuffle, filled = false, modifier = Modifier.weight(1f)) {
                                 val mixed = visibleTracks.shuffled()
                                 onTrackSelected(mixed.first(), mixed)
                             }
                         }
                     }
-                    if (hasPermission) {
-                        ScanStatus(
-                            scan = scan,
-                            modifier = Modifier.padding(horizontal = 24.dp).padding(top = 16.dp),
-                        )
-                    }
+                    if (hasPermission) ScanStatus(scan = scan, modifier = Modifier.padding(top = 14.dp))
                 }
             }
             val listBody: LazyListScope.(Boolean) -> Unit = { showHeader ->
@@ -515,7 +452,7 @@ fun LocalMusicScreen(
                             onChange = { query = it },
                             onFocus = { searchFocused = it },
                             onDone = { focus.clearFocus() },
-                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 12.dp),
+                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 14.dp),
                         )
                     }
                 }
@@ -525,7 +462,7 @@ fun LocalMusicScreen(
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 24.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(bottom = 8.dp),
+                            modifier = Modifier.padding(bottom = 6.dp),
                         ) {
                             item { FormatChip("All", selected = format == null) { viewModel.setFormat(null) } }
                             items(formats, key = { it }) { f ->
@@ -542,6 +479,21 @@ fun LocalMusicScreen(
                                 }
                             }
                         }
+                    }
+                }
+
+                if (hasPermission && songs.isNotEmpty()) {
+                    item(key = "toolbar") {
+                        LocalListToolbar(
+                            label = if (searching) plural(visible.size, "result") else "Songs",
+                            sort = sort,
+                            onSort = {
+                                val next = LocalSort.values()[(sort.ordinal + 1) % LocalSort.values().size]
+                                viewModel.setSort(next)
+                                notifier.info("Sorted by ${next.label.lowercase()}")
+                            },
+                            modifier = Modifier.padding(start = 24.dp, end = 14.dp),
+                        )
                     }
                 }
 
@@ -859,11 +811,11 @@ private fun ScanStatus(
     AnimatedVisibility(visible = text != null, modifier = modifier, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
         var shown by remember { mutableStateOf(text) }
         if (text != null) shown = text
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (scan.running) {
                 Box(
                     Modifier
-                        .fillMaxWidth(0.62f)
+                        .fillMaxWidth()
                         .height(3.dp)
                         .clip(CircleShape)
                         .background(ink(0.12f))
@@ -881,8 +833,8 @@ private fun ScanStatus(
             Text(
                 shown.orEmpty(),
                 style = MaterialTheme.typography.bodyMedium,
-                color = ink(0.6f),
-                textAlign = TextAlign.Center,
+                color = ink(0.55f),
+                textAlign = TextAlign.Start,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -899,13 +851,13 @@ private fun FormatChip(
     val light = LocalCoverPalette.current.isLight
     Text(
         label,
-        style = MaterialTheme.typography.labelLarge,
-        color = if (selected) (if (light) Color.White else Color.Black) else ink(),
+        style = MaterialTheme.typography.labelMedium,
+        color = if (selected) (if (light) Color.White else Color.Black) else ink(0.75f),
         modifier =
             Modifier
                 .pressScale(onClick = onClick)
-                .background(if (selected) ink(0.95f) else ink(0.12f), CircleShape)
-                .padding(horizontal = 16.dp, vertical = 7.dp),
+                .background(if (selected) ink(0.95f) else ink(0.07f), CircleShape)
+                .padding(horizontal = 14.dp, vertical = 6.dp),
     )
 }
 
@@ -1225,7 +1177,7 @@ private fun LocalSongRow(
             ).padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoverImage(remember(track.albumArtUrl) { track.albumArtUrl.orEmpty() }, Modifier.size(54.dp).softCover())
+        CoverImage(remember(track.albumArtUrl) { track.albumArtUrl.orEmpty() }, Modifier.size(52.dp).softCover())
         Column(Modifier.weight(1f).padding(start = 16.dp, end = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isPlaying) NowPlayingBars(color = accent, modifier = Modifier.padding(end = 8.dp))
@@ -1256,14 +1208,9 @@ private fun LocalSongRow(
                 Text(
                     song.format,
                     style = MaterialTheme.typography.labelSmall,
-                    color = ink(0.7f),
+                    color = ink(0.4f),
                     maxLines = 1,
-                    modifier =
-                        Modifier
-                            .padding(
-                                start = 8.dp,
-                            ).background(ink(0.10f), CircleShape)
-                            .padding(horizontal = 7.dp, vertical = 1.dp),
+                    modifier = Modifier.padding(start = 8.dp),
                 )
             }
         }
@@ -1280,20 +1227,47 @@ private fun LocalSongRow(
 }
 
 @Composable
+private fun LocalListToolbar(
+    label: String,
+    sort: LocalSort,
+    onSort: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.titleMedium, color = ink(0.9f), modifier = Modifier.weight(1f))
+        Row(
+            Modifier.pressScale(onClick = onSort).padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(sort.label, style = MaterialTheme.typography.labelMedium, color = ink(0.55f))
+            Icon(
+                PhosphorIcons.Bold.ArrowsDownUp,
+                "Sort: ${sort.label}",
+                tint = ink(0.7f),
+                modifier = Modifier.padding(start = 6.dp).size(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun LocalPill(
     label: String,
     icon: ImageVector,
     filled: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val isLight = LocalCoverPalette.current.isLight
     val content = if (filled) (if (isLight) Color.White else Color.Black) else ink()
     Row(
-        Modifier
+        modifier
+            .height(48.dp)
             .pressScale(onClick = onClick)
-            .background(if (filled) ink() else ink(0.10f), RoundedCornerShape(50))
-            .padding(horizontal = 18.dp, vertical = 11.dp),
+            .background(if (filled) ink() else ink(0.08f), RoundedCornerShape(50))
+            .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
         Icon(icon, null, tint = content, modifier = Modifier.size(16.dp))
         Text(label, style = MaterialTheme.typography.titleMedium, color = content, modifier = Modifier.padding(start = 8.dp))
@@ -1312,9 +1286,9 @@ private fun LocalSearchField(
     Row(
         modifier
             .fillMaxWidth()
-            .height(42.dp)
+            .height(44.dp)
             .clip(RoundedCornerShape(50))
-            .background(ink(0.08f))
+            .background(ink(0.06f))
             .padding(start = 14.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

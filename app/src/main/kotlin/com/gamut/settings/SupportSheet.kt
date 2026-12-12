@@ -200,7 +200,7 @@ private fun SupportSheet(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (trigger == SupportTrigger.Donate) "Not now" else "Maybe later",
+                    if (trigger == SupportTrigger.Donate) "No thanks" else "Maybe later",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = ink(0.7f),

@@ -25,6 +25,6 @@ class ArtistPhotoPreferences
 
         companion object {
             private const val KEY_PREFER_YOUTUBE = "prefer_youtube_music"
-            const val DEFAULT_PREFER_YOUTUBE = false
+            const val DEFAULT_PREFER_YOUTUBE = true
         }
     }

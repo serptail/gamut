@@ -18,7 +18,7 @@ class LosslessSettings
         @ApplicationContext context: Context,
     ) {
         data class State(
-            val preferLossless: Boolean = false,
+            val preferLossless: Boolean = true,
             val sources: List<SourceConfig> = emptyList(),
         )
 
@@ -108,7 +108,7 @@ class LosslessSettings
                         }
                     }
                 }.getOrDefault(emptyList())
-            return State(prefs.getBoolean(K_PREFER, false), sources)
+            return State(prefs.getBoolean(K_PREFER, true), sources)
         }
 
         private companion object {

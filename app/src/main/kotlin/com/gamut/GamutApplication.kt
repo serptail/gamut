@@ -72,6 +72,7 @@ class GamutApplication :
             .build()
 
     override fun onCreate() {
+        com.gamut.settings.SettingsDefaults.applyOnStartup(this)
         super.onCreate()
         LyricsRepository.init(this)
         com.gamut.core.player.audio.LosslessOutput.init(this)

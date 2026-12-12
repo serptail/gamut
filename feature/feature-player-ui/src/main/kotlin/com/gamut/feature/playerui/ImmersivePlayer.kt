@@ -1,5 +1,6 @@
 package com.gamut.feature.playerui
 
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -236,15 +237,23 @@ private fun rotatedGlow(
     return lerp(colors[from], colors[to], at - floor(at))
 }
 
+internal class ImmersiveGlowState(
+    val colors: List<Color>,
+    val onMotionFrame: (Bitmap) -> Unit,
+)
+
 @Composable
 internal fun rememberImmersiveGlow(
     url: String?,
-    motionActive: Boolean,
-): List<Color> {
+    motion: MotionCover?,
+): ImmersiveGlowState {
     val coverPalette = rememberCoverPalette(url)
     val fallbackGlow = remember(coverPalette) { glowColors(coverPalette) }
-    val extracted by rememberImmersiveGlowSource(url, motionActive = motionActive, fallback = coverPalette.primary)
-    return rememberGlowColors(extracted ?: fallbackGlow)
+    val extracted by rememberImmersiveGlowSource(url, fallback = coverPalette.primary)
+    val motionGlow = rememberMotionGlow(motion?.urlFor(preferTall = true), fallback = coverPalette.primary)
+    val motionColors by motionGlow.colors
+    val colors = rememberGlowColors(motionColors ?: extracted ?: fallbackGlow)
+    return ImmersiveGlowState(colors, motionGlow.onFrame)
 }
 
 private fun immersiveBannerModel(url: String?): String? = url?.let { youtubeThumbCandidates(it)?.firstOrNull() ?: squareArtUrl(it, 1200) ?: it }
@@ -298,7 +307,8 @@ internal fun ImmersivePlayerLayer(
     motion: MotionCover? = null,
 ) {
     val bannerModel = remember(rawArt) { immersiveBannerModel(rawArt) }
-    val glow = rememberImmersiveGlow(blurArt ?: rawArt, motionActive = motion != null)
+    val glowState = rememberImmersiveGlow(blurArt ?: rawArt, motion)
+    val glow = glowState.colors
     val lyricsBackdropImage = rememberFullArtworkBlurImage(blurArt, prepare = active)
     val gutter = adaptiveGutter(AdaptiveLayout.PlayerMaxWidth)
 
@@ -334,6 +344,7 @@ internal fun ImmersivePlayerLayer(
                 glow = glow,
                 bannerModel = bannerModel,
                 motion = motion,
+                onMotionFrame = glowState.onMotionFrame,
                 isPlaying = isPlaying && active,
                 dockEnabled = !lyricsOpen,
                 scroll = scrollPx,
@@ -501,6 +512,7 @@ private fun ImmersiveBackdrop(
     glow: List<Color>,
     bannerModel: String?,
     motion: MotionCover?,
+    onMotionFrame: (Bitmap) -> Unit,
     isPlaying: Boolean,
     dockEnabled: Boolean,
     scroll: () -> Float,
@@ -547,6 +559,7 @@ private fun ImmersiveBackdrop(
                         modifier = Modifier.fillMaxSize(),
                         preferTall = true,
                         verticalBias = 0f,
+                        onFirstFrame = onMotionFrame,
                     )
                 }
                 Box(

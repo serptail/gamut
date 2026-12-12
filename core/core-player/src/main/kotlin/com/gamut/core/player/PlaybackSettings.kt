@@ -12,6 +12,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal const val DEFAULT_FADE_MS = 300
+
+internal const val DEFAULT_CROSSFADE_MS = 3_000
+
 enum class StreamQuality(
     val label: String,
     val hint: String,
@@ -32,8 +36,8 @@ class PlaybackSettings
             val streamQuality: StreamQuality = StreamQuality.HIGH,
             val preload: Boolean = true,
             val preloadUnmeteredOnly: Boolean = false,
-            val fadeMs: Int = 0,
-            val crossfadeMs: Int = 0,
+            val fadeMs: Int = DEFAULT_FADE_MS,
+            val crossfadeMs: Int = DEFAULT_CROSSFADE_MS,
             val skipSilence: Boolean = false,
             val pauseOnUnplug: Boolean = true,
             val mono: Boolean = false,
@@ -92,8 +96,8 @@ class PlaybackSettings
                 streamQuality = StreamQuality.entries.firstOrNull { it.name == prefs.getString(K_QUALITY, null) } ?: StreamQuality.HIGH,
                 preload = prefs.getBoolean(K_PRELOAD, true),
                 preloadUnmeteredOnly = prefs.getBoolean(K_PRELOAD_WIFI, false),
-                fadeMs = prefs.getInt(K_FADE, 0),
-                crossfadeMs = prefs.getInt(K_CROSSFADE, 0),
+                fadeMs = prefs.getInt(K_FADE, DEFAULT_FADE_MS),
+                crossfadeMs = prefs.getInt(K_CROSSFADE, DEFAULT_CROSSFADE_MS),
                 skipSilence = prefs.getBoolean(K_SKIP_SILENCE, false),
                 pauseOnUnplug = prefs.getBoolean(K_UNPLUG, true),
                 mono = prefs.getBoolean(K_MONO, false),

@@ -45,7 +45,7 @@ class AppearanceStore
         private val _surfaceColor = MutableStateFlow(prefs.getInt(KEY_SURFACE_COLOR, SURFACE_COLOR_AUTO))
         val surfaceColor: StateFlow<Int> = _surfaceColor
 
-        private val _favoritesStyle = MutableStateFlow(enum(KEY_FAVORITES_STYLE, FavoritesStyle.Grouped))
+        private val _favoritesStyle = MutableStateFlow(enum(KEY_FAVORITES_STYLE, DEFAULT_FAVORITES_STYLE))
         val favoritesStyle: StateFlow<FavoritesStyle> = _favoritesStyle
 
         fun setFavoritesStyle(value: FavoritesStyle) {
@@ -53,7 +53,7 @@ class AppearanceStore
             prefs.edit().putString(KEY_FAVORITES_STYLE, value.name).apply()
         }
 
-        private val _albumStyle = MutableStateFlow(enum(KEY_ALBUM_STYLE, AlbumStyle.Classic))
+        private val _albumStyle = MutableStateFlow(enum(KEY_ALBUM_STYLE, DEFAULT_ALBUM_STYLE))
         val albumStyle: StateFlow<AlbumStyle> = _albumStyle
 
         fun setAlbumStyle(value: AlbumStyle) {
@@ -61,7 +61,7 @@ class AppearanceStore
             prefs.edit().putString(KEY_ALBUM_STYLE, value.name).apply()
         }
 
-        private val _artistStyle = MutableStateFlow(enum(KEY_ARTIST_STYLE, ArtistStyle.Classic))
+        private val _artistStyle = MutableStateFlow(enum(KEY_ARTIST_STYLE, DEFAULT_ARTIST_STYLE))
         val artistStyle: StateFlow<ArtistStyle> = _artistStyle
 
         fun setArtistStyle(value: ArtistStyle) {
@@ -69,7 +69,7 @@ class AppearanceStore
             prefs.edit().putString(KEY_ARTIST_STYLE, value.name).apply()
         }
 
-        private val _playlistStyle = MutableStateFlow(enum(KEY_PLAYLIST_STYLE, PlaylistStyle.Classic))
+        private val _playlistStyle = MutableStateFlow(enum(KEY_PLAYLIST_STYLE, DEFAULT_PLAYLIST_STYLE))
         val playlistStyle: StateFlow<PlaylistStyle> = _playlistStyle
 
         fun setPlaylistStyle(value: PlaylistStyle) {
@@ -100,10 +100,10 @@ class AppearanceStore
             setSurfaceOpacity(DEFAULT_SURFACE_OPACITY)
             setSurfaceSolid(false)
             setSurfaceColor(SURFACE_COLOR_AUTO)
-            setFavoritesStyle(FavoritesStyle.Grouped)
-            setAlbumStyle(AlbumStyle.Classic)
-            setArtistStyle(ArtistStyle.Classic)
-            setPlaylistStyle(PlaylistStyle.Classic)
+            setFavoritesStyle(DEFAULT_FAVORITES_STYLE)
+            setAlbumStyle(DEFAULT_ALBUM_STYLE)
+            setArtistStyle(DEFAULT_ARTIST_STYLE)
+            setPlaylistStyle(DEFAULT_PLAYLIST_STYLE)
         }
 
         fun update(transform: (AppearanceSettings) -> AppearanceSettings) {
@@ -168,6 +168,11 @@ class AppearanceStore
             private const val KEY_ARTIST_STYLE = "artist_style"
             private const val KEY_PLAYLIST_STYLE = "playlist_style"
             const val SURFACE_COLOR_AUTO = 0
+
+            private val DEFAULT_FAVORITES_STYLE = FavoritesStyle.Wheel
+            private val DEFAULT_ALBUM_STYLE = AlbumStyle.Soft
+            private val DEFAULT_ARTIST_STYLE = ArtistStyle.Showcase
+            private val DEFAULT_PLAYLIST_STYLE = PlaylistStyle.Immersive
             const val DEFAULT_SURFACE_OPACITY = 0.06f
             const val MIN_SURFACE_OPACITY = 0f
             const val MAX_SURFACE_OPACITY = 0.4f

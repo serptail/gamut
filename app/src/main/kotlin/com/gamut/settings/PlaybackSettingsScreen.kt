@@ -198,12 +198,8 @@ fun PlaybackSettingsScreen(
     GamutPage(
         title = "",
         onBack = onBack,
-        nowPlaying = {
-            Column {
-                SoundCheckBar(vm)
-                nowPlaying()
-            }
-        },
+        nowPlaying = nowPlaying,
+        actions = { SoundCheckControl(vm) },
     ) {
         Text(
             "Playback & Audio",
@@ -211,6 +207,7 @@ fun PlaybackSettingsScreen(
             color = ink(),
             modifier = Modifier.padding(top = 4.dp, start = 4.dp),
         )
+        SoundCheckNote(vm)
 
         if (path.known) {
             SettingsSection("Now playing") {
