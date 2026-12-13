@@ -28,6 +28,7 @@ dependencies {
     implementation(project(":core:core-cast"))
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.exoplayer.hls)
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.hilt.android)
     implementation(libs.kotlinx.serialization.json)
     api(libs.androidx.media3.session)

@@ -7,6 +7,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -68,6 +70,7 @@ class GamutMediaSessionService : MediaLibraryService() {
     private val pendingChanges = LinkedHashSet<String>()
     private var flushJob: Job? = null
     private var swapJob: Job? = null
+    private var taskRemoved = false
     private lateinit var artwork: ArtworkLoader
 
     private data class ButtonState(
@@ -99,6 +102,7 @@ class GamutMediaSessionService : MediaLibraryService() {
         scope.launch { observeButtons() }
         scope.launch { observeLibraryChanges() }
         scope.launch { preloadArtwork() }
+        scope.launch { observeIdle() }
         player.onSessionPlayerChanged = ::applySessionPlayer
     }
 
@@ -589,14 +593,29 @@ class GamutMediaSessionService : MediaLibraryService() {
         super.onUpdateNotification(session, startInForegroundRequired || player.keepForeground)
     }
 
-    override fun onTaskRemoved(rootIntent: Intent?) {
-        player.saveSessionNow()
+    private suspend fun observeIdle() {
+        musicPlayer.playbackState.collect {
+            if (!taskRemoved) return@collect
+            if (appVisible()) taskRemoved = false else stopIfIdle()
+        }
+    }
+
+    private fun appVisible(): Boolean = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+
+    private fun stopIfIdle() {
         val sessionPlayer = session?.player
         val playing = sessionPlayer != null && sessionPlayer.mediaItemCount > 0 && sessionPlayer.playWhenReady
         if (playing || player.keepForeground) return
+        player.releaseSessionController()
         stopForeground(Service.STOP_FOREGROUND_REMOVE)
         getSystemService(NotificationManager::class.java)?.cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
         stopSelf()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        player.saveSessionNow()
+        taskRemoved = true
+        stopIfIdle()
     }
 
     override fun onDestroy() {

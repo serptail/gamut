@@ -14,6 +14,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -364,9 +365,10 @@ fun LibraryScreen(
                                 if (isGrid) {
                                     GridCell(
                                         playlist.name,
-                                        addOrOpen,
+                                        { onOpenPlaylist(playlist.id.toString()) },
                                         offline = offline,
                                         subtitle = playlistInfo[playlist.id]?.let { countOf(it.songCount, "song") },
+                                        badge = { if (selectedTrack != null) GridAddButton(added) { addOrOpen() } },
                                     ) { TileCover(cover, TablerIcons.Playlist) }
                                 } else {
                                     LibraryRow(
@@ -751,6 +753,7 @@ private fun GridCell(
     circle: Boolean = false,
     offline: Boolean = false,
     subtitle: String? = null,
+    badge: @Composable BoxScope.() -> Unit = {},
     cover: @Composable () -> Unit,
 ) {
     Column(
@@ -759,6 +762,7 @@ private fun GridCell(
     ) {
         Box(Modifier.fillMaxWidth()) {
             cover()
+            badge()
             if (offline) {
                 Box(
                     Modifier
@@ -793,6 +797,29 @@ private fun GridCell(
                 modifier = (if (circle) Modifier.fillMaxWidth() else Modifier).padding(top = 1.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun BoxScope.GridAddButton(
+    added: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier
+            .align(Alignment.TopEnd)
+            .padding(6.dp)
+            .size(32.dp)
+            .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+            .then(if (added) Modifier else Modifier.pressScale(onClick = onClick)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            if (added) TablerIcons.CircleCheck else TablerIcons.CirclePlus,
+            if (added) "Added" else "Add to playlist",
+            tint = Color.White,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 

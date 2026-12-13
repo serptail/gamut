@@ -11,18 +11,15 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -38,8 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -49,6 +50,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.core.designsystem.CoverTheme
+import com.gamut.core.designsystem.GamutDisplayFont
 import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.ink
@@ -124,7 +126,7 @@ fun ChangelogDialog(
                 }
                 SideEffect { window?.setDimAmount(dim) }
                 CoverTheme(palette) {
-                    Column(
+                    Box(
                         Modifier
                             .widthIn(max = CARD_MAX_WIDTH)
                             .fillMaxWidth()
@@ -133,40 +135,54 @@ fun ChangelogDialog(
                             .background(palette.base)
                             .pointerInput(Unit) { detectTapGestures { } },
                     ) {
-                        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp)) {
-                            Text(head.title, style = MaterialTheme.typography.headlineMedium, color = ink())
-                            Text(
-                                head.subtitle,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = ink(0.6f),
-                                modifier = Modifier.padding(top = 6.dp),
+                        Column(Modifier.fillMaxSize()) {
+                            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 30.dp)) {
+                                Text(
+                                    head.title.uppercase(),
+                                    style = MaterialTheme.typography.displayMedium,
+                                    color = ink(),
+                                )
+                                Text(
+                                    head.subtitle,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = ink(0.6f),
+                                    modifier = Modifier.padding(top = 10.dp),
+                                )
+                            }
+                            Box(Modifier.weight(1f).fillMaxWidth()) {
+                                Column(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(horizontal = 24.dp)
+                                        .padding(top = 4.dp, bottom = 24.dp),
+                                ) {
+                                    releases.forEachIndexed { index, release ->
+                                        if (index > 0) {
+                                            Text(
+                                                release.title.uppercase(),
+                                                style = MaterialTheme.typography.headlineLarge,
+                                                color = ink(),
+                                                modifier = Modifier.padding(top = 48.dp),
+                                            )
+                                        }
+                                        release.sections.forEach { section -> SectionBlock(section) }
+                                    }
+                                }
+                                Box(
+                                    Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .height(32.dp)
+                                        .background(Brush.verticalGradient(listOf(Color.Transparent, palette.base))),
+                                )
+                            }
+                            GamutButton(
+                                label = "GOT IT",
+                                onClick = dismiss,
+                                modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
                             )
                         }
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 24.dp)
-                                .padding(top = 8.dp, bottom = 12.dp),
-                        ) {
-                            releases.forEachIndexed { index, release ->
-                                if (index > 0) {
-                                    Text(
-                                        release.title,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = ink(),
-                                        modifier = Modifier.padding(top = 28.dp),
-                                    )
-                                }
-                                release.sections.forEach { section -> SectionBlock(section) }
-                            }
-                        }
-                        GamutButton(
-                            label = "Got it",
-                            onClick = dismiss,
-                            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
-                        )
                     }
                 }
             }
@@ -176,31 +192,37 @@ fun ChangelogDialog(
 
 private val CARD_MAX_WIDTH = 560.dp
 
+private val ItemTitleStyle =
+    TextStyle(
+        fontFamily = GamutDisplayFont,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 14.sp,
+        lineHeight = 19.sp,
+        letterSpacing = 0.6.sp,
+    )
+
 @Composable
 private fun SectionBlock(section: ChangeSection) {
-    Text(
-        section.title.uppercase(),
-        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.2.sp),
-        color = ink(0.45f),
-        modifier = Modifier.padding(top = 24.dp, bottom = 4.dp),
-    )
-    section.items.forEach { item -> ItemRow(item) }
+    Column(Modifier.fillMaxWidth().padding(top = 44.dp)) {
+        Text(section.title.uppercase(), style = MaterialTheme.typography.headlineLarge, color = ink())
+        section.items.forEach { item -> ItemRow(item) }
+    }
 }
 
 @Composable
 private fun ItemRow(item: ChangeItem) {
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.padding(top = 8.dp).size(6.dp).clip(CircleShape).background(ink(0.5f)))
-        Column(Modifier.weight(1f)) {
-            Text(item.title, style = MaterialTheme.typography.titleSmall, color = ink())
-            if (item.detail != null) {
-                Text(
-                    item.detail,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink(0.6f),
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
+    Column(Modifier.fillMaxWidth().padding(top = 28.dp)) {
+        Text(item.title.uppercase(), style = ItemTitleStyle, color = ink())
+        if (item.detail != null) {
+            Text(
+                item.detail,
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink(0.62f),
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        if (item.shots.isNotEmpty()) {
+            ShotDeck(item.shots, Modifier.padding(top = 28.dp, bottom = 4.dp))
         }
     }
 }

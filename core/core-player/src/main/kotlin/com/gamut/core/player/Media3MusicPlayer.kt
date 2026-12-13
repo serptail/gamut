@@ -1012,6 +1012,13 @@ class Media3MusicPlayer
             }
         }
 
+        internal fun releaseSessionController() {
+            val future = controllerFuture ?: return
+            controllerFuture = null
+            androidx.media3.session.MediaController
+                .releaseFuture(future)
+        }
+
         override fun play(
             track: Track,
             sourceUrl: String,

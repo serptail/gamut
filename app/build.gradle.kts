@@ -29,7 +29,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (project.findProperty("gamut.versionCode") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("gamut.versionName") as String?) ?: "1.0"
+        versionName = (project.findProperty("gamut.versionName") as String?) ?: "2.0.0"
 
         val updateRepo = (project.findProperty("gamut.repo") as String?).orEmpty()
         val updateUrl = if (updateRepo.isBlank()) "" else "https://github.com/$updateRepo/releases/latest/download/latest.json"

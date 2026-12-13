@@ -1,8 +1,12 @@
 package com.gamut.changelog
 
+import androidx.annotation.DrawableRes
+import com.gamut.R
+
 data class ChangeItem(
     val title: String,
     val detail: String? = null,
+    @DrawableRes val shots: List<Int> = emptyList(),
 )
 
 data class ChangeSection(
@@ -76,14 +80,22 @@ private val Release202612 =
                         ChangeItem(
                             "Four player styles",
                             "Classic, Mesh, Cover and Immersive. Switch any time in Settings, then Appearance.",
+                            shots =
+                                listOf(
+                                    R.drawable.changelog_player_1,
+                                    R.drawable.changelog_player_2,
+                                    R.drawable.changelog_player_3,
+                                ),
                         ),
                         ChangeItem(
                             "Animated covers",
                             "Releases that have a looping video cover play it in the player. Wi-Fi only is one switch away.",
+                            shots = listOf(R.drawable.changelog_motion_cover),
                         ),
                         ChangeItem(
                             "Music videos, your way",
                             "A Video / Audio toggle in the player, and videos can sit in a box or fill the screen.",
+                            shots = listOf(R.drawable.changelog_video_1, R.drawable.changelog_video_2),
                         ),
                         ChangeItem(
                             "Smarter lyrics",
@@ -162,6 +174,13 @@ private val Release202612 =
                         ChangeItem(
                             "Reworked album, artist, playlist and favorites pages",
                             "Pick a look for each in Appearance. Favorites even has a wheel.",
+                            shots =
+                                listOf(
+                                    R.drawable.changelog_newui_1,
+                                    R.drawable.changelog_newui_2,
+                                    R.drawable.changelog_newui_3,
+                                    R.drawable.changelog_newui_4,
+                                ),
                         ),
                         ChangeItem(
                             "Album groups",
@@ -200,6 +219,11 @@ private val Release202612 =
                         ChangeItem(
                             "A sturdier connection",
                             "Failed loads retry on their own and you are told when the internet is back.",
+                        ),
+                        ChangeItem(
+                            "Redesigned settings",
+                            "Appearance and Playback & Audio sit on live backgrounds, with Flow, Mercury, Blobs and Dither to choose from.",
+                            shots = listOf(R.drawable.changelog_settings_1, R.drawable.changelog_settings_2),
                         ),
                         ChangeItem(
                             "A fresh look",

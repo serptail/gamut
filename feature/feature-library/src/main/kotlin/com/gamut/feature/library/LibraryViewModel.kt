@@ -75,6 +75,7 @@ class LibraryViewModel
         private val repository: LibraryRepository,
         private val downloadIndex: DownloadIndex,
         private val trackDao: com.gamut.core.database.TrackDao,
+        private val localMatcher: LocalTrackMatcher,
     ) : ViewModel() {
         @OptIn(ExperimentalCoroutinesApi::class)
         val downloadedTracks: StateFlow<List<Track>> =
@@ -144,13 +145,14 @@ class LibraryViewModel
             track: Track,
         ) {
             viewModelScope.launch {
+                val target = localMatcher.prefer(track)
                 addMutex.withLock {
                     val existing = repository.observeTracks(playlistId).first()
-                    if (existing.any { sameSong(it, track) }) {
+                    if (existing.any { sameSong(it, target) }) {
                         _duplicateAdds.tryEmit(playlists.value.firstOrNull { it.id == playlistId }?.name ?: "this playlist")
                         return@withLock
                     }
-                    repository.appendTrack(playlistId, track)
+                    repository.appendTrack(playlistId, target)
                 }
             }
         }
@@ -187,7 +189,7 @@ class LibraryViewModel
             track: Track,
         ) {
             if (name.isBlank()) return
-            viewModelScope.launch { repository.appendTrack(repository.createPlaylist(name.trim()), track) }
+            viewModelScope.launch { repository.appendTrack(repository.createPlaylist(name.trim()), localMatcher.prefer(track)) }
         }
 
         val favoriteIsrcs: StateFlow<Set<String>> =
@@ -205,12 +207,15 @@ class LibraryViewModel
         val favoriteRows: StateFlow<List<GroupedTrack>> =
             repository.observeGroupedFavorites().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-        suspend fun addAlbumToFavorites(tracks: List<Track>): Int = repository.addFavoriteAlbum(tracks)
+        suspend fun addAlbumToFavorites(tracks: List<Track>): Int = repository.addFavoriteAlbum(tracks.map { localMatcher.prefer(it) })
 
         suspend fun addAlbumToPlaylist(
             playlistId: Long,
             tracks: List<Track>,
-        ): Int = addMutex.withLock { repository.appendAlbum(playlistId, tracks) }
+        ): Int {
+            val targets = tracks.map { localMatcher.prefer(it) }
+            return addMutex.withLock { repository.appendAlbum(playlistId, targets) }
+        }
 
         fun ungroupFavoriteAlbum(groupId: String) {
             viewModelScope.launch { repository.ungroupFavoriteAlbum(groupId) }
@@ -249,7 +254,10 @@ class LibraryViewModel
         }
 
         fun toggleFavorite(track: Track) {
-            viewModelScope.launch { repository.toggleFavorite(track) }
+            viewModelScope.launch {
+                val target = if (track.isrc in favoriteIsrcs.value) track else localMatcher.prefer(track)
+                repository.toggleFavorite(target)
+            }
         }
     }
 
