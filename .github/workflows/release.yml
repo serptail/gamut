@@ -14,6 +14,10 @@ on:
         description: "Shown on the update screen"
         type: string
         default: ""
+      version:
+        description: "Leave empty for the next patch version, or set one (e.g. 2.0.0). Must be higher than the latest release."
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -42,6 +46,8 @@ jobs:
     steps:
       - name: Work out the next version
         id: next
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
         run: |
           tags="$(gh release list --repo "$RELEASE_REPO" --limit 1000 --json tagName --jq '.[].tagName')" \
             || { echo "::error::Could not list releases of $RELEASE_REPO"; exit 1; }
@@ -49,7 +55,18 @@ jobs:
           # Highest vX.Y.Z across published releases AND drafts (manual 1.2.0 included)
           latest="$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$tags" | sort -V | tail -n 1 || true)"
 
-          if [ -z "$latest" ]; then
+          if [ -n "$VERSION_INPUT" ]; then
+            version="${VERSION_INPUT#v}"
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+              || { echo "::error::Version must look like 2.0.0 (got '$VERSION_INPUT')"; exit 1; }
+            if [ "$version" = "${latest#v}" ]; then
+              echo "::error::$version already exists as a release"; exit 1
+            fi
+            if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "${latest#v}" "$version" | sort -V | tail -n 1)" != "$version" ]; then
+              echo "::error::$version is not higher than the latest release ($latest)"; exit 1
+            fi
+            echo "::notice::Using the version you chose: $version (latest is ${latest:-none})"
+          elif [ -z "$latest" ]; then
             version="1.0.0"
             echo "::notice::No previous release found; starting at $version"
           else
