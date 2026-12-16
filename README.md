@@ -81,11 +81,12 @@ It is built entirely with Kotlin and Jetpack Compose, split into a modular Gradl
 
 **Typical workflow:**
 
-1. Open **Discover** and browse charts, or search for any artist, song or album.
-2. Tap a result to start playback, then shape the sound with **Mods** and the **equalizer**.
-3. Like songs, add them to **playlists** with mood tags, and follow artists.
-4. Download what you want for **offline** playback.
-5. Hear something out loud? Tap the **Shazam** button to identify it.
+1. Moving from another app? **Import** your playlists and liked songs from Spotify, YouTube Music, Apple Music or Deezer.
+2. Open **Discover** and browse charts, or search for any artist, song, album or lyric.
+3. Tap a result to start playback, pick a **player style**, and shape the sound with **Mods** and the **equalizer**.
+4. Like songs, add them to **playlists** with mood tags, and follow artists.
+5. Download songs or whole albums for **offline** playback.
+6. Hear something out loud? Tap the **Shazam** button or the Quick Settings tile to identify it.
 
 > **No account required.** Search, stream and build a library without signing up. Sign in with Google only if you want your favorites, playlists and followed artists to sync across devices.
 
@@ -93,17 +94,19 @@ It is built entirely with Kotlin and Jetpack Compose, split into a modular Gradl
 
 | Area | What it does |
 |---|---|
-| **Discover** | Opens on albums on the rise, with Trending, Billboard, Latest and Albums charts. Search artists, songs and albums, with recent searches and quick-resume tiles |
-| **Library** | Liked songs, playlists with mood tags, followed artists, offline downloads, plus the music already stored on your phone |
-| **Player** | Colors drawn from the artwork, synced lyrics that follow the song line by line, queue, sleep timer, crossfade, and playback controls on the notification shade and lock screen |
+| **Discover** | Opens on albums on the rise, with Trending, Billboard, Latest and Albums charts, and recommendations that learn from what you play. Sectioned search with a top result and tabs for Songs, Artists, Albums, Playlists and Lyrics, plus operators like `artist:`, `album:`, `lyrics:` and `playlist:` |
+| **Library** | Liked songs, playlists with mood tags, followed artists, offline downloads, plus the music already stored on your phone. Albums fold into groups, and whole albums can be added to playlists and favorites |
+| **Player** | Four styles (Classic, Mesh, Cover and Immersive) with colors drawn from the artwork, animated looping covers, a Video / Audio toggle for music videos, lyrics from several sources that follow the song word by word, a waveform progress bar, swipe and double-tap gestures, drag-to-reorder queue, sleep timer, casting, and a Stats for nerds view of the signal path |
 | **Mods** | Nightcore, Daycore, Slowed + Reverb and Lo-Fi presets, or dial speed, pitch and bass yourself. Pitch can follow speed (tape style) or stay in key |
-| **Equalizer** | 10-band parametric EQ from 60 Hz to 14 kHz, with presets, adjustable frequency and Q, and automatic headroom that lowers the level to match |
-| **Song recognition** | Built-in Shazam button. Hold your phone near the music and gamut tells you what is playing |
-| **Offline** | Download songs once and play them with no connection, individually or by playlist |
+| **Equalizer** | 10-band parametric EQ from 60 Hz to 14 kHz with 64-bit filters, presets, adjustable frequency and Q, automatic headroom and dither |
+| **Sound** | Bit-perfect output and direct USB DAC, spatial audio and headphone crossfeed, gapless playback with crossfade and silence trimming, and a sound check clip in the audio settings. While bit-perfect is on, the equalizer, spatial audio, speed and crossfade step aside |
+| **Song recognition** | Built-in Shazam button and a Quick Settings tile. Hold your phone near the music and gamut tells you what is playing, and keeps a history of everything you identified |
+| **Import** | Bring playlists and liked songs from Spotify, YouTube Music, Apple Music and Deezer. Tracks are matched one by one, and a report lists anything that could not be found |
+| **Offline** | Download songs or whole albums once and play them with no connection. Choose the folder or SD card, set the quality, limit downloads to Wi-Fi, and manage the queue. Cover art, artist info and lyrics are saved in the files |
 | **Sync** | Optional Google sign-in syncs favorites, playlists and followed artists to a new phone |
 | **Sharing** | Send a song as a card image with its link, or just the URL, in the color you like |
-| **Everywhere** | Android Auto browsing, notification and lock-screen controls, phones and tablets |
-| **Appearance** | Light and dark themes throughout |
+| **Everywhere** | Android Auto browsing with voice requests and paging, Android TV, tablet layouts, notification and lock-screen controls, opening audio files from other apps, and your queue and position remembered between sessions |
+| **Appearance** | Light, dark, system or automatic themes, adaptive backgrounds (Flow, Mercury, Blobs and Dither), and a choice of look for album, artist, playlist and favorites pages |
 
 ## Screenshots
 
@@ -171,11 +174,12 @@ gamut is a multi-module Gradle project. Feature modules depend on core modules, 
 
 | Module | Responsibility |
 |---|---|
-| `:app` | Entry points, navigation, profile and account screens, in-app updater, Shazam listening service |
+| `:app` | Entry points, navigation, onboarding and library importers, profile and account screens, in-app updater and changelog, settings, Shazam listening service and Quick Settings tile |
 | `:feature:feature-search` | Discover, search, artist and album screens, charts, song recognition |
 | `:feature:feature-library` | Favorites, playlists and mood tags, downloads UI, on-device music |
-| `:feature:feature-player-ui` | Player screen, lyrics, queue, equalizer, Mod sheet, sleep timer, sharing |
+| `:feature:feature-player-ui` | Player screen and styles, lyrics, queue, equalizer, Mod sheet, cast sheet, sleep timer, sharing |
 | `:feature:feature-resolver` | Track-to-stream resolution, candidate scoring, prefetching, download manager, yt-dlp updater |
+| `:core:core-cast` | Casting to nearby devices: cast controller, local media server for the stream |
 | `:core:core-player` | Media3 player, media session service, Mod and sound-engine audio processors, equalizer, Android Auto browse tree |
 | `:core:core-database` | Room database, DAOs, download index, recently played |
 | `:core:core-network` | HTTP clients for search, catalogs and recognition |
@@ -213,6 +217,7 @@ gamut is a multi-module Gradle project. Feature modules depend on core modules, 
 app/                      Application module (entry points, update flow, accounts)
 baselineprofile/          Baseline profile generator
 core/
+├── core-cast/            Casting to nearby devices
 ├── core-common/          Shared utilities
 ├── core-database/        Room entities, DAOs, download index
 ├── core-designsystem/    Theme and shared Compose UI
@@ -384,6 +389,7 @@ When `SUPABASE_URL` or `SUPABASE_ANON_KEY` is blank, the sync layer disables its
 | `INTERNET` | Search, streaming, lyrics and catalog data |
 | `RECORD_AUDIO` | Only while you run song recognition |
 | `READ_MEDIA_AUDIO` | Playing music files already on your phone |
+| `MODIFY_AUDIO_SETTINGS` | Routing audio to external outputs such as a USB DAC |
 | Foreground services (media playback, data sync, microphone) | Background playback, downloads and recognition |
 
 With sync, gamut stores only your favorite songs, playlists and the artists you follow, and nothing else. Read the full [privacy policy](https://serptail.github.io/gamut/privacy-policy/).
@@ -396,6 +402,7 @@ With sync, gamut stores only your favorite songs, playlists and the artists you 
 | A track starts slowly or fails once | Retry. Stream URLs expire, and gamut refreshes and re-resolves them automatically |
 | Android blocks the install | Allow installs from your browser (or file manager) for this one time in system settings |
 | Song recognition does nothing | Grant the microphone permission and hold the phone closer to the audio source |
+| Some songs were missed during import | Open the import report to see what could not be matched, then search for those songs and add them by hand |
 | Local files do not appear | Grant the audio permission, then open **Library → On this device** |
 | No Google sign-in in a self-built app | Sync needs the `local.properties` keys described in [Optional: enable sync](#optional-enable-sync) |
 
@@ -416,6 +423,12 @@ No. Sign in with Google only if you want your favorites, playlists and followed 
 </details>
 
 <details>
+<summary><strong>Can I bring my playlists from Spotify or another app?</strong></summary>
+
+Yes. Import playlists and liked songs from Spotify, YouTube Music, Apple Music or Deezer. gamut matches them song by song in its own catalog and shows a report of anything it could not find.
+</details>
+
+<details>
 <summary><strong>Where does the music come from?</strong></summary>
 
 gamut searches and streams from YouTube Music, and also plays the files already on your phone, so everything lives in one library.
@@ -428,9 +441,15 @@ Yes. Songs you download in gamut play with no connection, and the files on your 
 </details>
 
 <details>
+<summary><strong>What is bit-perfect output?</strong></summary>
+
+With a USB DAC connected, gamut can send each track to it unchanged, at its own sample rate and bit depth. While it is on, the equalizer, spatial audio, speed and crossfade step aside. The result is only as good as the source, and streams from YouTube Music are not lossless.
+</details>
+
+<details>
 <summary><strong>Is there an iPhone or desktop version?</strong></summary>
 
-No. gamut is Android only, with support for phones, tablets and Android Auto.
+No. gamut is Android only, with support for phones, tablets, Android TV and Android Auto.
 </details>
 
 ## Contributing
@@ -470,6 +489,10 @@ gamut stands on the shoulders of excellent open source projects and public servi
 - [Phosphor Icons](https://phosphoricons.com) by Helena Zhang and Tobias Fried for the player and interface icons, through the [PhosphorIcon-compose](https://github.com/dev778g-me/PhosphorIcon-compose) Compose library by [@dev778g-me](https://github.com/dev778g-me)
 - [Paper Shaders for Android](https://github.com/AndreFrelicot/paper-shaders-android) by [@AndreFrelicot](https://github.com/AndreFrelicot), a Jetpack Compose and AGSL port of the Paper Shaders effects by Paper Design, for the animated Mercury, Metaballs and Dithering backgrounds
 - [Amplituda](https://github.com/lincollincol/Amplituda) by [@lincollincol](https://github.com/lincollincol) for audio waveform extraction
+- [BitChord](https://github.com/kushagrasinghx/BitChord) by [@kushagrasinghx](https://github.com/kushagrasinghx) (GPLv3), from which the bit-perfect and USB DAC audio output, the external source addon system and JioSaavn source were adapted
+- [Mornye](https://github.com/mornyeapp/Mornye) by zarzet (LGPLv3), the reference for parts of the bit-perfect PCM, USB audio descriptor and volume logic and their tests
+- [Sekai Tune](https://github.com/rgsekai/sekai-tune) by [@rgsekai](https://github.com/rgsekai) (GPLv3), the source of the immersive player style
+- [InnerTubeX](https://github.com/MetrolistGroup/innertubex) by the Metrolist Group (GPLv3) for YouTube stream extraction
 - [Supabase](https://supabase.com) for the optional sync backend
 - [LRCLIB](https://lrclib.net) for synced lyrics
 - [billboard-hot-100](https://github.com/mhollingshead/billboard-hot-100) by [@mhollingshead](https://github.com/mhollingshead) for the weekly Billboard Hot 100 chart data
