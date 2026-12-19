@@ -44,7 +44,7 @@ class AlbumLoaderTest {
             country: String,
         ): AppleLookupResponse {
             lookedUp += id
-            return AppleLookupResponse(results = if (country == "US") lookup(id) else other(id, country))
+            return AppleLookupResponse(results = if (country == "US") lookup.invoke(id) else other(id, country))
         }
 
         override suspend fun searchArtists(
