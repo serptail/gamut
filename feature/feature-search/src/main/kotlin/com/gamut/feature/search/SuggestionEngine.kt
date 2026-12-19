@@ -3,6 +3,7 @@ package com.gamut.feature.search
 import com.gamut.core.common.TrackIdentity
 import com.gamut.core.database.FollowDao
 import com.gamut.core.network.DeezerChartsApi
+import com.gamut.core.network.YtmSuggestions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -36,6 +37,7 @@ sealed interface Suggestion {
         val artistId: Long,
         val fans: Long,
         val followed: Boolean,
+        val fromYoutube: Boolean = false,
     ) : Suggestion {
         override val key: String get() = if (artistId >= 0) "artist:$artistId" else "artist:" + TrackIdentity.fold(name)
     }
@@ -46,6 +48,7 @@ sealed interface Suggestion {
         val imageUrl: String?,
         val rank: Long,
         val explicit: Boolean,
+        val fromYoutube: Boolean = false,
     ) : Suggestion {
         override val key: String get() = "song:" + TrackIdentity.fold("$title $artist")
 
@@ -57,6 +60,7 @@ sealed interface Suggestion {
         val artist: String,
         val imageUrl: String?,
         val albumId: Long,
+        val fromYoutube: Boolean = false,
     ) : Suggestion {
         override val key: String get() = "album:" + TrackIdentity.fold("$title $artist")
 
@@ -106,6 +110,8 @@ class SuggestionEngine
                 }
                 val mine = followedMatching(key)
                 val mutex = Mutex()
+                var deezer: List<Suggestion> = emptyList()
+                var youtube: List<Suggestion> = emptyList()
                 var current = RemoteSuggestions(completions.localFor(input), mine)
                 send(current)
 
@@ -116,14 +122,27 @@ class SuggestionEngine
                     }
 
                 launch {
-                    val fresh = completions.suggest(input)
-                    update { it.copy(completions = fresh) }
+                    // One YouTube Music call serves both the text completions and its own cards. Those cards cover
+                    // regional catalogues (Arabic, Hindi, K-pop…) that Deezer's search finds little of.
+                    val fetched = completions.fetch(input) ?: return@launch
+                    update {
+                        youtube = fetched.toEntities()
+                        it.copy(completions = fetched.completions, entities = mine + deezer + youtube)
+                    }
                 }
                 launch {
                     val found = entities(input) ?: return@launch
-                    update { it.copy(entities = mine + found) }
+                    update {
+                        deezer = found
+                        it.copy(entities = mine + deezer + youtube)
+                    }
                 }
             }
+
+        private fun YtmSuggestions.toEntities(): List<Suggestion> =
+            artists.map { Suggestion.Artist(it.name, it.imageUrl, artistId = -1L, fans = 0L, followed = false, fromYoutube = true) } +
+                songs.map { Suggestion.Song(it.title, it.artist, it.imageUrl, rank = 0L, explicit = it.explicit, fromYoutube = true) } +
+                albums.map { Suggestion.Album(it.title, it.artist, it.imageUrl, albumId = -1L, fromYoutube = true) }
 
         private suspend fun followedMatching(key: String): List<Suggestion.Artist> {
             val now = System.currentTimeMillis()
@@ -225,6 +244,7 @@ class SuggestionEngine
 internal object SuggestionRanker {
     const val MAX_ROWS = 8
     const val MIN_ENTITY_SCORE = 50
+    private const val YOUTUBE_FLOOR = MIN_ENTITY_SCORE + 2
     const val MAX_TAGS = 1
 
     private const val TAG_MIN_CHARS = 3
@@ -399,7 +419,7 @@ internal object SuggestionRanker {
     ): Double? =
         when (entity) {
             is Suggestion.Artist -> {
-                val m = matchScore(q, entity.name)
+                val m = trusted(matchScore(q, entity.name), entity.fromYoutube)
                 if (m < MIN_ENTITY_SCORE) {
                     null
                 } else {
@@ -409,19 +429,25 @@ internal object SuggestionRanker {
 
             is Suggestion.Song -> {
                 val m =
-                    maxOf(
-                        matchScore(q, entity.title),
-                        matchScore(q, "${entity.title} ${entity.artist}") - 5,
-                        matchScore(q, entity.artist) - 20,
+                    trusted(
+                        maxOf(
+                            matchScore(q, entity.title),
+                            matchScore(q, "${entity.title} ${entity.artist}") - 5,
+                            matchScore(q, entity.artist) - 20,
+                        ),
+                        entity.fromYoutube,
                     )
                 if (m < MIN_ENTITY_SCORE) null else m + popularity(entity.rank, 1_000_000.0, 12.0) - 4.0
             }
 
             is Suggestion.Album -> {
                 val m =
-                    maxOf(
-                        matchScore(q, entity.title),
-                        matchScore(q, "${entity.title} ${entity.artist}") - 5,
+                    trusted(
+                        maxOf(
+                            matchScore(q, entity.title),
+                            matchScore(q, "${entity.title} ${entity.artist}") - 5,
+                        ),
+                        entity.fromYoutube,
                     )
                 if (m < MIN_ENTITY_SCORE) null else m - 8.0
             }
@@ -430,6 +456,16 @@ internal object SuggestionRanker {
                 null
             }
         }
+
+    /**
+     * YouTube Music already ranked these against what was typed, including transliteration and typo
+     * tolerance that the local text match cannot see, so its cards are never dropped for a weak text
+     * match. They still rank below a strong local match.
+     */
+    private fun trusted(
+        score: Int,
+        fromYoutube: Boolean,
+    ): Int = if (fromYoutube) maxOf(score, YOUTUBE_FLOOR) else score
 
     private fun popularity(
         value: Long,

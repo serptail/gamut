@@ -422,4 +422,12 @@ class SearchLogicTest {
         assertFalse("a song removed", PlaylistQueue.holds(listOf("1", "2"), anchor))
         assertFalse(PlaylistQueue.holds(listOf("1"), emptySet()))
     }
+
+    @Test
+    fun suggestionEntitiesAreDecoded() {
+        assertEquals("\u0628\u0632\u0648", decodeHtmlEntities("&#1576;&#1586;&#1608;"))
+        assertEquals("\u0628\u0632\u0648", decodeHtmlEntities("&amp;#1576;&amp;#1586;&amp;#1608;"))
+        assertEquals("rock & roll", decodeHtmlEntities("rock &amp; roll"))
+        assertEquals("plain", decodeHtmlEntities("plain"))
+    }
 }

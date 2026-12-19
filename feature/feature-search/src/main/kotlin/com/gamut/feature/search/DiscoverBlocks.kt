@@ -78,6 +78,8 @@ private const val HERO_ASPECT = 0.72f
 private val HeroShape = RoundedCornerShape(28.dp)
 private val HeroArtShape = RoundedCornerShape(18.dp)
 private val HeroCoverInset = 10.dp
+private val HeroCoverShape = RoundedCornerShape(24.dp)
+private val HeroPagePeek = 28.dp
 private val StationCardSize = 156.dp
 
 private val MoodCardWidth = 172.dp
@@ -249,14 +251,14 @@ private fun HeroCarousel(
     Column {
         HorizontalPager(
             state = pager,
-            contentPadding = PaddingValues(horizontal = DiscoverInset),
-            pageSpacing = 12.dp,
+            contentPadding = PaddingValues(horizontal = HeroPagePeek),
+            pageSpacing = 14.dp,
             key = { entries[it].item.id },
             modifier = Modifier.padding(top = 4.dp),
         ) { page ->
             val entry = entries[page]
             val playing = entry.item.track?.isrc != null && entry.item.track?.isrc == nowPlayingIsrc
-            HeroCard(
+            HeroCover(
                 item = entry.item,
                 eyebrow = heroEyebrow(entry),
                 cta = if (entry.kind == HeroKind.RELEASE) "Open album" else "Play",
@@ -265,10 +267,10 @@ private fun HeroCarousel(
                 modifier =
                     Modifier.graphicsLayer {
                         val distance = ((pager.currentPage - page) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
-                        val scale = 1f - 0.05f * distance
+                        val scale = 1f - 0.08f * distance
                         scaleX = scale
                         scaleY = scale
-                        alpha = 1f - 0.4f * distance
+                        alpha = 1f - 0.45f * distance
                     },
             )
         }
@@ -277,6 +279,76 @@ private fun HeroCarousel(
                 PagerDashes(entries.size, current, MaterialTheme.colorScheme.onSurface)
             }
         }
+    }
+}
+
+/** Bare, wide cover for the Discover carousel: no card or bubble behind it, just the art with text underneath. */
+@Composable
+private fun HeroCover(
+    item: DiscoverItem,
+    eyebrow: String,
+    cta: String,
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val art = remember(item.imageUrl) { squareArtUrl(item.imageUrl, 800) }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .pressScale(onClick = onClick, scaleDown = 0.98f, focusCorner = 24.dp)
+            .semantics { contentDescription = "$cta ${item.title}" },
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+            ArtImage(
+                url = art,
+                modifier = Modifier.fillMaxSize().clip(HeroCoverShape),
+                contentDescription = item.title,
+                fallback = { ArtworkFallbackIcon() },
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(HeroCoverShape)
+                    .background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f))),
+            )
+            Text(
+                eyebrow,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(14.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .padding(horizontal = 11.dp, vertical = 5.dp),
+            )
+            Box(Modifier.align(Alignment.BottomEnd).padding(14.dp)) { HeroButton(isPlaying, art) }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            ExplicitMark(item.track?.isExplicit, ink(0.6f), size = 18.dp)
+            Text(
+                item.title,
+                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 22.sp, lineHeight = 26.sp),
+                color = ink(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            item.subtitle,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+            color = ink(0.6f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
     }
 }
 
@@ -374,7 +446,7 @@ private fun HeroButton(
     val fill by animateColorAsState(palette.accent, tween(300), label = "hero-button")
     val onButton = if (fill.luminance() > 0.45f) Color(0xFF121212) else Color.White
     Box(
-        Modifier.size(52.dp).clip(CircleShape).background(fill),
+        Modifier.size(48.dp).clip(CircleShape).background(fill),
         contentAlignment = Alignment.Center,
     ) {
         if (playing) {
