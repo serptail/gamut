@@ -1,5 +1,11 @@
 <div align="center">
 
+<a href="https://github.com/serptail/gamut/releases/tag/v2.0.0">
+  <img src="https://img.shields.io/badge/%F0%9F%8E%89%20v2.0.0%20IS%20OUT%20NOW-Download%20%E2%9E%9C-6e4ed8?style=for-the-badge" alt="v2.0.0 is out now, download">
+</a>
+
+<br><br>
+
 <a href="https://serptail.github.io/gamut/">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="gamut-brandkit/svg/gamut-horizontal-color-lighttext.svg">
