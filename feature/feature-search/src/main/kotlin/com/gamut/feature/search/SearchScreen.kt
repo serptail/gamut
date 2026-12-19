@@ -998,9 +998,10 @@ private fun SearchField(
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) {
                             Text(
-                                "Search artists, songs, albums",
+                                "Search music, artists, albums",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = TextTertiary,
+                                maxLines = 1,
                                 modifier = Modifier.graphicsLayer { alpha = 1f - 0.35f * focus },
                             )
                         }

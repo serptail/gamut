@@ -1,13 +1,12 @@
 package com.gamut.feature.resolver.lossless
 
 import android.util.Log
+import com.gamut.core.common.TextMatch
 import com.gamut.core.model.Track
 import com.gamut.core.player.audio.DeviceCodecs
 import com.gamut.core.player.audio.LosslessOutput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
-import java.text.Normalizer
-import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
@@ -165,17 +164,13 @@ class LosslessStreamResolver
 
             private fun variants(text: String): Set<String> = fold(text).split(' ').filter { it in VARIANT_WORDS }.toSet()
 
-            private fun fold(text: String): String =
-                Normalizer
-                    .normalize(text, Normalizer.Form.NFD)
-                    .replace(COMBINING_MARKS_RUN, "")
-                    .lowercase(Locale.ROOT)
-                    .replace(NON_ALNUM_RUN, " ")
-                    .trim()
+            private fun fold(text: String): String = TextMatch.fold(text)
 
-            private fun tokens(text: String): Set<String> = fold(text).split(' ').filter { it.length > 1 }.toSet()
+            // Single letters are noise in spaced scripts, but a one-character CJK name ("米", "王") is a whole word.
+            private fun tokens(text: String): Set<String> =
+                fold(text)
+                    .split(' ')
+                    .filter { it.length > 1 || (it.isNotEmpty() && it[0].code > 127) }
+                    .toSet()
         }
     }
-
-private val COMBINING_MARKS_RUN = Regex("\\p{M}+")
-private val NON_ALNUM_RUN = Regex("[^a-z0-9]+")

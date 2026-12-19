@@ -41,6 +41,12 @@ class AppleCatalogRepository
         private val noPhotoChecked = ConcurrentHashMap<String, Int>()
         private val similarCache = ConcurrentHashMap<Long, List<DiscoverItem>>()
 
+        fun invalidateArtist(id: Long) {
+            cache.remove(id)
+            overviewCache.remove(id)
+            similarCache.remove(id)
+        }
+
         suspend fun findArtistId(name: String): Long? {
             val wanted = TextMatch.primaryArtist(name)
             repeat(2) { attempt ->

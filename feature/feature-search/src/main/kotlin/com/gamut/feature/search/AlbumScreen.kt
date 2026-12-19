@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -64,7 +65,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import com.gamut.core.designsystem.TablerIcons
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -114,11 +117,16 @@ import com.gamut.core.designsystem.splitArtists
 import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.core.model.Track
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.roundToInt
 import com.gamut.core.designsystem.WideHero
 import com.gamut.core.designsystem.WideHeroTitle
 import com.gamut.core.designsystem.HeroPillButton
@@ -139,21 +147,43 @@ class AlbumViewModel
         val failed: StateFlow<Boolean> = _failed.asStateFlow()
         private val _artistImage = MutableStateFlow<String?>(null)
         val artistImage: StateFlow<String?> = _artistImage.asStateFlow()
+        private val _refreshFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+        val refreshFailed: SharedFlow<Unit> = _refreshFailed.asSharedFlow()
+
+        private val item =
+            DiscoverItem(
+                id = savedStateHandle.get<String>("id").orEmpty(),
+                title = savedStateHandle.get<String>("title").orEmpty(),
+                subtitle = savedStateHandle.get<String>("subtitle").orEmpty(),
+                imageUrl = savedStateHandle.get<String>("art").orEmpty(),
+            )
+        private var loadJob: Job? = null
 
         init {
-            val item =
-                DiscoverItem(
-                    id = savedStateHandle.get<String>("id").orEmpty(),
-                    title = savedStateHandle.get<String>("title").orEmpty(),
-                    subtitle = savedStateHandle.get<String>("subtitle").orEmpty(),
-                    imageUrl = savedStateHandle.get<String>("art").orEmpty(),
-                )
-            viewModelScope.launch {
-                val album = repository.album(item)
-                _state.value = album
-                _failed.value = album == null
-                if (album != null) _artistImage.value = repository.artistPhotoFor(album.artist, album.title)
-            }
+            load(force = false)
+        }
+
+        fun refresh() = load(force = true)
+
+        private fun load(force: Boolean) {
+            if (loadJob?.isActive == true) return
+            loadJob =
+                viewModelScope.launch {
+                    val hadContent = _state.value != null
+                    if (!hadContent) _failed.value = false
+                    val album = repository.album(item, force)
+                    when {
+                        album != null -> {
+                            _state.value = album
+                            _failed.value = false
+                            _artistImage.value = repository.artistPhotoFor(album.artist, album.title) ?: _artistImage.value
+                        }
+
+                        hadContent -> _refreshFailed.tryEmit(Unit)
+                        else -> _failed.value = true
+                    }
+                }
         }
     }
 
@@ -176,6 +206,15 @@ fun AlbumScreen(
     val failed by viewModel.failed.collectAsStateWithLifecycle()
     val artistImage by viewModel.artistImage.collectAsStateWithLifecycle()
     var artistPickTrack by remember { mutableStateOf<Track?>(null) }
+    val refresh =
+        rememberSlingshotRefresh(
+            enabled = album != null,
+            onRefresh = { viewModel.refresh() },
+        )
+    val notifier = com.gamut.core.designsystem.LocalNotifier.current
+    LaunchedEffect(viewModel) {
+        viewModel.refreshFailed.collect { notifier.error("Couldn't refresh this album") }
+    }
     val palette = LocalCoverPalette.current
     TransparentStatusBar(darkIcons = palette.isLight)
     val settled = LocalNavSettled.current
@@ -206,6 +245,7 @@ fun AlbumScreen(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
+                        .nestedScroll(refresh.connection)
                         .then(
                             if (soft) {
                                 Modifier.drawBehind {
@@ -372,10 +412,15 @@ fun AlbumScreen(
                                 }
                                 item(key = "nav-space") { Box(Modifier.navigationBarsPadding()) }
                             }
-                            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
+                            LazyColumn(
+                                Modifier.fillMaxSize().offset { IntOffset(0, refresh.pull.coerceAtLeast(0f).roundToInt()) },
+                                state = listState,
+                                contentPadding = PaddingValues(bottom = 24.dp),
+                            ) {
                                 item(key = "hero") { heroContent() }
                                 trackItems()
                             }
+                            SlingshotIndicator(refresh)
                             BackButton(onBack)
                             val albumActions = LocalAlbumActions.current
                             AlbumTopActions(
@@ -384,6 +429,7 @@ fun AlbumScreen(
                                     searching = !searching
                                     if (!searching) songQuery = ""
                                 },
+                                onRefresh = { refresh.trigger() },
                                 onMore = {
                                     albumActions?.invoke(
                                         DiscoverItem(id = value.id, title = value.title, subtitle = value.artist, imageUrl = value.imageUrl.orEmpty()),
@@ -399,12 +445,25 @@ fun AlbumScreen(
 
                         value == null && failed -> {
                             BackButton(onBack)
-                            Text(
-                                "Couldn't load this album. Go back and try again.",
-                                color = ink(0.6f),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                            )
+                            Column(
+                                Modifier.align(Alignment.Center).padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                Text(
+                                    "Couldn\u2019t load this album.",
+                                    color = ink(0.6f),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = TextAlign.Center,
+                                )
+                                HeroPillButton(
+                                    "Retry",
+                                    TablerIcons.Refresh,
+                                    onClick = { viewModel.refresh() },
+                                    primary = true,
+                                    autoFocus = true,
+                                )
+                            }
                         }
 
                         else -> {
@@ -464,10 +523,14 @@ fun AlbumScreen(
 private fun AlbumTopActions(
     searching: Boolean,
     onSearch: () -> Unit,
+    onRefresh: () -> Unit,
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        AcrylicCircleButton(onClick = onRefresh, size = 44.dp) {
+            Icon(TablerIcons.Refresh, "Refresh album", tint = ink(), modifier = Modifier.size(20.dp))
+        }
         AcrylicCircleButton(onClick = onSearch, size = 44.dp) {
             Icon(
                 if (searching) TablerIcons.Close else TablerIcons.Search,

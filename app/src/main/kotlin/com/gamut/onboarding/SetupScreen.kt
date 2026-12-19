@@ -446,7 +446,7 @@ private fun NamePage(
     name: String,
     onNameChange: (String) -> Unit,
 ) {
-    PageTitle("Hey. What should we call you?")
+    PageTitle("What should we call you?")
     Spacer(Modifier.height(14.dp))
     PageBody("A first name or a nickname is perfect. It shows on your profile, and you can change it any time in Settings.")
     Spacer(Modifier.height(40.dp))
@@ -548,7 +548,7 @@ private fun FolderPage(vm: SetupViewModel) {
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree: Uri? ->
             if (tree != null) rejected = !vm.chooseFolder(tree)
         }
-    PageTitle("Where should music live?")
+    PageTitle("Where should your music live?")
     Spacer(Modifier.height(14.dp))
     PageBody(
         "Downloads go to the place you pick, with cover, artist info and lyrics saved inside each file, so other apps can play them too.",

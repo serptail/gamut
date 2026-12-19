@@ -27,6 +27,9 @@ interface YoutubeMusicSearchSource {
 
     suspend fun searchBroad(query: String): List<YoutubeCandidate>
 
+    /** Ordinary YouTube uploads (official videos, lyric videos, fan uploads) that the Songs category does not list. */
+    suspend fun searchVideoUploads(query: String): List<YoutubeCandidate> = emptyList()
+
     suspend fun suggestions(query: String): List<String> = emptyList()
 
     suspend fun searchArtists(query: String): List<YoutubeArtistHit> = emptyList()

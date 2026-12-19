@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -109,9 +110,14 @@ import com.gamut.core.designsystem.thumbArtUrl
 import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.core.model.Track
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -134,6 +140,12 @@ class ArtistViewModel
         val followKey: StateFlow<String?> = _followKey.asStateFlow()
         private val _failed = MutableStateFlow(false)
         val failed: StateFlow<Boolean> = _failed.asStateFlow()
+        private val _refreshFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+        val refreshFailed: SharedFlow<Unit> = _refreshFailed.asSharedFlow()
+
+        private var resolvedId: Long? = artistId
+        private var loadJob: Job? = null
 
         suspend fun albumTracks(item: DiscoverItem): List<Track>? = repository.album(item)?.tracks
 
@@ -158,25 +170,50 @@ class ArtistViewModel
             return out
         }
 
+        private val artistName = savedStateHandle.get<String>("artistName").orEmpty()
+
         init {
-            viewModelScope.launch {
-                val id = artistId ?: repository.findArtistId(savedStateHandle.get<String>("artistName").orEmpty())
-                _followKey.value = id?.let { "deezer:$it" }
-                val base = id?.let { repository.artistOverview(it) }
-                _state.value = base
-                _failed.value = base == null
-                if (base == null) return@launch
+            load(force = false)
+        }
+
+        fun refresh() = load(force = true)
+
+        private fun load(force: Boolean) {
+            if (force) {
+                loadJob?.cancel()
+            } else if (loadJob?.isActive == true) {
+                return
+            }
+            loadJob =
+                viewModelScope.launch {
+                    val hadContent = _state.value != null
+                    if (!hadContent) _failed.value = false
+                    val id = resolvedId ?: repository.findArtistId(artistName).also { resolvedId = it }
+                    _followKey.value = id?.let { "deezer:$it" }
+                    if (force) id?.let { repository.invalidateArtist(it) }
+                    val base = id?.let { repository.artistOverview(it) }
+                    if (base == null) {
+                        if (hadContent) _refreshFailed.tryEmit(Unit) else _failed.value = true
+                        return@launch
+                    }
+                    _state.value = base
+                    _failed.value = false
+                    loadDetails(base)
+                }
+        }
+
+        private suspend fun loadDetails(base: ArtistDetails) =
+            coroutineScope {
                 launch {
                     val similar = repository.similarArtists(base)
                     _state.update { it?.copy(similar = similar) }
                     discovery = runCatching { repository.similarTracks(similar) }.getOrDefault(emptyList())
                 }
                 launch { loadPortrait(base) }
-                if (base.songsLoaded) return@launch
+                if (base.songsLoaded) return@coroutineScope
                 val full = repository.artistSongs(base)
                 _state.update { it?.copy(songs = full.songs, latestSongs = full.latestSongs, songsLoaded = true) }
             }
-        }
 
         private suspend fun loadPortrait(base: ArtistDetails) {
             repeat(4) { attempt ->
@@ -268,12 +305,30 @@ fun ArtistScreen(
                     Icon(PhosphorIcons.Bold.ArrowLeft, "Back", tint = ink(), modifier = Modifier.size(22.dp))
                 }
                 if (failed) {
-                    Text("Couldn't load this artist.", color = ink(0.6f), modifier = Modifier.align(Alignment.Center).padding(24.dp))
+                    Column(
+                        Modifier.align(Alignment.Center).padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Text("Couldn\u2019t load this artist.", color = ink(0.6f))
+                        com.gamut.core.designsystem.HeroPillButton(
+                            "Retry",
+                            com.gamut.core.designsystem.TablerIcons.Refresh,
+                            onClick = { viewModel.refresh() },
+                            primary = true,
+                            autoFocus = true,
+                        )
+                    }
                 }
             }
             return@AlbumActionsHost
         }
         val value = artist ?: return@AlbumActionsHost
+        val refresh = rememberSlingshotRefresh(enabled = true, onRefresh = { viewModel.refresh() })
+        val failedNotifier = com.gamut.core.designsystem.LocalNotifier.current
+        LaunchedEffect(viewModel) {
+            viewModel.refreshFailed.collect { failedNotifier.error("Couldn\u2019t refresh this artist") }
+        }
         val followKey by viewModel.followKey.collectAsStateWithLifecycle()
         val notifier = com.gamut.core.designsystem.LocalNotifier.current
         val following = followKey != null && followKey in followedKeys
@@ -296,113 +351,134 @@ fun ArtistScreen(
             val pool = value.songs.ifEmpty { value.popular }.shuffled()
             pool.firstOrNull()?.let { playFrom(it, pool) }
         }
-        if (style == ArtistStyle.Full) {
-            FullArtistPage(
-                artist = value,
-                tabs = tabs,
-                selectedTab = selectedTab,
-                onTab = { selectedTab = it },
-                onPlay = playAll,
-                onShuffle = shuffleAll,
-                wide = wide,
-                onBack = onBack,
-                onTrack = playFrom,
-                onAlbum = onAlbumSelected,
-                onSimilarArtist = onSimilarArtist,
-                nowPlayingIsrc = nowPlayingIsrc,
-                accent = accent,
-                onMore = { actionsTrack = it },
-                following = following,
-                onFollowClick = onFollowClick,
-                nowPlaying = nowPlaying,
-            )
-        } else if (style == ArtistStyle.Showcase) {
-            ShowcaseArtistPage(
-                artist = value,
-                onPlay = playAll,
-                onShuffle = shuffleAll,
-                wide = wide,
-                onBack = onBack,
-                onTrack = playFrom,
-                onAlbum = onAlbumSelected,
-                onSimilarArtist = onSimilarArtist,
-                nowPlayingIsrc = nowPlayingIsrc,
-                accent = accent,
-                onMore = { actionsTrack = it },
-                following = following,
-                onFollowClick = onFollowClick,
-                nowPlaying = nowPlaying,
-            )
-        } else {
-            Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 10.dp, end = 24.dp, top = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(44.dp).pressScale(onClick = onBack), contentAlignment = Alignment.Center) {
-                        Icon(PhosphorIcons.Bold.ArrowLeft, "Back", tint = ink(), modifier = Modifier.size(22.dp))
+        Box(Modifier.fillMaxSize().nestedScroll(refresh.connection)) {
+            if (style == ArtistStyle.Full) {
+                FullArtistPage(
+                    artist = value,
+                    tabs = tabs,
+                    selectedTab = selectedTab,
+                    onTab = { selectedTab = it },
+                    onPlay = playAll,
+                    onShuffle = shuffleAll,
+                    wide = wide,
+                    onBack = onBack,
+                    onTrack = playFrom,
+                    onAlbum = onAlbumSelected,
+                    onSimilarArtist = onSimilarArtist,
+                    nowPlayingIsrc = nowPlayingIsrc,
+                    accent = accent,
+                    onMore = { actionsTrack = it },
+                    following = following,
+                    onFollowClick = onFollowClick,
+                    nowPlaying = nowPlaying,
+                )
+            } else if (style == ArtistStyle.Showcase) {
+                ShowcaseArtistPage(
+                    artist = value,
+                    onPlay = playAll,
+                    onShuffle = shuffleAll,
+                    wide = wide,
+                    onBack = onBack,
+                    onTrack = playFrom,
+                    onAlbum = onAlbumSelected,
+                    onSimilarArtist = onSimilarArtist,
+                    nowPlayingIsrc = nowPlayingIsrc,
+                    accent = accent,
+                    onMore = { actionsTrack = it },
+                    following = following,
+                    onFollowClick = onFollowClick,
+                    nowPlaying = nowPlaying,
+                )
+            } else {
+                Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 10.dp, end = 24.dp, top = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(44.dp).pressScale(onClick = onBack), contentAlignment = Alignment.Center) {
+                            Icon(PhosphorIcons.Bold.ArrowLeft, "Back", tint = ink(), modifier = Modifier.size(22.dp))
+                        }
+                        if (selectedTab != 0) {
+                            Text(
+                                value.name,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = ink(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(start = 8.dp),
+                            )
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                        Box(Modifier.size(44.dp).pressScale(onClick = { refresh.trigger() }), contentAlignment = Alignment.Center) {
+                            Icon(
+                                com.gamut.core.designsystem.TablerIcons.Refresh,
+                                "Refresh artist",
+                                tint = ink(),
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
                     }
-                    if (selectedTab != 0) {
-                        Text(
-                            value.name,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = ink(),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(start = 8.dp),
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        VerticalTabs(
+                            labels = tabs,
+                            selected = selectedTab,
+                            onSelect = { selectedTab = it },
+                            modifier = Modifier.fillMaxHeight().padding(start = 12.dp),
                         )
-                    }
-                }
-                Row(Modifier.weight(1f).fillMaxWidth()) {
-                    VerticalTabs(
-                        labels = tabs,
-                        selected = selectedTab,
-                        onSelect = { selectedTab = it },
-                        modifier = Modifier.fillMaxHeight().padding(start = 12.dp),
-                    )
-                    Crossfade(selectedTab, label = "artist-tab", modifier = Modifier.weight(1f)) { tab ->
-                        when (tab) {
-                            0 -> {
-                                ArtistOverview(
-                                    artist = value,
-                                    wide = wide,
-                                    onTrack = { picked -> playFrom(picked, value.popular) },
-                                    nowPlayingIsrc = nowPlayingIsrc,
-                                    accent = accent,
-                                    onMore = { actionsTrack = it },
-                                    onAlbum = onAlbumSelected,
-                                    onArtist = onSimilarArtist,
-                                    onViewAll = { selectedTab = 1 },
-                                    onViewAllAlbums = { selectedTab = 2 },
-                                    following = following,
-                                    onFollowClick = onFollowClick,
-                                    onPlay = playAll,
-                                    onShuffle = shuffleAll,
-                                )
-                            }
+                        Crossfade(selectedTab, label = "artist-tab", modifier = Modifier.weight(1f)) { tab ->
+                            when (tab) {
+                                0 -> {
+                                    ArtistOverview(
+                                        artist = value,
+                                        wide = wide,
+                                        onTrack = { picked -> playFrom(picked, value.popular) },
+                                        nowPlayingIsrc = nowPlayingIsrc,
+                                        accent = accent,
+                                        onMore = { actionsTrack = it },
+                                        onAlbum = onAlbumSelected,
+                                        onArtist = onSimilarArtist,
+                                        onViewAll = { selectedTab = 1 },
+                                        onViewAllAlbums = { selectedTab = 2 },
+                                        following = following,
+                                        onFollowClick = onFollowClick,
+                                        onPlay = playAll,
+                                        onShuffle = shuffleAll,
+                                    )
+                                }
 
-                            1 -> {
-                                TrackList(value.songs, loading = !value.songsLoaded, wide = wide, nowPlayingIsrc = nowPlayingIsrc, accent = accent, onMore = {
-                                    actionsTrack =
-                                        it
-                                }) { picked -> playFrom(picked, value.songs) }
-                            }
+                                1 -> {
+                                    TrackList(
+                                        value.songs,
+                                        loading = !value.songsLoaded,
+                                        wide = wide,
+                                        nowPlayingIsrc = nowPlayingIsrc,
+                                        accent = accent,
+                                        onMore = { actionsTrack = it },
+                                    ) { picked -> playFrom(picked, value.songs) }
+                                }
 
-                            2 -> {
-                                AlbumGrid(value.albums, onAlbumSelected, wide)
-                            }
+                                2 -> {
+                                    AlbumGrid(value.albums, onAlbumSelected, wide)
+                                }
 
-                            else -> {
-                                TrackList(value.latestSongs, loading = !value.songsLoaded, wide = wide, nowPlayingIsrc = nowPlayingIsrc, accent = accent, onMore = {
-                                    actionsTrack =
-                                        it
-                                }) { picked -> playFrom(picked, value.latestSongs) }
+                                else -> {
+                                    TrackList(
+                                        value.latestSongs,
+                                        loading = !value.songsLoaded,
+                                        wide = wide,
+                                        nowPlayingIsrc = nowPlayingIsrc,
+                                        accent = accent,
+                                        onMore = { actionsTrack = it },
+                                    ) { picked -> playFrom(picked, value.latestSongs) }
+                                }
                             }
                         }
                     }
+                    nowPlaying()
                 }
-                nowPlaying()
             }
+            SlingshotIndicator(refresh)
         }
 
         actionsTrack?.let { t ->

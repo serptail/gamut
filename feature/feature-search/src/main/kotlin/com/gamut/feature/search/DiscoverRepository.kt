@@ -403,6 +403,8 @@ class DiscoverRepository
 
         suspend fun findArtistId(name: String): Long? = catalog.findArtistId(name)
 
+        fun invalidateArtist(id: Long) = catalog.invalidateArtist(id)
+
         suspend fun artistOverview(id: Long): ArtistDetails? = catalog.artistOverview(id)
 
         suspend fun artistSongs(base: ArtistDetails): ArtistDetails = catalog.artistSongs(base)
@@ -432,8 +434,11 @@ class DiscoverRepository
             order: Int,
         ): MoreFeed = feedRepo.more(consumed, order)
 
-        suspend fun album(item: DiscoverItem): AlbumDetails? {
-            albumCache[item.id]?.let { return it }
+        suspend fun album(
+            item: DiscoverItem,
+            force: Boolean = false,
+        ): AlbumDetails? {
+            if (force) albumCache.remove(item.id) else albumCache[item.id]?.let { return it }
             if (item.id.startsWith(FeedRepository.DEEZER_ALBUM_PREFIX)) return feedRepo.album(item)?.also { albumCache[item.id] = it }
             if (!item.id.startsWith("apple-album:")) return null
             return withTimeoutOrNull(ALBUM_TIMEOUT_MS) {

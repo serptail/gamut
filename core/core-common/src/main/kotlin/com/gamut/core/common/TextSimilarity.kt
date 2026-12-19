@@ -9,7 +9,7 @@ object TextSimilarity {
                 "\\(lyric video\\)|\\(audio\\)|\\[official video\\]|\\(visualizer\\)|\\(official\\)|" +
                 "\\(hd\\)|\\(4k\\)|\\(explicit\\)|\\(clean\\)",
         )
-    private val NON_ALPHANUMERIC = Regex("[^a-z0-9 ]")
+    private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{M}\\p{N} ]")
     private val EXTRA_WHITESPACE = Regex("\\s+")
 
     fun normalize(value: String): String =

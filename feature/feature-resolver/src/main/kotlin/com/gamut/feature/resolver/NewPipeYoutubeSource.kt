@@ -310,6 +310,9 @@ class HybridYoutubeMusicSearchSource
 
         override suspend fun searchBroad(query: String): List<YoutubeCandidate> = ytDlp.searchBroad(query)
 
+        override suspend fun searchVideoUploads(query: String): List<YoutubeCandidate> =
+            newPipe.searchMusicVideos(query).ifEmpty { newPipe.searchVideos(query) }
+
         override suspend fun suggestions(query: String): List<String> = newPipe.suggestions(query)
 
         override suspend fun searchArtists(query: String): List<YoutubeArtistHit> = newPipe.searchArtists(query)
