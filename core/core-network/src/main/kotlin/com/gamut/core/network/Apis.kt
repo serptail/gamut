@@ -39,6 +39,8 @@ interface ItunesApi {
         @Query("id") id: String,
         @Query("entity") entity: String? = null,
         @Query("limit") limit: Int = 200,
+        /** Two-letter storefront. Apple answers from the US catalog when this is left at its default. */
+        @Query("country") country: String = "US",
     ): AppleLookupResponse
 
     @GET("search")
@@ -46,6 +48,7 @@ interface ItunesApi {
         @Query("term") term: String,
         @Query("entity") entity: String = "musicArtist",
         @Query("limit") limit: Int = 10,
+        @Query("country") country: String = "US",
     ): AppleLookupResponse
 
     @GET("lookup")

@@ -119,6 +119,25 @@ class AndroidYtDlpEngine
                 ?: emptyList()
         }
 
+        /** Reads an album playlist without the 15-result cap the search helper uses, so a full album comes back. */
+        override suspend fun albumTracks(playlistUrl: String): List<YoutubeCandidate> =
+            withContext(Dispatchers.IO) {
+                ensureReady()
+                val request =
+                    YoutubeDLRequest(playlistUrl)
+                        .addOption("--flat-playlist")
+                        .addOption("--dump-single-json")
+                        .addOption("--skip-download")
+                        .addOption("--no-warnings")
+                        .addOption("--playlist-end", "200")
+                val output = runCatching { YoutubeDL.getInstance().execute(request).out }.getOrNull() ?: return@withContext emptyList()
+                runCatching { json.decodeFromString<YtMusicSearchResultJson>(output) }
+                    .getOrNull()
+                    ?.entries
+                    ?.mapNotNull { it.toCandidate(true) }
+                    ?: emptyList()
+            }
+
         override suspend fun searchBroad(query: String): List<YoutubeCandidate> =
             withContext(Dispatchers.IO) {
                 ensureReady()

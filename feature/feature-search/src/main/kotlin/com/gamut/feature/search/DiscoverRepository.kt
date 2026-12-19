@@ -71,6 +71,7 @@ class DiscoverRepository
         private val billboard: BillboardRepository,
         private val feedRepo: FeedRepository,
         private val engine: RecommendationEngine,
+        private val albumLoader: AlbumLoader,
     ) {
         @Volatile private var cachedDiscover: DiscoverState? = null
         private val albumCache = ConcurrentHashMap<String, AlbumDetails>()
@@ -437,44 +438,17 @@ class DiscoverRepository
         suspend fun album(
             item: DiscoverItem,
             force: Boolean = false,
-        ): AlbumDetails? {
-            if (force) albumCache.remove(item.id) else albumCache[item.id]?.let { return it }
-            if (item.id.startsWith(FeedRepository.DEEZER_ALBUM_PREFIX)) return feedRepo.album(item)?.also { albumCache[item.id] = it }
-            if (!item.id.startsWith("apple-album:")) return null
-            return withTimeoutOrNull(ALBUM_TIMEOUT_MS) {
-                safe {
-                    val rows =
-                        itunes
-                            .lookup(item.id.removePrefix("apple-album:"))
-                            .body()
-                            ?.results
-                            .orEmpty()
-                    val tracks =
-                        rows.filter { it.kind == "song" && it.trackName != null }.map {
-                            Track(
-                                isrc = "apple:${it.trackId}",
-                                title = it.trackName.orEmpty(),
-                                artist = it.artistName ?: item.subtitle,
-                                album = item.title,
-                                durationMs = it.trackTimeMillis ?: 0L,
-                                albumArtUrl = item.imageUrl,
-                                source = TrackSource.ITUNES,
-                                isExplicit = explicitFromApple(it.trackExplicitness),
-                            )
-                        }
-                    if (tracks.isEmpty()) {
-                        null
-                    } else {
-                        AlbumDetails(
-                            item.id,
-                            item.title,
-                            tracks.first().artist.ifBlank { item.subtitle },
-                            item.imageUrl,
-                            tracks,
-                        )
-                    }
-                }.getOrNull()
-            }?.also { albumCache[item.id] = it }
+        ): AlbumDetails? = (albumLoad(item, force) as? AlbumLoad.Loaded)?.album
+
+        /** Like [album], but says why there are no songs: nothing available ([AlbumLoad.Empty]) or a failed request. */
+        suspend fun albumLoad(
+            item: DiscoverItem,
+            force: Boolean = false,
+        ): AlbumLoad {
+            if (force) albumCache.remove(item.id) else albumCache[item.id]?.let { return AlbumLoad.Loaded(it, "cache") }
+            val result = albumLoader.load(item) { feedRepo.album(it) }
+            if (result is AlbumLoad.Loaded) albumCache[item.id] = result.album
+            return result
         }
 
         suspend fun albumItemFor(track: Track): DiscoverItem? {

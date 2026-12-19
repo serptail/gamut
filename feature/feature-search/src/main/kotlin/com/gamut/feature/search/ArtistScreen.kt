@@ -212,7 +212,7 @@ class ArtistViewModel
                 launch { loadPortrait(base) }
                 if (base.songsLoaded) return@coroutineScope
                 val full = repository.artistSongs(base)
-                _state.update { it?.copy(songs = full.songs, latestSongs = full.latestSongs, songsLoaded = true) }
+                _state.update { it?.copy(songs = full.songs, latestSongs = full.latestSongs, albums = full.albums, songsLoaded = true) }
             }
 
         private suspend fun loadPortrait(base: ArtistDetails) {

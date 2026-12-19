@@ -145,6 +145,10 @@ class AlbumViewModel
         val state: StateFlow<AlbumDetails?> = _state.asStateFlow()
         private val _failed = MutableStateFlow(false)
         val failed: StateFlow<Boolean> = _failed.asStateFlow()
+
+        /** With [failed]: the album is listed but no source has songs for it, so Retry would not help. */
+        private val _noSongs = MutableStateFlow(false)
+        val noSongs: StateFlow<Boolean> = _noSongs.asStateFlow()
         private val _artistImage = MutableStateFlow<String?>(null)
         val artistImage: StateFlow<String?> = _artistImage.asStateFlow()
         private val _refreshFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -171,17 +175,34 @@ class AlbumViewModel
             loadJob =
                 viewModelScope.launch {
                     val hadContent = _state.value != null
-                    if (!hadContent) _failed.value = false
-                    val album = repository.album(item, force)
-                    when {
-                        album != null -> {
+                    if (!hadContent) {
+                        _failed.value = false
+                        _noSongs.value = false
+                    }
+                    when (val result = repository.albumLoad(item, force)) {
+                        is AlbumLoad.Loaded -> {
+                            val album = result.album
                             _state.value = album
                             _failed.value = false
+                            _noSongs.value = false
                             _artistImage.value = repository.artistPhotoFor(album.artist, album.title) ?: _artistImage.value
                         }
 
-                        hadContent -> _refreshFailed.tryEmit(Unit)
-                        else -> _failed.value = true
+                        AlbumLoad.Empty ->
+                            if (hadContent) {
+                                _refreshFailed.tryEmit(Unit)
+                            } else {
+                                _noSongs.value = true
+                                _failed.value = true
+                            }
+
+                        is AlbumLoad.Failed ->
+                            if (hadContent) {
+                                _refreshFailed.tryEmit(Unit)
+                            } else {
+                                _noSongs.value = false
+                                _failed.value = true
+                            }
                     }
                 }
         }
@@ -204,6 +225,7 @@ fun AlbumScreen(
 ) {
     val album by viewModel.state.collectAsStateWithLifecycle()
     val failed by viewModel.failed.collectAsStateWithLifecycle()
+    val noSongs by viewModel.noSongs.collectAsStateWithLifecycle()
     val artistImage by viewModel.artistImage.collectAsStateWithLifecycle()
     var artistPickTrack by remember { mutableStateOf<Track?>(null) }
     val refresh =
@@ -451,18 +473,27 @@ fun AlbumScreen(
                                 verticalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
                                 Text(
-                                    "Couldn\u2019t load this album.",
+                                    if (noSongs) "No songs are available for this album." else "Couldn\u2019t load this album.",
                                     color = ink(0.6f),
                                     style = MaterialTheme.typography.bodyMedium,
                                     textAlign = TextAlign.Center,
                                 )
-                                HeroPillButton(
-                                    "Retry",
-                                    TablerIcons.Refresh,
-                                    onClick = { viewModel.refresh() },
-                                    primary = true,
-                                    autoFocus = true,
-                                )
+                                if (noSongs) {
+                                    Text(
+                                        "It\u2019s listed in the catalog, but none of the sources has its tracks right now.",
+                                        color = ink(0.45f),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                } else {
+                                    HeroPillButton(
+                                        "Retry",
+                                        TablerIcons.Refresh,
+                                        onClick = { viewModel.refresh() },
+                                        primary = true,
+                                        autoFocus = true,
+                                    )
+                                }
                             }
                         }
 

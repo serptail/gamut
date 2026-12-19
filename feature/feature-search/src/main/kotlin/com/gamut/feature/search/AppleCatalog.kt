@@ -305,6 +305,34 @@ class AppleCatalogRepository
 
         suspend fun artistSongs(base: ArtistDetails): ArtistDetails {
             cache[base.id]?.let { return it }
+            return coroutineScope {
+                val gap = async { youtubeGapAlbums(base) }
+                val (loaded, cacheable) = loadSongs(base)
+                val extra = gap.await()
+                val full = if (extra.isEmpty()) loaded else loaded.copy(albums = loaded.albums + extra)
+                if (cacheable) cache[base.id] = full
+                full
+            }
+        }
+
+        /**
+         * Albums on the artist's own YouTube Music channel that the iTunes list lacks (the iTunes call covers the US
+         * storefront only). Failure or a slow answer just means no extra albums.
+         */
+        private suspend fun youtubeGapAlbums(base: ArtistDetails): List<DiscoverItem> {
+            if (base.name.isBlank()) return emptyList()
+            val hits =
+                try {
+                    withTimeoutOrNull(YT_ALBUMS_TIMEOUT_MS) { youtube.artistAlbums(base.name) }.orEmpty()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            return YoutubeAlbums.missing(base.name, base.albums, hits)
+        }
+
+        private suspend fun loadSongs(base: ArtistDetails): Pair<ArtistDetails, Boolean> {
             val albumIds = base.albums.mapNotNull { it.id.removePrefix("apple-album:").toLongOrNull() }
             val gate = Semaphore(2)
             val failedBatches = AtomicInteger(0)
@@ -348,8 +376,7 @@ class AppleCatalogRepository
                     latestSongs = restTracks.distinctBy { TextMatch.norm(it.title) }.take(30),
                     songsLoaded = true,
                 )
-            if (all.isNotEmpty() && failedBatches.get() == 0) cache[base.id] = full
-            return full
+            return full to (all.isNotEmpty() && failedBatches.get() == 0)
         }
 
         private fun AppleLookupItem.toTrack() =
@@ -370,3 +397,4 @@ private const val SIMILAR_TIMEOUT_MS = 8_000L
 private const val SIMILAR_LIMIT = 12
 
 internal fun String?.big(): String = this.orEmpty().replace(Regex("/\\d+x\\d+bb\\."), "/600x600bb.")
+private const val YT_ALBUMS_TIMEOUT_MS = 12_000L

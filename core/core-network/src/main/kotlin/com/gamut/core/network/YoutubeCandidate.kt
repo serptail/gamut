@@ -20,6 +20,14 @@ data class YoutubeArtistHit(
     val subscribers: Long = 0,
 )
 
+/** An album from the YouTube Music "Albums" search. [playlistUrl] is the playlist that holds its tracks, in album order. */
+data class YoutubeAlbumHit(
+    val name: String,
+    val artist: String,
+    val playlistUrl: String,
+    val thumbnailUrl: String?,
+)
+
 fun isValidYoutubeVideoId(value: String): Boolean = YoutubeVideoId.matches(value)
 
 interface YoutubeMusicSearchSource {
@@ -33,4 +41,16 @@ interface YoutubeMusicSearchSource {
     suspend fun suggestions(query: String): List<String> = emptyList()
 
     suspend fun searchArtists(query: String): List<YoutubeArtistHit> = emptyList()
+
+    /** YouTube Music albums matching [query], the way the app's own Albums filter lists them. */
+    suspend fun searchAlbums(query: String): List<YoutubeAlbumHit> = emptyList()
+
+    /**
+     * The albums on [artistName]'s own YouTube Music channel (its Releases tab), which is a real discography listing
+     * rather than a search. Empty when the channel is not found by exact name or cannot be read.
+     */
+    suspend fun artistAlbums(artistName: String): List<YoutubeAlbumHit> = emptyList()
+
+    /** The tracks of a YouTube Music album (or any playlist) in order. Empty when it cannot be read. */
+    suspend fun albumTracks(playlistUrl: String): List<YoutubeCandidate> = emptyList()
 }
