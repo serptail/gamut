@@ -297,7 +297,9 @@ class SyncEngine
 
             val favEntries = byType[SyncTypes.FAV].orEmpty()
             val plsEntries = byType[SyncTypes.PLS].orEmpty()
+            val errorsBeforeLookup = errors.size
             val ids = ensureSongIds((favEntries.map { it.itemKey } + plsEntries.map { it.itemKey.substringAfter('|') }).toSet(), errors)
+            val lookupFailed = errors.size > errorsBeforeLookup
 
             guarded(errors) {
                 val upserts = ArrayList<FavoriteRow>()
@@ -307,6 +309,7 @@ class SyncEngine
                     val local = favorites.get(e.itemKey)
                     val songId = ids[e.itemKey]
                     if (songId == null) {
+                        if (lookupFailed && parseIsrc(e.itemKey) != null) continue
                         if (local != null && retryable(e, e.itemKey)) continue
                         doneIds += e.id
                         continue
@@ -387,6 +390,7 @@ class SyncEngine
                         val position = e.payload?.toIntOrNull()
                         val songId = ids[isrc]
                         if (songId == null) {
+                            if (lookupFailed && parseIsrc(isrc) != null) continue
                             if (position != null && retryable(e, isrc)) continue
                             doneIds += e.id
                             continue

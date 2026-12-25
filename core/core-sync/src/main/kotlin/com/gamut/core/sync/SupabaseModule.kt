@@ -7,6 +7,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.annotations.SupabaseInternal
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.functions.Functions
@@ -23,14 +24,16 @@ object SyncConfig {
 @Module
 @InstallIn(SingletonComponent::class)
 object SupabaseModule {
+    @OptIn(SupabaseInternal::class)
     @Provides
     @Singleton
     fun supabase(
         @ApplicationContext context: Context,
-    ): SupabaseClient =
-        createSupabaseClient(
+    ): SupabaseClient {
+        val anonKey = BuildConfig.SUPABASE_ANON_KEY.ifBlank { "unconfigured" }
+        return createSupabaseClient(
             supabaseUrl = BuildConfig.SUPABASE_URL.ifBlank { "https://unconfigured.invalid" },
-            supabaseKey = BuildConfig.SUPABASE_ANON_KEY.ifBlank { "unconfigured" },
+            supabaseKey = anonKey,
         ) {
             defaultSerializer =
                 KotlinXSerializer(
@@ -44,5 +47,7 @@ object SupabaseModule {
             install(Postgrest)
             install(Functions)
             install(Storage)
+            httpConfig { install(sessionGuard(anonKey)) }
         }
+    }
 }

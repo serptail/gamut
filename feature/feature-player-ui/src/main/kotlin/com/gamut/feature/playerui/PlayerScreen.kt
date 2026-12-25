@@ -181,6 +181,8 @@ fun PlayerScreen(
     onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
     playlistIdsWithTrack: Set<String> = emptySet(),
     onRemoveFromPlaylist: (Track, String) -> Unit = { _, _ -> },
+    exactPlaylistIds: Set<String> = emptySet(),
+    onRemoveExactFromPlaylist: (Track, String) -> Unit = { _, _ -> },
     onCreatePlaylistAndAdd: (Track, String) -> Unit = { _, _ -> },
     onGoToArtist: (Track) -> Unit = {},
     onGoToAlbum: ((Track) -> Unit)? = null,
@@ -1212,6 +1214,14 @@ fun PlayerScreen(
                     pipelineDetails.upgradedFrom.isNotEmpty() -> "Upgraded"
                     else -> null
                 },
+            removableFrom = playlists.filter { it.id in exactPlaylistIds },
+            onRemoveFrom = { picked ->
+                showMore = false
+                track?.let {
+                    onRemoveExactFromPlaylist(it, picked.id)
+                    playlistChanges[it.isrc] = (playlistChanges[it.isrc] ?: emptyMap()) + (picked.id to false)
+                }
+            },
             onAddToPlaylist = {
                 showMore = false
                 showAddToPlaylist = true

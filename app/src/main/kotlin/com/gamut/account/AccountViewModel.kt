@@ -152,7 +152,7 @@ class AccountViewModel
 
         fun setName(name: String) {
             val clean = name.trim().take(40).ifBlank { null }
-            val uid = auth.currentUserId()
+            val uid = userId.value
             store.setName(uid, clean)
             _events.tryEmit(Notice.Success(if (clean == null) "Using your Google name" else "Name saved"))
             if (uid != null && clean != null) viewModelScope.launch { auth.updateDisplayName(clean) }
@@ -163,19 +163,19 @@ class AccountViewModel
             uri: Uri,
         ) = viewModelScope.launch {
             avatars
-                .set(auth.currentUserId(), resolver, uri)
+                .set(userId.value, resolver, uri)
                 .onSuccess { ok ->
                     _events.tryEmit(if (ok) Notice.Success("Photo updated") else Notice.Info("Saved here \u00B7 uploads when online"))
                 }.onFailure { _events.tryEmit(Notice.Error("Couldn\u2019t use that image")) }
         }
 
-        fun removeAvatar() = viewModelScope.launch { avatars.remove(auth.currentUserId()) }
+        fun removeAvatar() = viewModelScope.launch { avatars.remove(userId.value) }
 
         fun signOut(
             allDevices: Boolean,
             clearLocal: Boolean,
         ) = viewModelScope.launch {
-            val uid = auth.currentUserId()
+            val uid = userId.value
             auth.signOut(allDevices).onFailure { _events.tryEmit(Notice.Error("Couldn\u2019t sign out everywhere")) }
             if (clearLocal) {
                 cleaner.clear()
@@ -189,7 +189,7 @@ class AccountViewModel
 
         fun deleteAccount(clearLocal: Boolean) =
             viewModelScope.launch {
-                val uid = auth.currentUserId()
+                val uid = userId.value
                 auth
                     .deleteAccount()
                     .onSuccess {

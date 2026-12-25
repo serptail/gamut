@@ -1275,6 +1275,19 @@ private fun GamutApp(
                                     onRemoveFromPlaylist = { t, playlistId ->
                                         playlists.firstOrNull { it.id.toString() == playlistId }?.let { libraryVm.removeTrack(it.id, t) }
                                     },
+                                    exactPlaylistIds =
+                                        loadedTrack?.let { current ->
+                                            tracksByPlaylist
+                                                .filterValues { list -> list.any { it.isrc == current.isrc } }
+                                                .keys
+                                                .mapTo(HashSet()) { it.toString() }
+                                        } ?: emptySet(),
+                                    onRemoveExactFromPlaylist = { t, playlistId ->
+                                        playlists.firstOrNull { it.id.toString() == playlistId }?.let {
+                                            libraryVm.removeExactTrack(it.id, t)
+                                            notifier.info("Removed from \u201C${it.name}\u201D")
+                                        }
+                                    },
                                     onCreatePlaylistAndAdd = { t, name -> libraryVm.createPlaylistAndAdd(name, t) },
                                     onGoToArtist = { t ->
                                         closePlayer()

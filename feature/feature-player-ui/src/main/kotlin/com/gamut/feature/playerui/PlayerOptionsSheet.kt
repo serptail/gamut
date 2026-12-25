@@ -55,6 +55,8 @@ internal fun PlayerOptionsSheet(
     downloadStatus: String? = null,
     onCast: (() -> Unit)? = null,
     castStatus: String? = null,
+    removableFrom: List<PlaylistPickerItem> = emptyList(),
+    onRemoveFrom: (PlaylistPickerItem) -> Unit = {},
     @Suppress("UNUSED_PARAMETER") accent: Color = MaterialTheme.colorScheme.primary,
 ) {
     val tiles =
@@ -103,6 +105,15 @@ internal fun PlayerOptionsSheet(
                 SheetCardDivider()
                 SheetActionRow(TablerIcons.ListPlus, "Add to playlist", onAddToPlaylist)
                 SheetCardDivider()
+                removableFrom.forEach { playlist ->
+                    SheetActionRow(
+                        TablerIcons.Trash,
+                        "Remove from playlist",
+                        { onRemoveFrom(playlist) },
+                        subtitle = playlist.name,
+                    )
+                    SheetCardDivider()
+                }
                 SheetActionRow(TablerIcons.CircleUser, "Go to artist", onGoToArtist)
                 SheetCardDivider()
                 if (onGoToAlbum != null) {

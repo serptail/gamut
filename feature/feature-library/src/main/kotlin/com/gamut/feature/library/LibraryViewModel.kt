@@ -172,6 +172,15 @@ class LibraryViewModel
             }
         }
 
+        fun removeExactTrack(
+            playlistId: Long,
+            track: Track,
+        ) {
+            viewModelScope.launch {
+                addMutex.withLock { repository.removeTrack(playlistId, track.isrc) }
+            }
+        }
+
         init {
             viewModelScope.launch {
                 addMutex.withLock {

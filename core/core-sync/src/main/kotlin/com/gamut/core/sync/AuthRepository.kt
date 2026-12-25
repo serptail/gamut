@@ -36,7 +36,7 @@ class AuthRepository
                     when (status) {
                         is SessionStatus.Authenticated -> status.session.user?.id
                         is SessionStatus.NotAuthenticated -> null
-                        else -> supabase.auth.currentUserOrNull()?.id
+                        else -> supabase.auth.sessionManager.loadSession()?.user?.id
                     }
                 }.distinctUntilChanged()
 
@@ -46,9 +46,14 @@ class AuthRepository
                     when (status) {
                         is SessionStatus.Authenticated -> true
                         is SessionStatus.NotAuthenticated -> false
-                        else -> if (supabase.auth.currentUserOrNull() != null) true else null
+                        else -> if (supabase.auth.sessionManager.loadSession() != null) true else null
                     }
                 }.distinctUntilChanged()
+
+        val sessionLive: Flow<Boolean> =
+            supabase.auth.sessionStatus
+                .map { it is SessionStatus.Authenticated }
+                .distinctUntilChanged()
 
         fun currentUserId(): String? = supabase.auth.currentUserOrNull()?.id
 

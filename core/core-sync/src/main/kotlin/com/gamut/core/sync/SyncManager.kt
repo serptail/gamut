@@ -94,16 +94,16 @@ class SyncManager
             this.scope = scope
             scope.launch(Dispatchers.IO) {
                 _lastSyncedMs.value = state.get("last_synced_ms")?.toLongOrNull()
-                combine(auth.userId, online()) { user, online -> user to online }
+                combine(auth.userId, online(), auth.sessionLive) { user, online, live -> Triple(user, online, live) }
                     .distinctUntilChanged()
-                    .onEach { (user, online) ->
+                    .onEach { (user, online, _) ->
                         offline = user != null && !online
                         if (offline) {
                             if (_status.value !is SyncStatus.Syncing) _status.value = SyncStatus.Offline
                         } else if (_status.value is SyncStatus.Offline) {
                             _status.value = SyncStatus.Idle
                         }
-                    }.map { (user, online) -> user != null && online }
+                    }.map { (user, online, live) -> user != null && online && live }
                     .distinctUntilChanged()
                     .flatMapLatest { active ->
                         if (!active) {
@@ -147,7 +147,13 @@ class SyncManager
                     _signedOutRemotely.tryEmit(Unit)
                 } catch (e: Exception) {
                     failures++
-                    _status.value = if (e.isNetworkProblem()) SyncStatus.Offline else SyncStatus.Error(friendly(e))
+                    _status.value =
+                        when {
+                            // Nothing was sent and pending edits are kept, so this isn't an error to show.
+                            e.isMissingSession() -> SyncStatus.Idle
+                            e.isNetworkProblem() -> SyncStatus.Offline
+                            else -> SyncStatus.Error(friendly(e))
+                        }
                     scheduleRetry()
                 }
             }
