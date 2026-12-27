@@ -62,6 +62,18 @@ internal fun HideStatusBar(hidden: Boolean) {
     }
 }
 
+@Composable
+internal fun HideNavigationBar(hidden: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(hidden, view) {
+        val activity = view.context.findActivity()
+        if (!hidden || activity == null) return@DisposableEffect onDispose {}
+        val controller = WindowCompat.getInsetsController(activity.window, view)
+        controller.hide(WindowInsetsCompat.Type.navigationBars())
+        onDispose { controller.show(WindowInsetsCompat.Type.navigationBars()) }
+    }
+}
+
 private tailrec fun Context.findActivity(): Activity? =
     when (this) {
         is Activity -> this

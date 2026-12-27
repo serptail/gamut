@@ -34,20 +34,19 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlin.math.roundToInt
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.core.model.PlaybackState
 import com.gamut.core.model.Track
 import com.gamut.core.player.MusicPlayer
@@ -56,6 +55,7 @@ import com.gamut.core.player.VideoStreamProvider
 import com.gamut.core.player.VideoSyncPlayer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlin.math.roundToInt
 
 private const val HeroAspect = 16f / 9f
 
@@ -132,6 +132,7 @@ internal fun VideoHero(
     modifier: Modifier = Modifier,
     onRendered: () -> Unit = {},
     mode: HeroMode = HeroMode.Backdrop,
+    fit: () -> Float = { 0f },
 ) {
     val context = LocalContext.current
     val sync = remember { VideoSyncPlayer(context) }
@@ -242,7 +243,9 @@ internal fun VideoHero(
                     val width = constraints.maxWidth
                     val height = if (constraints.hasBoundedHeight) constraints.maxHeight else (width / shownAspect).roundToInt()
                     if (mode == HeroMode.Rotated) {
-                        val coverWidth = maxOf(height.toFloat(), width * shownAspect)
+                        val cover = maxOf(height.toFloat(), width * shownAspect)
+                        val contain = minOf(height.toFloat(), width * shownAspect)
+                        val coverWidth = cover + (contain - cover) * fit()
                         val w = coverWidth.roundToInt()
                         val h = (coverWidth / shownAspect).roundToInt()
                         val placeable = measurable.measure(Constraints.fixed(w.coerceAtLeast(1), h.coerceAtLeast(1)))
@@ -256,7 +259,9 @@ internal fun VideoHero(
                         val placeable = measurable.measure(Constraints.fixed(w.coerceAtLeast(1), h.coerceAtLeast(1)))
                         layout(width, height) { placeable.place((width - w) / 2, (height - h) / 2) }
                     } else {
-                        val coverWidth = maxOf(width.toFloat(), height * shownAspect)
+                        val cover = maxOf(width.toFloat(), height * shownAspect)
+                        val contain = minOf(width.toFloat(), height * shownAspect)
+                        val coverWidth = cover + (contain - cover) * fit()
                         val w = coverWidth.roundToInt()
                         val h = (coverWidth / shownAspect).roundToInt()
                         val placeable = measurable.measure(Constraints.fixed(w.coerceAtLeast(1), h.coerceAtLeast(1)))
@@ -267,7 +272,7 @@ internal fun VideoHero(
         if (mode != HeroMode.Boxed) Box(
             Modifier
                 .fillMaxSize()
-                .alpha(alpha)
+                .graphicsLayer { this.alpha = alpha * (1f - fit()) }
                 .background(
                     if (mode == HeroMode.Rotated) {
                         Brush.verticalGradient(

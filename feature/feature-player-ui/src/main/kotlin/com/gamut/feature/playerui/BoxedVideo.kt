@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -66,7 +66,9 @@ import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.player.MusicPlayer
 import com.gamut.core.player.VideoStream
 import com.gamut.feature.playerui.components.DepthIcon
+import com.gamut.feature.playerui.components.DoubleTapSeek
 import com.gamut.feature.playerui.components.TimeRow
+import com.gamut.feature.playerui.components.VolumeHud
 import com.gamut.feature.playerui.components.bounceTap
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -178,9 +180,16 @@ internal fun BoxScope.BoxedVideoControls(
     onSeekFraction: (Float) -> Unit,
     onTogglePlay: () -> Unit,
     onToggleExpand: () -> Unit,
+    gesturesOn: Boolean,
+    hud: VolumeHud,
+    seek: DoubleTapSeek,
+    onSeekBy: (direction: Int) -> Unit,
 ) {
     var shown by remember { mutableStateOf(true) }
     var touches by remember { mutableIntStateOf(0) }
+    val currentExpanded by rememberUpdatedState(expanded)
+    val currentGesturesOn by rememberUpdatedState(gesturesOn)
+    val currentSeekBy by rememberUpdatedState(onSeekBy)
     val currentProgress by rememberUpdatedState(progress)
     val currentSeek by rememberUpdatedState(onSeekFraction)
     val currentDuration by rememberUpdatedState(durationMs)
@@ -209,16 +218,18 @@ internal fun BoxScope.BoxedVideoControls(
                     },
                     onDoubleTap = { at ->
                         val length = currentDuration
-                        if (length > 0L) {
+                        if (currentExpanded) {
+                            if (currentGesturesOn) currentSeekBy(if (at.x < size.width / 2f) -1 else 1)
+                        } else if (length > 0L) {
                             val step = SkipMs.toFloat() / length
                             val direction = if (at.x < size.width / 2f) -1f else 1f
                             currentSeek((currentProgress() + direction * step).coerceIn(0f, 1f))
                         }
-                        shown = true
+                        if (!currentExpanded) shown = true
                         touches++
                     },
                 )
-            },
+            }.then(if (expanded && gesturesOn) Modifier.videoVolumeDrag(hud) else Modifier),
     ) {
         if (visibility > 0.01f) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = visibility }) {
@@ -316,6 +327,7 @@ internal fun BoxScope.BoxedVideoControls(
                 }
             }
         }
+        if (expanded) VideoGestureFeedback(hud, seek)
     }
 }
 

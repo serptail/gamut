@@ -1,7 +1,5 @@
 package com.gamut.feature.playerui
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.gamut.core.player.SoundCheck
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
@@ -15,6 +13,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,6 +45,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -67,11 +68,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -81,12 +84,13 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.gamut.core.cast.CastController
 import com.gamut.core.cast.CastState
 import com.gamut.core.designsystem.AcrylicHost
-import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.AdaptiveLayout
 import com.gamut.core.designsystem.ArtistLine
 import com.gamut.core.designsystem.ArtistPickerSheet
@@ -98,20 +102,24 @@ import com.gamut.core.designsystem.LocalAppearance
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.PlayerStyle
 import com.gamut.core.designsystem.ShareSheet
+import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.VideoViewMode
 import com.gamut.core.designsystem.acrylicSource
 import com.gamut.core.designsystem.adaptiveGutter
 import com.gamut.core.designsystem.isWideLayout
 import com.gamut.core.designsystem.rememberArtistTap
 import com.gamut.core.designsystem.splitArtists
+import com.gamut.core.designsystem.wideEdgeMargin
 import com.gamut.core.model.MotionCoverProvider
 import com.gamut.core.model.PlaybackState
+import com.gamut.core.model.RepeatMode as PlaybackRepeatMode
 import com.gamut.core.model.Track
 import com.gamut.core.player.AudioPipelineInfo
 import com.gamut.core.player.EqualizerController
 import com.gamut.core.player.ModController
 import com.gamut.core.player.ModPreset
 import com.gamut.core.player.MusicPlayer
+import com.gamut.core.player.SoundCheck
 import com.gamut.core.player.VideoStreamProvider
 import com.gamut.feature.playerui.components.ArtworkWithRing
 import com.gamut.feature.playerui.components.BouncingText
@@ -127,10 +135,10 @@ import com.gamut.feature.playerui.components.WaveformSource
 import com.gamut.feature.playerui.components.backdropArtUrl
 import com.gamut.feature.playerui.components.bounceTap
 import com.gamut.feature.playerui.components.doubleTapSeekGesture
-import com.gamut.feature.playerui.components.rememberIsTelevision
 import com.gamut.feature.playerui.components.rememberCoverAccent
 import com.gamut.feature.playerui.components.rememberCoverSubAccent
 import com.gamut.feature.playerui.components.rememberCoverTint
+import com.gamut.feature.playerui.components.rememberIsTelevision
 import com.gamut.feature.playerui.components.rememberMotionCover
 import com.gamut.feature.playerui.components.rememberWaveform
 import com.gamut.feature.playerui.components.swipeVolumeGesture
@@ -141,8 +149,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import com.gamut.core.model.RepeatMode as PlaybackRepeatMode
-import com.gamut.core.designsystem.wideEdgeMargin
 
 private val FavoriteColor = Color(0xFFFF4D6D)
 private const val PrefsName = "player_ui"
@@ -455,6 +461,32 @@ fun PlayerScreen(
     val boxedScroll = rememberScrollState()
     var boxedViewportTop by remember { mutableStateOf(0f) }
 
+    // Full video mode: the player UI folds away on tap or after a short idle.
+    val fullVideo = videoMode && !boxedVideo
+    var immersive by remember { mutableStateOf(false) }
+    var touching by remember { mutableStateOf(false) }
+    var touches by remember { mutableIntStateOf(0) }
+    val fullScroll = rememberScrollState()
+    val videoHud = remember { VolumeHud(context.getSystemService(AudioManager::class.java), haptic) }
+    val overlayOpen =
+        lyricsPanelOpen || showGestureTutorial || showQueue || showEq || showStats || showSleep ||
+            showCast || showMore || showShare || showAddToPlaylist || showMod
+    val canFold = fullVideo && active && !overlayOpen
+    LaunchedEffect(canFold) { if (!canFold) immersive = false }
+    LaunchedEffect(canFold, immersive, touching, touches, isPlaying, videoShown, scrubFraction != null, fullScroll.value == 0) {
+        if (canFold && !immersive && !touching && !isTv && isPlaying && videoShown && scrubFraction == null && fullScroll.value == 0) {
+            delay(ImmersiveAfterMs)
+            immersive = true
+        }
+    }
+    BackHandler(enabled = active && immersive) { immersive = false }
+    HideNavigationBar(hidden = immersive)
+    val fold = animateFloatAsState(
+        if (immersive) 1f else 0f,
+        tween(450, easing = GamutMotion.EmphasizedDecelerate),
+        label = "videoFold",
+    )
+
     val meshStyle = LocalAppearance.current.playerStyle == PlayerStyle.Mesh && !videoMode
     val artworkMesh = if (meshStyle) rememberArtworkMesh(artUrl) else null
     val fullBleedStyle = LocalAppearance.current.playerStyle.let { it == PlayerStyle.Cover || it == PlayerStyle.Immersive }
@@ -469,8 +501,25 @@ fun PlayerScreen(
             Modifier
                 .fillMaxSize()
                 .background(CoverPalette.Neutral.base)
+                .onPreviewKeyEvent {
+                    immersive = false
+                    touches++
+                    false
+                }.then(
+                    if (!canFold) {
+                        Modifier
+                    } else {
+                        Modifier.videoFoldTaps(
+                            onTouching = {
+                                touching = it
+                                if (!it) touches++
+                            },
+                            onTap = { immersive = true },
+                        )
+                    },
+                )
                 .then(if (meshStyle) meshSeam.onHost else Modifier)
-                .then(if (lyricsPanelOpen || videoExpanded || !gesturesOn) Modifier else Modifier.swipeVolumeGesture(volumeHud))
+                .then(if (lyricsPanelOpen || videoExpanded || immersive || !gesturesOn) Modifier else Modifier.swipeVolumeGesture(volumeHud))
                 .then(
                     if (lyricsPanelOpen || videoMode || showGestureTutorial || classicPlayer || !gesturesOn) {
                         Modifier
@@ -597,6 +646,7 @@ fun PlayerScreen(
                 val wide = isWideLayout()
 
                 if (heroStream != null && !boxedVideo) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = fold.value }.background(Color.Black))
                     VideoHero(
                         stream = heroStream,
                         player = player,
@@ -605,6 +655,7 @@ fun PlayerScreen(
                         onFailed = videoSource.refresh,
                         onRendered = { videoShown = true },
                         mode = if (wide) HeroMode.Backdrop else HeroMode.Rotated,
+                        fit = { fold.value },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -789,7 +840,7 @@ fun PlayerScreen(
                             favorite = if (videoMode && !boxedVideo) track?.isrc?.let { it in favoriteIsrcs } == true else null,
                             onToggleFavorite = { track?.let(onToggleFavorite) },
                             modifier =
-                                Modifier.fillMaxWidth().padding(
+                                Modifier.foldAway(fold, up = true).fillMaxWidth().padding(
                                     start = 24.dp + edge,
                                     end =
                                         24.dp + edge,
@@ -867,12 +918,12 @@ fun PlayerScreen(
                                 }
                             }
                         } else if (wide && videoMode) {
-                            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().foldAway(fold)) {
                                 val firstScreen = maxHeight
                                 Column(
                                     Modifier
                                         .fillMaxSize()
-                                        .verticalScroll(rememberScrollState())
+                                        .verticalScroll(fullScroll)
                                         .padding(horizontal = 32.dp),
                                 ) {
                                     Column(
@@ -1044,12 +1095,12 @@ fun PlayerScreen(
                             }
                         } else {
                             val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().foldAway(fold)) {
                                 val viewport = maxHeight
                                 Column(
                                     Modifier
                                         .fillMaxSize()
-                                        .verticalScroll(rememberScrollState())
+                                        .verticalScroll(fullScroll)
                                         .padding(horizontal = 24.dp + gutter),
                                 ) {
                                     Column(
@@ -1099,12 +1150,27 @@ fun PlayerScreen(
                             onSeekFraction = seekToFraction,
                             onTogglePlay = togglePlay,
                             onToggleExpand = { videoExpanded = !videoExpanded },
+                            gesturesOn = gesturesOn,
+                            hud = videoHud,
+                            seek = doubleTapSeek,
+                            onSeekBy = coverDoubleTap,
                         )
                     }
                 }
 
+                if (immersive) {
+                    ImmersiveVideoGestures(
+                        rotated = !wide,
+                        gesturesOn = gesturesOn,
+                        hud = videoHud,
+                        seek = doubleTapSeek,
+                        onSeekBy = coverDoubleTap,
+                        onTap = { immersive = false },
+                    )
+                }
+
                 VolumeHudOverlay(volumeHud, preview = tutorialVolume)
-                DoubleTapSeekOverlay(volumeHud, doubleTapSeek)
+                if (!immersive && !videoExpanded) DoubleTapSeekOverlay(volumeHud, doubleTapSeek)
                 if (showGestureTutorial && !lyricsPanelOpen) {
                     GestureTutorial(
                         hud = volumeHud,
@@ -1677,3 +1743,40 @@ private fun rememberFadeRequest(
             .build()
     }
 }
+
+private const val ImmersiveAfterMs = 3_500L
+
+private fun Modifier.foldAway(
+    fold: State<Float>,
+    up: Boolean = false,
+): Modifier =
+    graphicsLayer {
+        val f = fold.value
+        val direction = if (up) -1f else 1f
+        transformOrigin = TransformOrigin(0.5f, if (up) 0f else 1f)
+        translationY = direction * f * size.height * 0.35f
+        rotationX = direction * f * 35f
+        alpha = 1f - f
+    }
+
+private fun Modifier.videoFoldTaps(
+    onTouching: (Boolean) -> Unit,
+    onTap: () -> Unit,
+): Modifier =
+    pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
+            onTouching(true)
+            var tap = !down.isConsumed
+            try {
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Final)
+                    val moved = event.changes.any { (it.position - down.position).getDistance() > viewConfiguration.touchSlop }
+                    if (event.changes.size > 1 || moved || event.changes.any { it.isConsumed }) tap = false
+                } while (event.changes.any { it.pressed })
+                if (tap) onTap()
+            } finally {
+                onTouching(false)
+            }
+        }
+    }

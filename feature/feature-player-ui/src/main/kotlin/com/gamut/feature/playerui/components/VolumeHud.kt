@@ -191,7 +191,7 @@ private val PillHeight = 34.dp
 private val PillLift = 9.dp
 
 @Composable
-private fun VolumePill(
+internal fun VolumePill(
     fraction: Float,
     modifier: Modifier = Modifier,
 ) {

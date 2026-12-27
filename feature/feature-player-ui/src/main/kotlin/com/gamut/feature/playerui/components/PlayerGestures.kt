@@ -215,7 +215,7 @@ private fun seekIcon(
 }
 
 @Composable
-private fun SeekIndicator(
+internal fun SeekIndicator(
     side: Int,
     seconds: Int,
     wave: Float,
