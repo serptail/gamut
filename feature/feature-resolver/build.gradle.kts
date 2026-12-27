@@ -8,6 +8,11 @@ plugins {
 android {
     namespace = "com.gamut.feature.resolver"
     compileSdk = 37
+    buildFeatures { buildConfig = true }
+    productFlavors {
+        getByName("full") { buildConfigField("boolean", "SELF_UPDATE", "true") }
+        getByName("foss") { buildConfigField("boolean", "SELF_UPDATE", "false") }
+    }
     compileOptions { isCoreLibraryDesugaringEnabled = true }
     defaultConfig { multiDexEnabled = true }
 }

@@ -109,7 +109,7 @@ jobs:
 
       - name: The app still builds
         if: steps.plan.outputs.changed == 'true'
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: ./gradlew :app:assembleFullDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         if: steps.plan.outputs.changed == 'true'

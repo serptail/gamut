@@ -1,5 +1,6 @@
 package com.gamut.settings
 
+import com.gamut.BuildConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -178,8 +179,10 @@ fun SettingsScreen(
                     openKoFi()
                 },
             )
-            GroupedDivider()
-            GroupedRow("Help & Feedback", PhosphorIcons.Regular.Question, onClick = onFeedback)
+            if (BuildConfig.FLAVOR != "foss") {
+                GroupedDivider()
+                GroupedRow("Help & Feedback", PhosphorIcons.Regular.Question, onClick = onFeedback)
+            }
             GroupedDivider()
             GroupedRow("About Gamut", PhosphorIcons.Regular.Info, onClick = onAbout)
             Spacer(Modifier.height(8.dp))

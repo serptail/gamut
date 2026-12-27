@@ -17,6 +17,9 @@ configurations.configureEach {
 }
 
 android {
+    productFlavors {
+        getByName("foss") { applicationId = "io.github.serptail.gamut" }
+    }
     namespace = "com.gamut"
     compileSdk = 37
 
@@ -28,8 +31,8 @@ android {
         applicationId = "com.gamut"
         minSdk = 26
         targetSdk = 35
-        versionCode = (project.findProperty("gamut.versionCode") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("gamut.versionName") as String?) ?: "2.0.0"
+        versionCode = (project.findProperty("gamut.versionCode") as String?)?.toIntOrNull() ?: 20100
+        versionName = (project.findProperty("gamut.versionName") as String?) ?: "2.1.0"
 
         val updateRepo = (project.findProperty("gamut.repo") as String?).orEmpty()
         val updateUrl = if (updateRepo.isBlank()) "" else "https://github.com/$updateRepo/releases/latest/download/latest.json"
@@ -127,7 +130,8 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.profileinstaller)
 
-    implementation("com.github.hcaptcha:hcaptcha-android-sdk:5.0.1")
+    "fullImplementation"("com.github.hcaptcha:hcaptcha-android-sdk:5.0.1")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
 
     implementation("androidx.browser:browser:1.8.0")
 

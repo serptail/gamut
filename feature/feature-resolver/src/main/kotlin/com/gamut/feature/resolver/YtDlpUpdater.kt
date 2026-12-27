@@ -59,6 +59,7 @@ class YtDlpUpdater
             minGapMs: Long,
         ): Boolean =
             lock.withLock {
+                if (!BuildConfig.SELF_UPDATE) return@withLock false
                 if (prefs.getLong(K_LAST_INSTALL, 0L) >= requestedAt) return@withLock true
                 val now = System.currentTimeMillis()
                 if (now - prefs.getLong(K_LAST_ATTEMPT, 0L) < minGapMs) return@withLock false
