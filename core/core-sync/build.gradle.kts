@@ -30,6 +30,13 @@ android {
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${cfg("GOOGLE_WEB_CLIENT_ID")}\"")
     }
     buildFeatures { buildConfig = true }
+    productFlavors {
+        getByName("foss") {
+            listOf("SUPABASE_URL", "SUPABASE_ANON_KEY", "GOOGLE_WEB_CLIENT_ID").forEach {
+                buildConfigField("String", it, "\"\"")
+            }
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -57,8 +64,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.androidx.credentials)
-    implementation(libs.androidx.credentials.play.services)
-    implementation(libs.googleid)
+    "fullImplementation"(libs.androidx.credentials.play.services)
+    "fullImplementation"(libs.googleid)
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.room.runtime)
 

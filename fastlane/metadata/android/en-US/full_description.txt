@@ -1,0 +1,18 @@
+Gamut is a free, open source music player and streaming app for Android. Search for songs, build your library and take it offline.
+
+<b>Features</b>
+
+<ul>
+<li>Discover charts, albums and recommendations based on what you play</li>
+<li>Search songs, artists, albums, playlists and lyrics</li>
+<li>Liked songs, playlists, followed artists and the music already on your phone</li>
+<li>Offline downloads, to internal storage or SD card</li>
+<li>Four player styles, synced lyrics and a music video toggle</li>
+<li>10-band parametric equalizer, speed and pitch presets, crossfade</li>
+<li>Bit-perfect output and USB DAC support</li>
+<li>Song recognition, also from a Quick Settings tile</li>
+<li>Import playlists from Spotify, YouTube Music, Apple Music and Deezer</li>
+<li>Android Auto, Android TV and tablet layouts</li>
+</ul>
+
+Gamut relies on third-party online services, including YouTube for streaming and Shazam for song recognition. It is not affiliated with or endorsed by any of them.

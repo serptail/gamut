@@ -27,6 +27,33 @@ plugins {
 subprojects {
     plugins.withId("com.android.application") {
         extensions.configure<BaseExtension> {
+            flavorDimensions("distribution")
+            productFlavors {
+                create("full") { dimension = "distribution" }
+                create("foss") { dimension = "distribution" }
+            }
+        }
+    }
+    plugins.withId("com.android.library") {
+        extensions.configure<BaseExtension> {
+            flavorDimensions("distribution")
+            productFlavors {
+                create("full") { dimension = "distribution" }
+                create("foss") { dimension = "distribution" }
+            }
+        }
+    }
+    plugins.withId("com.android.test") {
+        extensions.configure<BaseExtension> {
+            flavorDimensions("distribution")
+            productFlavors {
+                create("full") { dimension = "distribution" }
+                create("foss") { dimension = "distribution" }
+            }
+        }
+    }
+    plugins.withId("com.android.application") {
+        extensions.configure<BaseExtension> {
             compileOptions {
                 sourceCompatibility = JavaVersion.VERSION_21
                 targetCompatibility = JavaVersion.VERSION_21

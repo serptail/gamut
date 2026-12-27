@@ -36,4 +36,4 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
-      - run: ./gradlew :app:assembleDebug testDebugUnitTest --no-daemon --console=plain
+      - run: ./gradlew :app:assembleFullDebug :app:assembleFossDebug testFullDebugUnitTest :core:core-model:test --no-daemon --console=plain

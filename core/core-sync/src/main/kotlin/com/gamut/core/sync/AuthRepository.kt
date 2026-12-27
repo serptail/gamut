@@ -1,10 +1,6 @@
 package com.gamut.core.sync
 
 import android.content.Context
-import androidx.credentials.CredentialManager
-import androidx.credentials.GetCredentialRequest
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.SignOutScope
 import io.github.jan.supabase.auth.auth
@@ -80,10 +76,7 @@ class AuthRepository
                         .getInstance("SHA-256")
                         .digest(rawNonce.toByteArray())
                         .joinToString("") { "%02x".format(it) }
-                val option = GetSignInWithGoogleOption.Builder(BuildConfig.GOOGLE_WEB_CLIENT_ID).setNonce(hashedNonce).build()
-                val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-                val credential = CredentialManager.create(activityContext).getCredential(activityContext, request).credential
-                val googleToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                val googleToken = requestGoogleIdToken(activityContext, hashedNonce)
                 supabase.auth.signInWith(IDToken) {
                     idToken = googleToken
                     provider = Google

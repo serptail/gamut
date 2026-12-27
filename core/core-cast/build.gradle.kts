@@ -11,6 +11,6 @@ android {
 
 dependencies {
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.androidx.mediarouter)
-    implementation(libs.gms.play.services.cast.framework)
+    "fullImplementation"(libs.androidx.mediarouter)
+    "fullImplementation"(libs.gms.play.services.cast.framework)
 }
