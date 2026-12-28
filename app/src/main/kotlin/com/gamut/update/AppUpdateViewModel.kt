@@ -13,7 +13,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +24,6 @@ import javax.inject.Inject
 enum class UpdatePhase { READY, NEEDS_PERMISSION, DOWNLOADING, INSTALLING, FAILED }
 
 data class UpdateUiState(
-    val checking: Boolean = true,
     val required: UpdateInfo? = null,
     val phase: UpdatePhase = UpdatePhase.READY,
     val progress: Float = 0f,
@@ -33,6 +31,7 @@ data class UpdateUiState(
     val skipped: Boolean = false,
     val optional: Boolean = false,
     val waiting: Boolean = false,
+    val accepted: Boolean = false,
 )
 
 @HiltViewModel
@@ -45,7 +44,7 @@ class AppUpdateViewModel
         private val installer = UpdateInstaller(context)
         private val workManager = WorkManager.getInstance(context)
 
-        private val _state = MutableStateFlow(UpdateUiState(checking = checker.enabled))
+        private val _state = MutableStateFlow(UpdateUiState())
         val state: StateFlow<UpdateUiState> = _state.asStateFlow()
 
         private var checkJob: Job? = null
@@ -56,21 +55,9 @@ class AppUpdateViewModel
         private var installedWork: UUID? = null
         private var lastCheckAt = 0L
 
-        init {
-            viewModelScope.launch {
-                delay(GRACE_MS)
-                _state.update { if (it.checking) it.copy(checking = false) else it }
-            }
-            viewModelScope.launch {
-                UpdateStatusBus.failures.collect { message ->
-                    updateJob?.cancel()
-                    _state.update { it.copy(phase = UpdatePhase.FAILED, error = message) }
-                }
-            }
-        }
-
         fun onStart() {
             check()
+            if (!UpdateStatusBus.confirmShown) UpdateStatusBus.showConfirm(context)
             val s = _state.value
             if (s.required != null && !s.skipped && s.phase == UpdatePhase.NEEDS_PERMISSION && installer.canInstall()) startUpdate()
         }
@@ -81,10 +68,7 @@ class AppUpdateViewModel
         }
 
         private fun check() {
-            if (!checker.enabled) {
-                _state.update { it.copy(checking = false) }
-                return
-            }
+            if (!checker.enabled) return
             if (checkJob?.isActive == true) return
             val now = SystemClock.elapsedRealtime()
             if (lastCheckAt != 0L && now - lastCheckAt < RECHECK_MS && _state.value.required == null) return
@@ -113,18 +97,18 @@ class AppUpdateViewModel
             latest: UpdateInfo?,
             manual: Boolean,
         ) {
-            val forced = latest?.takeIf { BuildConfig.VERSION_CODE < it.minVersionCode }
             val newer = latest?.takeIf { BuildConfig.VERSION_CODE < it.versionCode }
-            val target = if (manual) newer else forced
+            val forced = newer?.takeIf { BuildConfig.VERSION_CODE < it.minVersionCode }
+            val target = forced ?: newer?.takeIf { manual || it.versionCode != checker.dismissedCode }
             _state.update { s ->
                 when {
                     target == null && !manual && s.optional -> {
-                        s.copy(checking = false)
+                        s
                     }
 
                     target == null -> {
                         s.copy(
-                            checking = false,
+                            accepted = false,
                             required = null,
                             optional = false,
                             phase = UpdatePhase.READY,
@@ -134,12 +118,12 @@ class AppUpdateViewModel
                     }
 
                     s.required?.versionCode == target.versionCode -> {
-                        s.copy(checking = false, optional = forced == null, skipped = if (manual) false else s.skipped)
+                        s.copy(optional = forced == null, skipped = if (manual) false else s.skipped, accepted = manual || s.accepted)
                     }
 
                     else -> {
                         s.copy(
-                            checking = false,
+                            accepted = manual,
                             required = target,
                             optional = forced == null,
                             phase = UpdatePhase.READY,
@@ -157,13 +141,23 @@ class AppUpdateViewModel
             }
         }
 
+        fun accept() {
+            _state.update { it.copy(accepted = true) }
+            startUpdate()
+        }
+
         fun skip() {
-            _state.update { it.copy(skipped = true) }
+            val info = _state.value.required ?: return
+            if (!_state.value.optional) return
+            cancelUpdate()
+            checker.dismissedCode = info.versionCode
+            _state.update { it.copy(skipped = true, accepted = false) }
         }
 
         fun startUpdate() {
             val info = _state.value.required ?: return
             val phase = _state.value.phase
+            if (phase == UpdatePhase.INSTALLING) UpdateStatusBus.showConfirm(context)
             if (phase == UpdatePhase.DOWNLOADING || phase == UpdatePhase.INSTALLING) return
             if (!installer.canInstall()) {
                 _state.update { it.copy(phase = UpdatePhase.NEEDS_PERMISSION, error = null) }
@@ -259,8 +253,18 @@ class AppUpdateViewModel
                 }
         }
 
+        init {
+            val cached = if (checker.enabled) checker.cached() else null
+            if (cached != null && BuildConfig.VERSION_CODE < cached.minVersionCode) applyLatest(cached, manual = false)
+            viewModelScope.launch {
+                UpdateStatusBus.failures.collect { message ->
+                    updateJob?.cancel()
+                    _state.update { it.copy(phase = UpdatePhase.FAILED, error = message) }
+                }
+            }
+        }
+
         companion object {
-            const val GRACE_MS = 3_500L
             private const val RECHECK_MS = 15 * 60_000L
         }
     }

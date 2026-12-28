@@ -1,5 +1,12 @@
 package com.gamut.update
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import com.gamut.BuildConfig
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -48,7 +55,6 @@ import com.gamut.core.designsystem.ink
 import com.gamut.settings.GamutButton
 import com.gamut.settings.GamutDestructive
 import com.gamut.settings.GamutHeading
-import kotlinx.coroutines.delay
 
 @Composable
 fun UpdateGate(
@@ -64,8 +70,15 @@ fun UpdateGate(
         onDispose { activity?.lifecycle?.removeObserver(observer) }
     }
 
-    if (!ui.checking && (ui.required == null || ui.skipped)) {
-        content()
+    val info = ui.required
+    val showGate = info != null && !ui.skipped && (!ui.optional || ui.accepted)
+    if (!showGate) {
+        Box(Modifier.fillMaxSize()) {
+            content()
+            if (info != null && !ui.skipped) {
+                UpdateBanner(info, onUpdate = vm::accept, onSkip = vm::skip, modifier = Modifier.align(Alignment.TopCenter))
+            }
+        }
         return
     }
 
@@ -73,18 +86,30 @@ fun UpdateGate(
     GamutTheme(dark = !palette.isLight) {
         CoverTheme(palette) {
             Box(Modifier.fillMaxSize().background(palette.base).systemBarsPadding(), contentAlignment = Alignment.Center) {
-                val info = ui.required
-                if (info == null) {
-                    var showSpinner by remember { mutableStateOf(false) }
-                    LaunchedEffect(Unit) {
-                        delay(500)
-                        showSpinner = true
-                    }
-                    if (showSpinner) CircularProgressIndicator(Modifier.size(28.dp), color = ink(0.6f), strokeWidth = 2.dp)
-                } else {
-                    UpdateRequired(ui, info, onUpdate = vm::startUpdate, onSkip = vm::skip, onCancel = vm::cancelUpdate)
-                }
+                UpdateRequired(ui, info!!, onUpdate = vm::startUpdate, onSkip = vm::skip, onCancel = vm::cancelUpdate)
             }
+        }
+    }
+}
+
+@Composable
+private fun UpdateBanner(
+    info: UpdateInfo,
+    onUpdate: () -> Unit,
+    onSkip: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        color = Color(0xFF1C1C1E),
+        contentColor = Color.White,
+        shape = MaterialTheme.shapes.medium,
+        shadowElevation = 6.dp,
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Gamut ${info.versionName} is available", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = onSkip) { Text("Not now", color = Color.White.copy(alpha = 0.7f)) }
+            TextButton(onClick = onUpdate) { Text("Update", color = Color.White, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -140,7 +165,7 @@ private fun UpdateRequired(
                     UpdatePhase.READY -> "Update now"
                     UpdatePhase.NEEDS_PERMISSION -> "Allow installs"
                     UpdatePhase.DOWNLOADING -> "Downloading..."
-                    UpdatePhase.INSTALLING -> "Installing..."
+                    UpdatePhase.INSTALLING -> "Continue install"
                     UpdatePhase.FAILED -> "Try again"
                 },
             onClick = onUpdate,
@@ -161,18 +186,27 @@ private fun UpdateRequired(
                         .padding(vertical = 8.dp),
             )
         }
-        Text(
-            "Skip for now",
-            style = MaterialTheme.typography.bodySmall,
-            color = ink(0.4f),
-            textAlign = TextAlign.Center,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .bounceClickable(onClick = onSkip)
-                    .padding(top = 4.dp, bottom = 12.dp)
-                    .padding(vertical = 8.dp),
-        )
+        if (ui.optional) {
+            Text(
+                "Not now",
+                style = MaterialTheme.typography.bodySmall,
+                color = ink(0.4f),
+                textAlign = TextAlign.Center,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .bounceClickable(onClick = onSkip)
+                        .padding(top = 4.dp, bottom = 12.dp)
+                        .padding(vertical = 8.dp),
+            )
+        }
+        if (!ui.optional && ui.phase == UpdatePhase.FAILED) {
+            val uriHandler = LocalUriHandler.current
+            TextButton(
+                onClick = { uriHandler.openUri(BuildConfig.UPDATE_MANIFEST_URL.substringBefore("/download/")) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Download from GitHub", color = ink(0.7f)) }
+        }
     }
 }
 

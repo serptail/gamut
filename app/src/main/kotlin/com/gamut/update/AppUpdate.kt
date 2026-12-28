@@ -1,5 +1,6 @@
 package com.gamut.update
 
+import android.app.ActivityManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -51,6 +52,10 @@ class UpdateChecker(
 
     val enabled: Boolean get() = BuildConfig.UPDATE_MANIFEST_URL.isNotBlank() && !BuildConfig.DEBUG
 
+    var dismissedCode: Int
+        get() = prefs.getInt(KEY_DISMISSED, 0)
+        set(value) = prefs.edit().putInt(KEY_DISMISSED, value).apply()
+
     suspend fun latest(allowCache: Boolean = true): UpdateInfo? =
         withContext(Dispatchers.IO) {
             val fresh = fetch()
@@ -99,13 +104,14 @@ class UpdateChecker(
             null
         }
 
-    private fun cached(): UpdateInfo? =
+    fun cached(): UpdateInfo? =
         prefs.getString(KEY, null)?.let {
             runCatching { json.decodeFromString(UpdateInfo.serializer(), it) }.getOrNull()
         }
 
     private companion object {
         const val KEY = "latest"
+        const val KEY_DISMISSED = "dismissed"
     }
 }
 
@@ -238,7 +244,14 @@ class UpdateInstaller(
         }.getOrNull()
     }
 
+    fun inForeground(): Boolean {
+        val process = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(process)
+        return process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }
+
     fun abandonSessions() {
+        UpdateStatusBus.confirm = null
         val installer = context.packageManager.packageInstaller
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
     }
@@ -285,6 +298,18 @@ class UpdateInstaller(
 }
 
 object UpdateStatusBus {
+    @Volatile
+    var confirm: Intent? = null
+
+    @Volatile
+    var confirmShown = false
+
+    fun showConfirm(context: Context): Boolean {
+        val intent = confirm ?: return false
+        confirmShown = runCatching { context.startActivity(intent) }.isSuccess
+        return confirmShown
+    }
+
     private val _failures = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val failures: SharedFlow<String> = _failures
 
@@ -307,7 +332,9 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                         @Suppress("DEPRECATION")
                         intent.getParcelableExtra(Intent.EXTRA_INTENT)
                     }
-                confirm?.let { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                UpdateStatusBus.confirm = confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                UpdateStatusBus.confirmShown = false
+                if (UpdateInstaller(context).inForeground()) UpdateStatusBus.showConfirm(context)
             }
 
             PackageInstaller.STATUS_SUCCESS -> {
@@ -315,6 +342,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
             }
 
             else -> {
+                UpdateStatusBus.confirm = null
                 val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
                 UpdateStatusBus.fail(
                     when {
