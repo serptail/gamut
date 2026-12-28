@@ -1,5 +1,7 @@
 package com.gamut.onboarding
 
+import com.gamut.onboarding.importer.YouTubeAccountOption
+import com.gamut.onboarding.importer.SpotifyDataOptions
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -957,7 +959,7 @@ private fun YouTubeSheet(
         onImport = onImport,
         onClose = onClose,
         logo = { SourceMark(R.drawable.ic_ytmusic_mono, "YouTube Music", Modifier.weight(1f)) },
-        footer = { SetupLink("Sign in for liked songs and private playlists", onSignIn) },
+        options = { YouTubeAccountOption(onClick = onSignIn) },
     )
 }
 
@@ -985,9 +987,11 @@ private fun SpotifySheet(
         onImport = onImport,
         onClose = onClose,
         logo = { SourceMark(R.drawable.ic_spotify_mono, "Spotify", Modifier.weight(1f)) },
-        footer = {
-            SetupLink("Choose data files") { files.launch(arrayOf("*/*")) }
-            SetupLink("Where to find it") { links.openUri(SPOTIFY_DATA_URL) }
+        options = {
+            SpotifyDataOptions(
+                onChooseFiles = { files.launch(arrayOf("*/*")) },
+                onGetData = { links.openUri(SPOTIFY_DATA_URL) },
+            )
         },
     )
 }
@@ -1045,7 +1049,7 @@ private fun LinkSheet(
     onImport: () -> Unit,
     onClose: () -> Unit,
     logo: @Composable RowScope.() -> Unit,
-    footer: (@Composable RowScope.() -> Unit)? = null,
+    options: @Composable ColumnScope.() -> Unit = {},
 ) {
     val clipboard = LocalClipboardManager.current
     val base = LocalCoverPalette.current.base
@@ -1087,6 +1091,7 @@ private fun LinkSheet(
                         .clip(shape)
                         .background(base)
                         .border(1.dp, ink(0.10f), shape)
+                        .verticalScroll(rememberScrollState())
                         .padding(20.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1131,10 +1136,7 @@ private fun LinkSheet(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = count > 0,
                     )
-                    if (footer != null) {
-                        Spacer(Modifier.height(6.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { footer() }
-                    }
+                    options()
                 }
             }
         }
@@ -1365,20 +1367,6 @@ private fun Sheet(content: @Composable ColumnScope.() -> Unit) {
     AcrylicCard(Modifier.fillMaxWidth(), cornerRadius = 26.dp, material = AcrylicMaterials.Regular) {
         Column(Modifier.fillMaxWidth().padding(20.dp), content = content)
     }
-}
-
-@Composable
-private fun SetupLink(
-    label: String,
-    onClick: () -> Unit,
-) {
-    Text(
-        label,
-        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-        color = ink(0.75f),
-        maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).bounceClickable(onClick = onClick, focusShape = RoundedCornerShape(8.dp)).padding(vertical = 8.dp, horizontal = 4.dp),
-    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

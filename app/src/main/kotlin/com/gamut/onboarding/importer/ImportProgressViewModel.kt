@@ -1,5 +1,6 @@
 package com.gamut.onboarding.importer
 
+import com.gamut.onboarding.ytmusic.YtSession
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -32,6 +33,8 @@ class ImportProgressViewModel
         fun importSpotifyFiles(uris: List<Uri>) = importer.startFromFiles(uris)
 
         fun importYouTubeLinks(text: String) = importer.startFromYouTubeLinks(text)
+
+        fun importYouTubeAccount(session: YtSession) = importer.startFromYouTubeMusic(session)
 
         fun importAppleMusicLinks(text: String) = importer.startFromAppleMusicLinks(text)
 

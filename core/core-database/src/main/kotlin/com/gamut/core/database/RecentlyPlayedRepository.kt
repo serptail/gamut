@@ -13,7 +13,8 @@ class RecentlyPlayedRepository
         private val recent: RecentDao,
         private val tracks: TrackDao,
     ) {
-        fun observe(): Flow<List<Track>> = recent.observeTracks(MAX_SHOWN).map { rows -> rows.map { it.toDomain() } }
+        fun observe(): Flow<List<Track>> =
+            recent.observeTracks(MAX_KEPT).map { rows -> rows.map { it.toDomain() }.distinctSongs().take(MAX_SHOWN) }
 
         suspend fun record(track: Track) {
             tracks.insertIgnore(listOf(track.toEntity()))
@@ -25,6 +26,6 @@ class RecentlyPlayedRepository
 
         private companion object {
             const val MAX_SHOWN = 50
-            const val MAX_KEPT = 100
+            const val MAX_KEPT = 500
         }
     }

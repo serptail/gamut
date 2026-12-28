@@ -1,5 +1,6 @@
 package com.gamut.feature.search
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -199,6 +200,8 @@ fun SearchScreen(
     onAddToPlaylist: (Track, String) -> Unit = { _, _ -> },
     barHeight: Dp,
     focusSearchTick: Int = 0,
+    recentTracks: List<Track> = emptyList(),
+    backEnabled: Boolean = false,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val discover by viewModel.discover.collectAsStateWithLifecycle()
@@ -278,6 +281,16 @@ fun SearchScreen(
                     .filter { it.track != null }
                     .take(TRENDING_ROWS)
             }
+        val focusManager = LocalFocusManager.current
+        BackHandler(enabled = backEnabled && (!showingDiscover || fieldFocused)) {
+            keyboard?.hide()
+            focusManager.clearFocus()
+            submittedQuery = null
+            viewModel.updateQuery("")
+        }
+        LaunchedEffect(recentTracks.isEmpty()) {
+            if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+        }
         val showingRecents = showingDiscover && fieldFocused && (recentList.isNotEmpty() || trendingSearches.isNotEmpty())
         val suggestionRows =
             remember(state.query, recentList, remoteSuggestions, submitted) {
@@ -512,6 +525,9 @@ fun SearchScreen(
                                             stripHeight + 32.dp,
                                     ),
                             ) {
+                                if (recentTracks.isNotEmpty()) {
+                                    item(key = "recently-played") { RecentlyPlayedRow(recentTracks, onTrackSelected) }
+                                }
                                 discoverFeaturedItems(
                                     state = discover,
                                     onTrackClick = onTrackSelected,
@@ -631,6 +647,9 @@ fun SearchScreen(
                                     }
                                 }
                             } else if (showingDiscover) {
+                                if (recentTracks.isNotEmpty()) {
+                                    item(key = "recently-played") { RecentlyPlayedRow(recentTracks, onTrackSelected) }
+                                }
                                 discoverItems(
                                     state = discover,
                                     selectedTab = discoverTab,

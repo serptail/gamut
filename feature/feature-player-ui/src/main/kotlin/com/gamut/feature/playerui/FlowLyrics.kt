@@ -16,6 +16,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
@@ -24,11 +25,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -79,11 +83,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.bounceOnPress
 import com.gamut.core.designsystem.collectIsPulsedAsState
+import com.gamut.core.designsystem.focusRing
 import com.gamut.feature.playerui.components.fadingEdges
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlin.math.abs
-import com.gamut.core.designsystem.focusRing
 
 internal fun List<LyricsLine>.toFlowLines(isSynced: Boolean): List<FlowLine> {
     val mapped =
@@ -93,6 +97,15 @@ internal fun List<LyricsLine>.toFlowLines(isSynced: Boolean): List<FlowLine> {
                 text = line.text,
                 words = line.words.map { FlowWord(it.startMs, it.endMs, it.text, it.syllables) },
                 explicitEndMs = line.endMs,
+                original =
+                    line.original?.let { text ->
+                        FlowLine(
+                            timeMs = line.timestampMs,
+                            text = text,
+                            words = line.originalWords.map { FlowWord(it.startMs, it.endMs, it.text, it.syllables) },
+                            explicitEndMs = line.endMs,
+                        )
+                    },
             )
         }
     return if (isSynced) mapped.withInstrumentalBreaks() else mapped
@@ -492,11 +505,69 @@ internal fun FlowLyricsPanel(
                         glowAlpha = glow,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    line.original?.let {
+                        OriginalVoice(
+                            line = it,
+                            clock = clock,
+                            style = plainStyle.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+                            sung = sung || isActive && !it.isWordSynced,
+                            synced = isSynced,
+                            highlight = highlight,
+                            centered = centered,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = GLOW_ROOM),
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+@Composable
+internal fun OriginalVoice(
+    line: FlowLine,
+    clock: MutableLongState,
+    style: TextStyle,
+    sung: Boolean,
+    synced: Boolean,
+    highlight: Color,
+    centered: Boolean,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    val own =
+        flowVoiceStyle(style, line.text).let {
+            if (centered) it.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center) else it
+        }
+    if (synced && line.isWordSynced) {
+        val tail by animateFloatAsState(targetValue = if (sung) 1f else UNSUNG_ALPHA, label = "originalTail")
+        SweptFlowLine(
+            line = line,
+            clock = clock,
+            style = own,
+            dimAlpha = tail,
+            modifier = modifier.graphicsLayer { alpha = ORIGINAL_ALPHA },
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            rise = false,
+            color = highlight,
+            dimColor = Color.White,
+            centered = centered,
+        )
+    } else {
+        val lit by animateFloatAsState(targetValue = if (!synced || sung) 1f else UNSUNG_ALPHA, label = "originalLit")
+        Text(
+            text = line.text,
+            style = own,
+            color = Color.White.copy(alpha = lit * ORIGINAL_ALPHA),
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = modifier,
+        )
+    }
+}
+
+private const val ORIGINAL_ALPHA = 0.8f
 
 @Composable
 private fun FlowVoice(
@@ -628,6 +699,8 @@ internal fun FlowLyricStrip(
     highlight: Color = Color.White,
 ) {
     val clock = rememberFlowClock(trackKey, playhead, isPlaying)
+    val onVideo = LocalLyricsOnVideo.current
+    val restingAlpha = if (onVideo) 1f else 0.78f
     val index by remember(lines) { derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } } }
     val current = lines.getOrNull(index)
     val instrumental = current == null || current.isGap
@@ -671,34 +744,84 @@ internal fun FlowLyricStrip(
                             ?: (start + 4_000L)
                     val fade = ((end - start) * LYRIC_FADE_FRACTION).coerceIn(LYRIC_FADE_MIN_MS, LYRIC_FADE_MAX_MS)
                     val remaining = (end - clock.longValue).toFloat()
-                    alpha = 0.78f * (remaining / fade).coerceIn(0f, 1f)
+                    alpha = restingAlpha * (remaining / fade).coerceIn(0f, 1f)
+                }
+            val block =
+                if (onVideo && !itemInstrumental) {
+                    fading
+                        .wrapContentWidth()
+                        .width(IntrinsicSize.Max)
+                        .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                } else {
+                    fading.fillMaxWidth()
                 }
             if (item != null && !itemInstrumental && item.isWordSynced) {
-                SweptFlowLine(
-                    line = item,
-                    clock = clock,
-                    style =
-                        flowVoiceStyle(stripStyle, item.text).let {
-                            if (centered) it.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center) else it
-                        },
-                    dimAlpha = UNSUNG_ALPHA_STRIP,
-                    color = highlight,
-                    dimColor = Color.White,
-                    centered = centered,
-                    maxLines = maxLines,
-                    overflow = TextOverflow.Ellipsis,
-                    rise = false,
-                    modifier = fading,
-                )
+                val original = item.original
+                Column(block) {
+                    SweptFlowLine(
+                        line = item,
+                        clock = clock,
+                        style =
+                            flowVoiceStyle(stripStyle, item.text).let {
+                                if (centered) it.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center) else it
+                            },
+                        dimAlpha = UNSUNG_ALPHA_STRIP,
+                        color = highlight,
+                        dimColor = Color.White,
+                        centered = centered,
+                        maxLines = if (original != null) 1 else maxLines,
+                        overflow = TextOverflow.Ellipsis,
+                        rise = false,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    original?.let {
+                        OriginalVoice(
+                            line = it,
+                            clock = clock,
+                            style = stripStyle.copy(fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium),
+                            sung = !it.isWordSynced,
+                            synced = true,
+                            highlight = highlight,
+                            centered = centered,
+                            maxLines = 1,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             } else {
-                Text(
-                    text = if (itemInstrumental) "\u266A" else item?.text.orEmpty(),
-                    style = if (centered) stripStyle.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center) else stripStyle,
-                    color = Color.White.copy(alpha = if (itemInstrumental) 0.5f else 1f),
-                    maxLines = maxLines,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = fading,
-                )
+                val original = item?.original.takeUnless { itemInstrumental }
+                Column(block) {
+                    Text(
+                        text = if (itemInstrumental) "\u266A" else item?.text.orEmpty(),
+                        style = if (centered) stripStyle.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center) else stripStyle,
+                        color = Color.White.copy(alpha = if (itemInstrumental) 0.5f else 1f),
+                        maxLines = if (original != null) 1 else maxLines,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    original?.let {
+                        Text(
+                            text = it.text,
+                            style =
+                                stripStyle.copy(
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign =
+                                        if (centered) {
+                                            androidx.compose.ui.text.style.TextAlign.Center
+                                        } else {
+                                            androidx.compose.ui.text.style.TextAlign.Start
+                                        },
+                                ),
+                            color = Color.White.copy(alpha = 0.7f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
         }
     }

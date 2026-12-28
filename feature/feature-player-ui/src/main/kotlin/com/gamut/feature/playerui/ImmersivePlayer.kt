@@ -411,6 +411,7 @@ internal fun ImmersivePlayerLayer(
                             onMore = onMore,
                             onClose = { onLyricsOpenChange(false) },
                             modifier = Modifier.padding(horizontal = edge),
+                            highlight = highlight,
                         )
                     } else {
                         Column(
@@ -710,6 +711,7 @@ private fun ImmersiveLyricsControls(
     onMore: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    highlight: Color = Color.White,
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
@@ -731,6 +733,7 @@ private fun ImmersiveLyricsControls(
                 waveform = waveform,
             )
             Spacer(Modifier.width(10.dp))
+            TranslateButton(glow = highlight)
             LyricsHeaderButton(TablerIcons.Dots, "More", onMore)
             Spacer(Modifier.width(4.dp))
             LyricsHeaderButton(TablerIcons.Close, "Close lyrics", onClose)
@@ -798,27 +801,53 @@ private fun ImmersiveLyricLine(
                 ) { (_, item) ->
                     val itemText = item?.text?.trim().orEmpty()
                     if (item != null && item.isWordSynced && itemText.isNotEmpty()) {
-                        SweptFlowLine(
-                            line = item,
-                            clock = clock,
-                            style = flowVoiceStyle(style, item.text),
-                            dimAlpha = UNSUNG_ALPHA_STRIP,
-                            color = highlight,
-                            dimColor = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            rise = false,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        val original = item.original
+                        Column(Modifier.fillMaxWidth()) {
+                            SweptFlowLine(
+                                line = item,
+                                clock = clock,
+                                style = flowVoiceStyle(style, item.text),
+                                dimAlpha = UNSUNG_ALPHA_STRIP,
+                                color = highlight,
+                                dimColor = Color.White,
+                                maxLines = if (original != null) 1 else 2,
+                                overflow = TextOverflow.Ellipsis,
+                                rise = false,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            original?.let {
+                                OriginalVoice(
+                                    line = it,
+                                    clock = clock,
+                                    style = style.copy(fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium),
+                                    sung = !it.isWordSynced,
+                                    synced = true,
+                                    highlight = highlight,
+                                    centered = false,
+                                    maxLines = 1,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
                     } else {
-                        Text(
-                            text = itemText,
-                            style = style,
-                            color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(
+                                text = itemText,
+                                style = style,
+                                color = Color.White,
+                                maxLines = if (item?.original != null) 1 else 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            item?.original?.let {
+                                Text(
+                                    text = it.text,
+                                    style = style.copy(fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium),
+                                    color = Color.White.copy(alpha = 0.75f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
             }

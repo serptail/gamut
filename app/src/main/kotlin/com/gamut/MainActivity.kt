@@ -1,5 +1,7 @@
 package com.gamut
 
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -151,6 +153,7 @@ import com.gamut.feature.library.localUri
 import com.gamut.feature.library.playlistIdsContaining
 import com.gamut.feature.library.withoutMissingLocal
 import com.gamut.feature.playerui.ConnectSheet
+import com.gamut.feature.playerui.LyricsPrefetch
 import com.gamut.feature.playerui.PlayerScreen
 import com.gamut.feature.playerui.PlaylistPickerItem
 import com.gamut.feature.playerui.TrackActionsSheet
@@ -617,6 +620,7 @@ private fun GamutApp(
     }
     val isPlayingNow by remember { derivedStateOf { playback is PlaybackState.Playing } }
     LaunchedEffect(loadedTrack?.isrc) { loadedTrack?.let { selectedTrack = it } }
+    LyricsPrefetch(player)
 
     val shazamVm = hiltViewModel<ShazamViewModel>()
     val shazamState by shazamVm.state.collectAsStateWithLifecycle()
@@ -1555,6 +1559,7 @@ private fun HomeTabs(
     var youTubeSheetOpen by rememberSaveable { mutableStateOf(false) }
     var appleMusicSheetOpen by rememberSaveable { mutableStateOf(false) }
     var deezerSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var youTubeLoginOpen by rememberSaveable { mutableStateOf(false) }
     val tracksByPlaylist by libraryVm.tracksByPlaylist.collectAsStateWithLifecycle()
     val playlistOptions =
         remember(libraryPlaylists, playlistInfo, tracksByPlaylist) {
@@ -1601,6 +1606,8 @@ private fun HomeTabs(
         }
     }
     BackHandler(enabled = active && tab == 1) { goTo(0) }
+    val historyVm = hiltViewModel<RecentlyPlayedViewModel>()
+    val recentTracks by historyVm.tracks.collectAsStateWithLifecycle()
     if (active) TransparentStatusBar(darkIcons = palette.isLight)
 
     Box(
@@ -1642,6 +1649,8 @@ private fun HomeTabs(
                 TabLayer(page = 0, position = { position.value }, active = shownTab == 0) {
                     SearchScreen(
                         viewModel = searchVm,
+                        recentTracks = recentTracks,
+                        backEnabled = active && tab == 0,
                         resolvingIsrc = resolvingIsrc,
                         onTrackSelected = onTrackSelected,
                         onArtistSelected = onArtistSelected,
@@ -1756,8 +1765,26 @@ private fun HomeTabs(
                 importVm.importYouTubeLinks(it)
                 youTubeSheetOpen = false
             },
+            onSignIn = {
+                youTubeSheetOpen = false
+                youTubeLoginOpen = true
+            },
             onDismiss = { youTubeSheetOpen = false },
         )
+        if (youTubeLoginOpen) {
+            Dialog(
+                onDismissRequest = { youTubeLoginOpen = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+            ) {
+                com.gamut.onboarding.ytmusic.YtMusicLoginScreen(
+                    onCaptured = { session ->
+                        youTubeLoginOpen = false
+                        importVm.importYouTubeAccount(session)
+                    },
+                    onClose = { youTubeLoginOpen = false },
+                )
+            }
+        }
         AppleMusicImportSheet(
             visible = appleMusicSheetOpen,
             busy = importRunning,

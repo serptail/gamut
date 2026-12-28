@@ -1,6 +1,7 @@
 package com.gamut.feature.search
 
 import com.gamut.core.database.RecentDao
+import com.gamut.core.database.distinctSongs
 import com.gamut.core.database.toDomain
 import com.gamut.core.model.Track
 import com.gamut.core.model.TrackSource
@@ -187,7 +188,9 @@ class RecommendationEngine
             val tracks =
                 attempt { recents.observeTracks(RECENT_SCAN).first().map { it.toDomain() } }
                     .orEmpty()
-                    .distinctBy { it.isrc }
+                    .distinctSongs()
+                    .drop(RECENT_SHOWN)
+                    .shuffled(Random(LocalDate.now().toEpochDay()))
                     .take(RECENT_COUNT)
             if (tracks.size < 3) return null
             return FeedSection(
@@ -196,7 +199,7 @@ class RecommendationEngine
                 slot = FeedSlot.TOP,
                 order = -5,
                 title = "Jump back in",
-                subtitle = "Pick up where you left off",
+                subtitle = "From further back in your history",
                 items =
                     tracks.map {
                         DiscoverItem(
@@ -606,7 +609,7 @@ class RecommendationEngine
             private const val SEED_COUNT = 3
             private const val GRAPH_SEEDS = 4
             private const val CAROUSEL_COUNT = 16
-            private const val RECENT_SCAN = 40
+            private const val RECENT_SCAN = 500
             private const val RECENT_COUNT = 24
             private const val QUEUE_SIZE = 50
             private const val RECENT_RELEASE_DAYS = 180L

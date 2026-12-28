@@ -298,6 +298,7 @@ internal fun StyledPlayerLayer(
                 Crossfade(targetState = lyricsOpen, animationSpec = tween(300), label = "styledTopBar") { open ->
                     if (open) {
                         LyricsHeader(
+                            highlight = highlight,
                             artUrl = blurArt,
                             title = track?.title.orEmpty(),
                             artist = track?.artist.orEmpty(),
@@ -579,6 +580,7 @@ private fun LyricsHeader(
     onClose: () -> Unit,
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
+    highlight: Color = Color.White,
 ) {
     Row(modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) {
         DepthIcon(TablerIcons.ChevronDown, "Close lyrics", Modifier.bounceTap(onClick = onClose).padding(8.dp))
@@ -612,6 +614,7 @@ private fun LyricsHeader(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        TranslateButton(glow = highlight)
         DepthIcon(TablerIcons.MoreVertical, "More", Modifier.bounceTap(onClick = onMore).padding(8.dp))
     }
 }

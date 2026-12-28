@@ -64,7 +64,13 @@ import com.gamut.feature.playerui.components.PlayerSpinner
 import com.gamut.feature.playerui.components.fadeOutBetween
 import com.gamut.feature.playerui.components.fadingEdges
 import com.gamut.feature.playerui.components.tapTarget
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -116,6 +122,8 @@ data class LyricsLine(
     val endMs: Long = timestampMs,
     val words: List<LyricsWord> = emptyList(),
     val exact: Boolean = false,
+    val original: String? = null,
+    val originalWords: List<LyricsWord> = emptyList(),
 )
 
 internal class FetchedLyrics(
@@ -158,9 +166,25 @@ object LyricsRepository {
 
     fun cached(track: Track): LyricsState.Loaded? = cache[cacheKey(track)]
 
+    private val fetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val inFlight = ConcurrentHashMap<String, Deferred<LyricsState>>()
+
     suspend fun fetchLyrics(
         track: Track,
         durationMs: Long = track.durationMs,
+    ): LyricsState {
+        val id = "${cacheKey(track)}@${durationMs / 1000}"
+        val lookup =
+            inFlight.computeIfAbsent(id) {
+                fetchScope.async(start = CoroutineStart.LAZY) { fetch(track, durationMs) }
+            }
+        lookup.invokeOnCompletion { inFlight.remove(id, lookup) }
+        return lookup.await()
+    }
+
+    private suspend fun fetch(
+        track: Track,
+        durationMs: Long,
     ): LyricsState {
         val key = cacheKey(track)
         val seconds = (durationMs / 1000).toInt()

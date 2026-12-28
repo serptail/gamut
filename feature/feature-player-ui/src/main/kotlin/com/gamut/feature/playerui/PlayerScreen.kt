@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -146,9 +148,11 @@ import com.gamut.feature.playerui.components.tapTarget
 import com.gamut.feature.playerui.components.volumeHudAnchor
 import com.gamut.feature.playerui.components.volumeHudHeaderAnchor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 private val FavoriteColor = Color(0xFFFF4D6D)
 private const val PrefsName = "player_ui"
@@ -230,10 +234,7 @@ fun PlayerScreen(
 
     val streamDuration by player.streamDurationMs.collectAsStateWithLifecycle()
     val catalogDuration = track?.durationMs ?: 0L
-    val streamPlausible =
-        streamDuration > 0L &&
-            (catalogDuration <= 0L || streamDuration in (catalogDuration / 2)..(catalogDuration * 2))
-    val effectiveDurationMs = if (streamPlausible) streamDuration else catalogDuration
+    val effectiveDurationMs = effectiveDuration(catalogDuration, streamDuration)
     val duration = effectiveDurationMs.coerceAtLeast(1L)
     val shuffleOn by player.shuffleEnabled.collectAsStateWithLifecycle()
     val repeatMode by player.repeatMode.collectAsStateWithLifecycle()
@@ -422,7 +423,7 @@ fun PlayerScreen(
     }
     val waveform = rememberWaveform(track.takeIf { active })
     val waveformDone = waveform.isNotEmpty() && waveform.indexOfLast { it > 0f } >= waveform.size * 9 / 10
-    val shownLyrics =
+    val alignedLyrics =
         remember(lyricsState, waveformDone, effectiveDurationMs) {
             val s = lyricsState
             if (s is LyricsState.Loaded && s.isSynced && waveformDone) {
@@ -431,6 +432,8 @@ fun PlayerScreen(
                 s
             }
         }
+
+    val shownLyrics = rememberTranslatedLyrics(alignedLyrics)
 
     val artistTap =
         rememberArtistTap(track?.artist.orEmpty(), track?.album) { name ->
@@ -496,7 +499,11 @@ fun PlayerScreen(
     val meshSeamLift = animateFloatAsState(if (lyricsPanelOpen) 0f else 1f, tween(400), label = "mesh-seam-lift")
 
     val videoLoading = videoOn && (videoSource.resolving.value || (heroStream != null && !videoShown))
-    CompositionLocalProvider(LocalCoverPalette provides CoverPalette.Neutral, LocalVideoLoading provides videoLoading) {
+    CompositionLocalProvider(
+        LocalCoverPalette provides CoverPalette.Neutral,
+        LocalVideoLoading provides videoLoading,
+        LocalLyricsOnVideo provides fullVideo,
+    ) {
         AcrylicHost(
             Modifier
                 .fillMaxSize()
@@ -543,7 +550,7 @@ fun PlayerScreen(
                 val hideLyricsCard = videoMode && !boxedVideo && !isWideLayout()
                 if (lyricsOn && !hideLyricsCard) {
                     LyricsPreviewCard(
-                        lyricsState = lyricsState,
+                        lyricsState = alignedLyrics,
                         activeIndex = activeIndex,
                         tint = tint,
                         onShowLyrics = { lyricsPanelOpen = true },
@@ -705,7 +712,7 @@ fun PlayerScreen(
 
                 val seekStep = if (duration > 0) (10_000f / duration).coerceIn(0.005f, 0.1f) else 0.04f
 
-                val playerContent: @Composable (Dp) -> Unit = { coverMax ->
+                val playerContent: @Composable ColumnScope.(Dp) -> Unit = { coverMax ->
                     if (videoMode || meshStyle) {
                         if (videoMode) {
                             if (wide) {
@@ -715,6 +722,7 @@ fun PlayerScreen(
                             }
                         } else {
                             Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.weight(0.2f))
                             Box(Modifier.fillMaxWidth().volumeHudAnchor(volumeHud), contentAlignment = Alignment.Center) {
                                 MeshSleeve(
                                     url = rawArt,
@@ -729,6 +737,7 @@ fun PlayerScreen(
                                 )
                             }
                             Spacer(Modifier.height(28.dp))
+                            Spacer(Modifier.weight(0.5f))
                         }
                         trackHeader()
                         Spacer(Modifier.height(6.dp))
@@ -744,6 +753,7 @@ fun PlayerScreen(
                             highlight = lyricHighlight,
                         )
                         Spacer(Modifier.height(6.dp))
+                        if (!videoMode) Spacer(Modifier.weight(0.8f))
                         MeshScrubber(
                             progress = progressProvider,
                             onScrub = { scrubFraction = it },
@@ -762,11 +772,13 @@ fun PlayerScreen(
                             playModifier = Modifier.focusRequester(coverFocus),
                         )
                         Spacer(Modifier.height(4.dp))
+                        if (!videoMode) Spacer(Modifier.weight(0.5f))
                         controlsGrid()
                     } else {
                         Spacer(Modifier.height(10.dp))
                         trackHeader()
                         Spacer(Modifier.height(36.dp))
+                        Spacer(Modifier.weight(0.7f))
 
                         Row(
                             Modifier
@@ -813,6 +825,7 @@ fun PlayerScreen(
 
                         Spacer(Modifier.height(10.dp))
                         TimeRow(positionProvider, effectiveDurationMs)
+                        Spacer(Modifier.weight(0.5f))
 
                         LyricStripBlock(
                             lyricsOn = lyricsOn,
@@ -828,6 +841,7 @@ fun PlayerScreen(
                         )
 
                         Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.weight(0.8f))
                         controlsGrid()
                     }
                 }
@@ -1107,11 +1121,13 @@ fun PlayerScreen(
                                         Modifier.fillMaxWidth().heightIn(min = viewport * videoReveal),
                                         verticalArrangement = Arrangement.Bottom,
                                     ) {
-                                        Column(
-                                            Modifier
-                                                .padding(bottom = (navInset + 12.dp) * videoReveal)
-                                                .shrunk(1f - (1f - VideoUiScale) * videoReveal),
-                                        ) {
+                                        val firstScreen =
+                                            if (videoMode) {
+                                                Modifier.padding(bottom = (navInset + 12.dp) * videoReveal)
+                                            } else {
+                                                Modifier.heightIn(min = viewport).padding(bottom = navInset + 12.dp)
+                                            }
+                                        Column(firstScreen.shrunk(1f - (1f - VideoUiScale) * videoReveal)) {
                                             playerContent(Dp.Infinity)
                                         }
                                     }
@@ -1154,6 +1170,21 @@ fun PlayerScreen(
                             hud = videoHud,
                             seek = doubleTapSeek,
                             onSeekBy = coverDoubleTap,
+                            lyric = {
+                                CompositionLocalProvider(LocalLyricsOnVideo provides true) {
+                                    LyricStripBlock(
+                                        lyricsOn = lyricsOn,
+                                        lyricsState = shownLyrics,
+                                        flowLines = flowLines,
+                                        trackKey = stripKey,
+                                        playhead = playhead,
+                                        isPlaying = clock.live,
+                                        durationMs = effectiveDurationMs,
+                                        onOpen = {},
+                                        highlight = lyricHighlight,
+                                    )
+                                }
+                            },
                         )
                     }
                 }
@@ -1166,7 +1197,21 @@ fun PlayerScreen(
                         seek = doubleTapSeek,
                         onSeekBy = coverDoubleTap,
                         onTap = { immersive = false },
-                    )
+                    ) {
+                        FoldedVideoCaption(title = track?.title.orEmpty(), artist = track?.artist.orEmpty()) {
+                            LyricStripBlock(
+                                lyricsOn = lyricsOn,
+                                lyricsState = shownLyrics,
+                                flowLines = flowLines,
+                                trackKey = stripKey,
+                                playhead = playhead,
+                                isPlaying = clock.live,
+                                durationMs = effectiveDurationMs,
+                                onOpen = { immersive = false },
+                                highlight = lyricHighlight,
+                            )
+                        }
+                    }
                 }
 
                 VolumeHudOverlay(volumeHud, preview = tutorialVolume)
@@ -1222,8 +1267,27 @@ fun PlayerScreen(
         }
     }
 
+    if (LyricsTranslation.pickerOpen) TranslationLanguageSheet()
+
     if (showMore) {
         PlayerOptionsSheet(
+            translation =
+                when {
+                    !lyricsOn -> "Turn on Lyrics first"
+                    shownLyrics is LyricsState.Loading -> "Looking for lyrics\u2026"
+                    shownLyrics !is LyricsState.Loaded -> "No lyrics for this song"
+                    LyricsTranslation.enabled -> LyricsTranslation.languageName()
+                    else -> "Off"
+                },
+            onTranslate =
+                if (lyricsOn && shownLyrics is LyricsState.Loaded) {
+                    {
+                        showMore = false
+                        LyricsTranslation.pickerOpen = true
+                    }
+                } else {
+                    null
+                },
             isFavorite = track?.isrc?.let { it in favoriteIsrcs } == true,
             lyricsOn = lyricsOn,
             eqActive = eqState.enabled,
@@ -1780,3 +1844,31 @@ private fun Modifier.videoFoldTaps(
             }
         }
     }
+
+private fun effectiveDuration(
+    catalogMs: Long,
+    streamMs: Long,
+): Long {
+    val plausible = streamMs > 0L && (catalogMs <= 0L || streamMs in (catalogMs / 2)..(catalogMs * 2))
+    return if (plausible) streamMs else catalogMs
+}
+
+@Composable
+fun LyricsPrefetch(player: MusicPlayer) {
+    val context = LocalContext.current.applicationContext
+    LaunchedEffect(player) {
+        val prefs = context.getSharedPreferences(PrefsName, Context.MODE_PRIVATE)
+        combine(player.playbackState, player.streamDurationMs) { state, streamMs ->
+            val track = (state as? PlaybackState.Playing)?.track ?: (state as? PlaybackState.Paused)?.track
+            track?.let { it to effectiveDuration(it.durationMs, streamMs) }
+        }.distinctUntilChanged()
+            .collectLatest { playing ->
+                val (track, durationMs) = playing ?: return@collectLatest
+                if (!prefs.getBoolean(PrefLyricsOn, true) || SoundCheck.isSample(track)) return@collectLatest
+                delay(PrefetchSettleMs)
+                LyricsRepository.fetchLyrics(track, durationMs)
+            }
+    }
+}
+
+private const val PrefetchSettleMs = 1_000L

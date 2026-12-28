@@ -280,7 +280,7 @@ internal fun FullLyricsPanel(
                     "Close lyrics",
                     Modifier.align(Alignment.CenterStart).tapTarget(onClose).padding(12.dp),
                 )
-                Column(Modifier.align(Alignment.Center).padding(horizontal = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.align(Alignment.Center).padding(horizontal = 96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         title,
                         color = Color.White,
@@ -296,11 +296,10 @@ internal fun FullLyricsPanel(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                DepthIcon(
-                    TablerIcons.MoreVertical,
-                    "More",
-                    Modifier.align(Alignment.CenterEnd).tapTarget(onMore).padding(12.dp),
-                )
+                Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
+                    if (lyricsState is LyricsState.Loaded) TranslateButton()
+                    DepthIcon(TablerIcons.MoreVertical, "More", Modifier.tapTarget(onMore).padding(12.dp))
+                }
             }
 
             if (lyricsState is LyricsState.Loaded && !lyricsState.isSynced) {

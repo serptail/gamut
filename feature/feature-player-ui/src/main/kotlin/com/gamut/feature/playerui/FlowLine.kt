@@ -34,6 +34,7 @@ internal data class FlowLine(
     val text: String,
     val words: List<FlowWord> = emptyList(),
     val explicitEndMs: Long? = null,
+    val original: FlowLine? = null,
 ) {
     val isGap: Boolean get() = text.isEmpty()
 

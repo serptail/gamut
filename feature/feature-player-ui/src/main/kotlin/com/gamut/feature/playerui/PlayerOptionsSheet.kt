@@ -46,6 +46,8 @@ internal fun PlayerOptionsSheet(
     onSleepTimer: () -> Unit,
     onStats: () -> Unit,
     onDismiss: () -> Unit,
+    translation: String,
+    onTranslate: (() -> Unit)?,
     videoSupported: Boolean = false,
     videoOn: Boolean = false,
     onToggleVideo: () -> Unit = {},
@@ -91,6 +93,14 @@ internal fun PlayerOptionsSheet(
             }
         }, end = {
             SheetCard {
+                SheetActionRow(
+                    TablerIcons.Language,
+                    "Translate lyrics",
+                    { onTranslate?.invoke() },
+                    subtitle = translation,
+                    enabled = onTranslate != null,
+                )
+                SheetCardDivider()
                 SheetActionRow(TablerIcons.Share, "Share", onShare)
                 SheetCardDivider()
                 if (onCast != null) {

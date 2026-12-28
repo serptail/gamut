@@ -1,12 +1,12 @@
 package com.gamut.onboarding.importer
 
+import androidx.compose.foundation.layout.ColumnScope
 import com.gamut.core.designsystem.SheetPrimaryButton
 import com.gamut.core.designsystem.TablerIcons
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,9 +81,12 @@ fun SpotifyImportSheet(
         countLinks = { SpotifyLinks.parse(it).size + SpotifyLinks.shortLinks(it).size },
         onImport = onImportLinks,
         onDismiss = onDismiss,
-        footer = {
-            TextLink("Choose data files") { files.launch(arrayOf("*/*")) }
-            TextLink("Where to find it") { uriHandler.openUri(SPOTIFY_DATA_URL) }
+        options = {
+            SpotifyDataOptions(
+                onChooseFiles = { files.launch(arrayOf("*/*")) },
+                onGetData = { uriHandler.openUri(SPOTIFY_DATA_URL) },
+                enabled = !busy,
+            )
         },
     )
 }
@@ -93,6 +96,7 @@ fun YouTubeMusicImportSheet(
     visible: Boolean,
     busy: Boolean,
     onImportLinks: (String) -> Unit,
+    onSignIn: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     LinkImportSheet(
@@ -104,6 +108,7 @@ fun YouTubeMusicImportSheet(
         countLinks = { YtMusicLinks.parse(it).size },
         onImport = onImportLinks,
         onDismiss = onDismiss,
+        options = { YouTubeAccountOption(onClick = onSignIn, enabled = !busy) },
     )
 }
 
@@ -177,7 +182,7 @@ private fun LinkImportSheet(
     countLinks: (String) -> Int,
     onImport: (String) -> Unit,
     onDismiss: () -> Unit,
-    footer: @Composable RowScope.() -> Unit = {},
+    options: @Composable ColumnScope.() -> Unit = {},
 ) {
     if (!visible) return
     val clipboard = LocalClipboardManager.current
@@ -238,8 +243,7 @@ private fun LinkImportSheet(
                 icon = TablerIcons.PackageImport,
                 enabled = ready,
             )
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally)) { footer() }
+            options()
         }
     }
 }
@@ -308,19 +312,5 @@ private fun Pill(
                 .background(ink(0.12f))
                 .bounceClickable(onClick = onClick, focusShape = CircleShape)
                 .padding(horizontal = 18.dp, vertical = 9.dp),
-    )
-}
-
-@Composable
-private fun TextLink(
-    label: String,
-    onClick: () -> Unit,
-) {
-    Text(
-        label,
-        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-        color = ink(0.75f),
-        maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).bounceClickable(onClick = onClick, focusShape = RoundedCornerShape(8.dp)).padding(vertical = 8.dp, horizontal = 4.dp),
     )
 }

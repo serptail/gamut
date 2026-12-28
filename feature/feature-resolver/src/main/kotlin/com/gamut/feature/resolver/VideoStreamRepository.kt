@@ -45,6 +45,8 @@ class VideoStreamRepository
             innerTubeX.warmUp()
         }
 
+        private val stillImages: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
         private data class Cached(
             val stream: VideoStream?,
             val expiresAtMs: Long,
@@ -66,6 +68,7 @@ class VideoStreamRepository
                     refused.getOrPut(cachedStream.videoId) { ConcurrentHashMap.newKeySet<String>() }.add(failedProfile)
                     innerTubeX.onVideoRefused()
                 }
+                val startedAt = now()
                 val result =
                     try {
                         withTimeoutOrNull(RESOLVE_TIMEOUT_MS) {
@@ -77,6 +80,7 @@ class VideoStreamRepository
                         Log.w(TAG, "resolve failed for ${track.artist} - ${track.title}: ${e.message}")
                         null
                     }
+                Log.d(TAG, "lookup took ${now() - startedAt}ms for ${track.artist} - ${track.title}")
                 if (result == null) Log.w(TAG, "no video for ${track.artist} - ${track.title}")
                 val ttl = if (result != null) (result.expiresAtMs - now()).coerceAtLeast(60_000L) else NEGATIVE_TTL_MS
                 cache[key] = Cached(result, now() + ttl)
@@ -89,13 +93,24 @@ class VideoStreamRepository
             reuseVideoId: String?,
             safe: Boolean,
         ): VideoStream? {
-            val ids = if (reuseVideoId != null) listOf(reuseVideoId) else candidateIds(track)
-            Log.d(TAG, "trying ${ids.size} video id(s) for ${track.artist} - ${track.title}: $ids")
-            for (videoId in ids.take(MAX_ATTEMPTS)) {
-                val stream = viaInnerTubeX(videoId, safe) ?: viaNewPipe(videoId, safe)
-                if (stream != null) return stream
+            if (reuseVideoId != null) return streamFor(reuseVideoId, safe)
+            val known = track.youtubeVideoId?.takeIf(::isValidYoutubeVideoId)
+            if (known != null) streamFor(known, safe)?.let { return it }
+            val others = candidateIds(track).filter { it != known }.take(if (known != null) MAX_ATTEMPTS - 1 else MAX_ATTEMPTS)
+            Log.d(TAG, "trying ${others.size} searched video id(s) for ${track.artist} - ${track.title}: $others")
+            for (videoId in others) {
+                streamFor(videoId, safe)?.let { return it }
             }
             return null
+        }
+
+        private suspend fun streamFor(
+            videoId: String,
+            safe: Boolean,
+        ): VideoStream? {
+            if (videoId in stillImages) return null
+            viaInnerTubeX(videoId, safe)?.let { return it }
+            return if (videoId in stillImages) null else viaNewPipe(videoId, safe)
         }
 
         private suspend fun viaInnerTubeX(
@@ -115,6 +130,7 @@ class VideoStreamRepository
             val aspect = if (video.height > 0) video.width.toFloat() / video.height else 0f
             if (aspect < MIN_VIDEO_ASPECT) {
                 Log.w(TAG, "$videoId: InnerTubeX ${video.width}x${video.height} is a still image, skipping")
+                if (aspect > 0f) stillImages.add(videoId)
                 return null
             }
             val option = VideoOption(video.url, video.width, video.height, 0, video.codecs, 0)
@@ -177,7 +193,6 @@ class VideoStreamRepository
 
         private suspend fun candidateIds(track: Track): List<String> {
             val ids = LinkedHashSet<String>()
-            track.youtubeVideoId?.takeIf(::isValidYoutubeVideoId)?.let { ids += it }
             val candidates = LinkedHashMap<String, YoutubeCandidate>()
             val query = "${track.artist} ${track.title}"
             val found =

@@ -38,6 +38,7 @@ object TablerIcons {
     val MagicWand: ImageVector by lazy { icon("MagicWand", "M6 21l15 -15l-3 -3l-15 15l3 3", "M15 6l3 3", "M9 3a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2", "M19 13a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2") }
     val MoreVertical: ImageVector by lazy { icon("MoreVertical", "M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M11 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M11 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0") }
     val ChevronDown: ImageVector by lazy { icon("ChevronDown", "M6 9l6 6l6 -6") }
+    val Language: ImageVector by lazy { icon("Language", "M4 5h7", "M9 3v2c0 4.418 -2.239 8 -5 8", "M5 9c0 2.144 2.952 3.908 6.7 4", "M12 20l4 -9l4 9", "M19.1 18h-6.2") }
     val Close: ImageVector by lazy { icon("Close", "M18 6l-12 12", "M6 6l12 12") }
     val Check: ImageVector by lazy { icon("Check", "M5 12l5 5l10 -10") }
     val Info: ImageVector by lazy { icon("Info", "M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M12 9h.01", "M11 12h1v4h1") }

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -57,6 +58,7 @@ import com.adamglin.phosphoricons.regular.Sparkle
 import com.adamglin.phosphoricons.regular.Speedometer
 import com.adamglin.phosphoricons.regular.SquaresFour
 import com.adamglin.phosphoricons.regular.Stack
+import com.adamglin.phosphoricons.regular.Translate
 import com.adamglin.phosphoricons.regular.User
 import com.adamglin.phosphoricons.regular.Waves
 import com.gamut.core.designsystem.AcrylicHost
@@ -79,6 +81,7 @@ import com.gamut.core.designsystem.acrylicSource
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.network.MotionCoverPreferences
+import com.gamut.feature.playerui.TranslationDisplay
 import com.gamut.feature.search.ArtistPhotoPreferences
 import com.gamut.feature.search.CoverArtPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -368,6 +371,16 @@ fun AppearanceScreen(
                 checked = s.playerGestures,
                 onChange = { v -> vm.update { it.copy(playerGestures = v) } },
                 subtitle = "Swipe for volume and double-tap to skip 5 seconds on the player",
+            )
+            GroupedDivider()
+            val context = LocalContext.current
+            remember { TranslationDisplay.load(context.applicationContext) }
+            GroupedSwitchRow(
+                "Hide original when translated",
+                icons.Translate,
+                checked = TranslationDisplay.hideOriginal,
+                onChange = { TranslationDisplay.setHideOriginal(context.applicationContext, it) },
+                subtitle = "Show only the translated lyrics",
             )
         }
 

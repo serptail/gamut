@@ -184,6 +184,7 @@ internal fun BoxScope.BoxedVideoControls(
     hud: VolumeHud,
     seek: DoubleTapSeek,
     onSeekBy: (direction: Int) -> Unit,
+    lyric: @Composable () -> Unit = {},
 ) {
     var shown by remember { mutableStateOf(true) }
     var touches by remember { mutableIntStateOf(0) }
@@ -327,7 +328,15 @@ internal fun BoxScope.BoxedVideoControls(
                 }
             }
         }
-        if (expanded) VideoGestureFeedback(hud, seek)
+        if (expanded) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(0.7f)
+                    .padding(bottom = 16.dp + 80.dp * visibility),
+            ) { lyric() }
+            VideoGestureFeedback(hud, seek)
+        }
     }
 }
 
