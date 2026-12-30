@@ -1,0 +1,52 @@
+name: fdroid-apk
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag, e.g. v2.1.0"
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TAG: ${{ inputs.tag }}
+      SRC: /home/vagrant/build/io.github.serptail.gamut
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Check out the tag at the path F-Droid builds in
+        run: |
+          sudo mkdir -p "$SRC"
+          sudo chown -R "$USER" /home/vagrant
+          git clone --depth 1 --branch "$TAG" "https://github.com/$GITHUB_REPOSITORY.git" "$SRC"
+
+      - name: Build the signed foss APK
+        env:
+          KEYSTORE_B64: ${{ secrets.GAMUT_KEYSTORE_BASE64 }}
+          GAMUT_KEYSTORE_PASSWORD: ${{ secrets.GAMUT_KEYSTORE_PASSWORD }}
+          GAMUT_KEY_ALIAS: ${{ secrets.GAMUT_KEY_ALIAS }}
+          GAMUT_KEY_PASSWORD: ${{ secrets.GAMUT_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/gamut.keystore"
+          export GAMUT_KEYSTORE_FILE="$RUNNER_TEMP/gamut.keystore"
+          cd "$SRC"
+          chmod +x gradlew
+          ./gradlew :app:assembleFossRelease --no-daemon --no-build-cache
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="gamut-foss-${TAG#v}.apk"
+          cp "$SRC/app/build/outputs/apk/foss/release/app-foss-release.apk" "$apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner" verify --print-certs "$apk"
+          gh release upload "$TAG" "$apk" --repo "$GITHUB_REPOSITORY"
