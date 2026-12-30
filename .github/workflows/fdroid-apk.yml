@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag, e.g. v2.1.0"
+        description: "Existing release tag"
         type: string
         required: true
 
@@ -49,4 +49,4 @@ jobs:
           apk="gamut-foss-${TAG#v}.apk"
           cp "$SRC/app/build/outputs/apk/foss/release/app-foss-release.apk" "$apk"
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner" verify --print-certs "$apk"
-          gh release upload "$TAG" "$apk" --repo "$GITHUB_REPOSITORY"
+          gh release create "fdroid-$TAG" "$apk" --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --target "$(git -C "$SRC" rev-parse HEAD)" --title "F-Droid build ${TAG#v}" --notes "Used by F-Droid for verification. Download the normal release instead."
