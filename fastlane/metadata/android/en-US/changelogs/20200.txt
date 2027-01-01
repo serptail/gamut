@@ -1,0 +1,5 @@
+- Read YouTube comments and replies from the player
+- Hold a lyric line to share up to five lines as a card
+- Shared song links open in Gamut
+- Song suggestions in the player
+- Build updated to Android Gradle Plugin 9

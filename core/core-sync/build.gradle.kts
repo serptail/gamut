@@ -22,7 +22,7 @@ fun cfg(key: String): String = props.getProperty(key) ?: System.getenv(key) ?: "
 
 android {
     namespace = "com.gamut.core.sync"
-    compileSdk = 35
+    compileSdk = 37
     defaultConfig {
         minSdk = 26
         buildConfigField("String", "SUPABASE_URL", "\"${cfg("SUPABASE_URL")}\"")

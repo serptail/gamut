@@ -86,6 +86,11 @@ class DiscoverRepository
 
         suspend fun stationQueue(item: DiscoverItem): List<Track> = engine.stationQueue(item)
 
+        suspend fun playerShelves(track: Track): List<Track> {
+            val albumTracks = safe { albumItemFor(track)?.let { album(it)?.tracks } }.getOrNull().orEmpty()
+            return safe { engine.playerShelves(track, albumTracks) }.getOrDefault(emptyList())
+        }
+
         private inline fun <T> safe(block: () -> T): Result<T> =
             try {
                 Result.success(block())

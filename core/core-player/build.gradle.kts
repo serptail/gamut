@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.gamut.core.player"
-    compileSdk = 35
+    compileSdk = 37
     defaultConfig {
         minSdk = 26
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }

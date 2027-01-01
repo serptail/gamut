@@ -6,12 +6,20 @@ import com.gamut.core.network.YoutubeArtistHit
 import com.gamut.core.network.YoutubeCandidate
 import com.gamut.core.network.YoutubeMusicSearchSource
 import com.gamut.core.network.isValidYoutubeVideoId
+import com.gamut.core.player.CommentCursor
+import com.gamut.core.player.CommentPage
+import com.gamut.core.player.TrackComment
 import com.gamut.core.player.StreamQuality
 import kotlinx.coroutines.CancellationException
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.comments.CommentsInfo
+import org.schabi.newpipe.extractor.comments.CommentsInfoItem
+import org.schabi.newpipe.extractor.stream.Description
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
@@ -392,6 +400,55 @@ class NewPipeYoutubeSource
                         .filter { it.url.isNotBlank() }
                         .maxByOrNull { it.height.coerceAtLeast(0) * it.width.coerceAtLeast(0) }
                         ?.url,
+            )
+        }
+
+        suspend fun comments(videoId: String): CommentPage =
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                ensureInitialized()
+                val info = CommentsInfo.getInfo(watchUrl(videoId)) ?: error("Comments are not supported")
+                if (info.relatedItems.isEmpty() && !info.isCommentsDisabled) info.errors.firstOrNull()?.let { throw it }
+                CommentPage(
+                    comments = info.relatedItems.map { it.toTrackComment(videoId) },
+                    next = info.nextPage.toCursor(videoId),
+                    disabled = info.isCommentsDisabled,
+                )
+            }
+
+        suspend fun moreComments(cursor: CommentCursor): CommentPage =
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                ensureInitialized()
+                val result = CommentsInfo.getMoreItems(ServiceList.YouTube, watchUrl(cursor.videoId), cursor.page as Page)
+                CommentPage(
+                    comments = result.items.map { it.toTrackComment(cursor.videoId) },
+                    next = result.nextPage.toCursor(cursor.videoId),
+                )
+            }
+
+        private fun watchUrl(videoId: String) = "https://www.youtube.com/watch?v=$videoId"
+
+        private fun Page?.toCursor(videoId: String): CommentCursor? =
+            if (this != null && Page.isValid(this)) CommentCursor(videoId, this) else null
+
+        private fun CommentsInfoItem.toTrackComment(videoId: String): TrackComment {
+            val raw = commentText.content
+            val text =
+                if (commentText.type == Description.Type.HTML) {
+                    android.text.Html.fromHtml(raw, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
+                } else {
+                    raw
+                }
+            return TrackComment(
+                id = commentId.orEmpty(),
+                author = uploaderName.orEmpty(),
+                avatarUrl = uploaderAvatars.firstOrNull()?.url,
+                text = text,
+                date = textualUploadDate.orEmpty(),
+                likes = textualLikeCount.orEmpty(),
+                replyCount = replyCount.coerceAtLeast(0),
+                pinned = isPinned,
+                heartedByUploader = isHeartedByUploader,
+                replies = replies.toCursor(videoId),
             )
         }
 

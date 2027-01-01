@@ -315,6 +315,6 @@ private fun FoundContent(
         )
     }
     if (shareOpen) {
-        ShareSheet(title = track.title, artist = track.artist, artUrl = track.albumArtUrl, onDismiss = { shareOpen = false })
+        ShareSheet(trackId = track.youtubeVideoId ?: track.isrc, title = track.title, artist = track.artist, artUrl = track.albumArtUrl, onDismiss = { shareOpen = false })
     }
 }

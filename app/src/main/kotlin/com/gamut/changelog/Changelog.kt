@@ -50,8 +50,34 @@ internal object ChangelogPolicy {
 }
 
 object Changelog {
-    val releases: List<ChangelogRelease> = listOf(Release202612)
+    val releases: List<ChangelogRelease> = listOf(Release220, Release202612)
 }
+
+private val Release220 =
+    ChangelogRelease(
+        id = "2.2.0",
+        title = "What\u2019s new in Gamut 2.2.0",
+        subtitle = "Comments and lyric cards come to the player.",
+        sections =
+            listOf(
+                ChangeSection(
+                    "Player",
+                    listOf(ChangeItem("YouTube comments", "Read comments and replies from the player or its options menu.")),
+                ),
+                ChangeSection(
+                    "Lyrics",
+                    listOf(ChangeItem("Share lyrics", "Hold a line, pick up to five and share them as a card.")),
+                ),
+                ChangeSection(
+                    "Sharing",
+                    listOf(ChangeItem("Gamut links", "Shared songs now open in Gamut.")),
+                ),
+                ChangeSection(
+                    "Player",
+                    listOf(ChangeItem("Up next for you", "A short list of fresh picks under the player.")),
+                ),
+            ),
+    )
 
 private val Release202612 =
     ChangelogRelease(

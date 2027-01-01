@@ -6,8 +6,8 @@ plugins {
     alias(libs.plugins.ksp)
 }
 android {
-    namespace = "com.gamut.feature.library"
-    compileSdk = 35
+    namespace = "com.gamut.feature.playerui"
+    compileSdk = 37
     defaultConfig { minSdk = 26 }
 }
 dependencies {

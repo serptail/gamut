@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.gamut.baselineprofile"
-    compileSdk = 35
+    compileSdk = 37
     defaultConfig {
         minSdk = 28
         targetSdk = 35

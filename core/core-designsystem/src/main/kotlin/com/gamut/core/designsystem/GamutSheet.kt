@@ -39,6 +39,9 @@ val GamutSheetShape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp)
 
 private val SheetTopGap = 8.dp
 
+private const val SheetMaxFraction = 0.8f
+private val ShortWindow = 600.dp
+
 private class SheetBounds {
     var windowHeight by mutableIntStateOf(0)
     var handleHeight by mutableIntStateOf(0)
@@ -55,10 +58,17 @@ private fun Modifier.probeSheetWindow(bounds: SheetBounds): Modifier =
 private fun Modifier.capSheetHeight(
     bounds: SheetBounds,
     reservedTopPx: Int,
+    shortWindow: Dp,
 ): Modifier =
     layout { measurable, constraints ->
         val window = if (bounds.windowHeight > 0) bounds.windowHeight else constraints.maxHeight
-        val room = (window - bounds.handleHeight - reservedTopPx).coerceAtLeast(0)
+        val tallest =
+            if (window > shortWindow.roundToPx()) {
+                minOf(window - reservedTopPx, (window * SheetMaxFraction).toInt())
+            } else {
+                window - reservedTopPx
+            }
+        val room = (tallest - bounds.handleHeight).coerceAtLeast(0)
         val maxHeight = if (constraints.hasBoundedHeight) minOf(constraints.maxHeight, room) else room
         val placeable = measurable.measure(constraints.copy(maxHeight = maxOf(maxHeight, constraints.minHeight)))
         layout(placeable.width, placeable.height) { placeable.place(0, 0) }
@@ -97,7 +107,7 @@ fun CappedModalBottomSheet(
         contentColor = contentColor,
         dragHandle = handleSlot,
     ) {
-        val capped = Modifier.fillMaxWidth().capSheetHeight(bounds, reservedTopPx)
+        val capped = Modifier.fillMaxWidth().capSheetHeight(bounds, reservedTopPx, ShortWindow)
         if (scrollable) {
             Column(capped.verticalScroll(rememberScrollState()), content = content)
         } else {

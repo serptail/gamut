@@ -1,5 +1,6 @@
 package com.gamut.feature.playerui
 
+import com.gamut.core.player.CommentsProvider
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
@@ -103,6 +104,7 @@ import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.LocalAppearance
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.PlayerStyle
+import com.gamut.core.designsystem.LyricsShareSheet
 import com.gamut.core.designsystem.ShareSheet
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.VideoViewMode
@@ -199,8 +201,11 @@ fun PlayerScreen(
     active: Boolean = true,
     videoProvider: VideoStreamProvider? = null,
     motionCoverProvider: MotionCoverProvider? = null,
+    commentsProvider: CommentsProvider? = null,
     onDownload: ((Track) -> Unit)? = null,
     downloadStatusOf: (Track) -> String? = { null },
+    suggestionsFor: (suspend (Track) -> List<Track>)? = null,
+    onPlaySuggestion: (Track, List<Track>) -> Unit = { _, _ -> },
 ) {
     val state by player.playbackState.collectAsStateWithLifecycle()
     val liveTrack by remember { derivedStateOf { (state as? PlaybackState.Playing)?.track ?: (state as? PlaybackState.Paused)?.track } }
@@ -246,6 +251,7 @@ fun PlayerScreen(
     val eqState by eq.state.collectAsStateWithLifecycle()
     var showEq by remember { mutableStateOf(false) }
     var showStats by remember { mutableStateOf(false) }
+    var showComments by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
     val cast = remember { CastController.get(context) }
     val castState by cast.state.collectAsStateWithLifecycle()
@@ -472,7 +478,7 @@ fun PlayerScreen(
     val fullScroll = rememberScrollState()
     val videoHud = remember { VolumeHud(context.getSystemService(AudioManager::class.java), haptic) }
     val overlayOpen =
-        lyricsPanelOpen || showGestureTutorial || showQueue || showEq || showStats || showSleep ||
+        lyricsPanelOpen || showGestureTutorial || showQueue || showEq || showStats || showComments || showSleep ||
             showCast || showMore || showShare || showAddToPlaylist || showMod
     val canFold = fullVideo && active && !overlayOpen
     LaunchedEffect(canFold) { if (!canFold) immersive = false }
@@ -559,6 +565,10 @@ fun PlayerScreen(
                     Spacer(Modifier.height(24.dp))
                 }
                 if (track != null) {
+                    if (commentsProvider != null) {
+                        CommentsPeek(track, commentsProvider, onClick = { showComments = true })
+                        Spacer(Modifier.height(24.dp))
+                    }
                     ArtistAboutSection(
                         artistName = track.artist,
                         info = artistInfo,
@@ -566,6 +576,15 @@ fun PlayerScreen(
                         fallbackArtUrl = rawArt,
                         onArtistClick = goToArtist,
                     )
+                    if (suggestionsFor != null) {
+                        PlayerSuggestions(
+                            track = track,
+                            active = active,
+                            load = suggestionsFor,
+                            onPlay = onPlaySuggestion,
+                            onAddToQueue = { player.addToQueue(it) },
+                        )
+                    }
                 }
             }
 
@@ -1269,6 +1288,21 @@ fun PlayerScreen(
 
     if (LyricsTranslation.pickerOpen) TranslationLanguageSheet()
 
+    LyricsShare.request?.let { request ->
+        val shared = remember(request) { track }
+        shared?.let { t ->
+            LyricsShareSheet(
+                trackId = t.youtubeVideoId ?: t.isrc,
+                title = t.title,
+                artist = t.artist,
+                artUrl = t.albumArtUrl,
+                lines = request.lines,
+                initialIndex = request.index,
+                onDismiss = LyricsShare::close,
+            )
+        }
+    }
+
     if (showMore) {
         PlayerOptionsSheet(
             translation =
@@ -1382,13 +1416,20 @@ fun PlayerScreen(
                 showMore = false
                 showStats = true
             },
+            onComments =
+                commentsProvider?.let {
+                    {
+                        showMore = false
+                        showComments = true
+                    }
+                },
             onDismiss = { showMore = false },
         )
     }
     artistTap.Sheet()
     if (showShare) {
         track?.let { t ->
-            ShareSheet(title = t.title, artist = t.artist, artUrl = t.albumArtUrl, onDismiss = { showShare = false })
+            ShareSheet(trackId = t.youtubeVideoId ?: t.isrc, title = t.title, artist = t.artist, artUrl = t.albumArtUrl, onDismiss = { showShare = false })
         }
     }
     if (showAddToPlaylist) {
@@ -1421,6 +1462,9 @@ fun PlayerScreen(
     if (showCast) CastSheet(accent, onDismiss = { showCast = false })
     if (showEq) EqualizerSheet(eq, accent, onDismiss = { showEq = false })
     if (showStats) StatsForNerdsSheet(accent, onDismiss = { showStats = false })
+    if (showComments && commentsProvider != null) {
+        track?.let { CommentsSheet(it, commentsProvider, onDismiss = { showComments = false }) }
+    }
     if (showMod) ModSheet(accent, onDismiss = { showMod = false })
     if (showSleep) {
         SleepTimerSheet(

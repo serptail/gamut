@@ -160,6 +160,7 @@ import com.gamut.feature.playerui.TrackActionsSheet
 import com.gamut.feature.playerui.rememberOutputDevices
 import com.gamut.feature.resolver.AudioSourceRepository
 import com.gamut.feature.resolver.NewPipeYoutubeSource
+import com.gamut.feature.resolver.CommentsRepository
 import com.gamut.feature.resolver.VideoStreamRepository
 import com.gamut.feature.resolver.ResolveFailure
 import com.gamut.feature.resolver.ResolveTrackSourceUseCase
@@ -239,6 +240,8 @@ class MainActivity : FragmentActivity() {
 
     @Inject lateinit var motionCovers: MotionCoverResolver
 
+    @Inject lateinit var comments: CommentsRepository
+
     @Inject lateinit var downloadIndex: DownloadIndex
 
     @Inject lateinit var downloadManager: TrackDownloadManager
@@ -253,6 +256,7 @@ class MainActivity : FragmentActivity() {
     @Inject lateinit var discoverRepository: DiscoverRepository
 
     private val incomingAudio = kotlinx.coroutines.flow.MutableStateFlow<IncomingAudio?>(null)
+    private val linkedSong = kotlinx.coroutines.flow.MutableStateFlow<Track?>(null)
     private val restoredBanner = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     private fun handleShazamIntent(intent: Intent?) {
@@ -272,6 +276,11 @@ class MainActivity : FragmentActivity() {
         result?.let(shazamSession::restore)
     }
 
+    private fun handleSongLink(intent: Intent?) {
+        if (intent != null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        sharedSongFrom(intent)?.let { linkedSong.value = it }
+    }
+
     private fun handleAudioIntent(intent: Intent?) {
         val uri = audioUriFrom(intent) ?: return
         if (intent != null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
@@ -289,6 +298,7 @@ class MainActivity : FragmentActivity() {
         setIntent(intent)
         handleAudioIntent(intent)
         handleShazamIntent(intent)
+        handleSongLink(intent)
     }
 
     private fun updateRecentsPreview(adaptive: Boolean) {
@@ -307,6 +317,7 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) {
             handleAudioIntent(intent)
             handleShazamIntent(intent)
+            handleSongLink(intent)
         }
         telemetry.install()
         com.gamut.feature.playerui.components.WaveformSource
@@ -364,8 +375,11 @@ class MainActivity : FragmentActivity() {
                                 discoverRepository,
                                 videoStreams,
                                 motionCovers,
+                                comments,
                                 incomingAudio,
                                 onIncomingHandled = { incomingAudio.value = null },
+                                linkedSong = linkedSong,
+                                onLinkHandled = { linkedSong.value = null },
                             )
                         }
                     }
@@ -389,8 +403,11 @@ private fun GamutApp(
     discoverRepository: DiscoverRepository,
     videoStreams: VideoStreamRepository,
     motionCovers: MotionCoverResolver,
+    comments: CommentsRepository,
     incomingAudio: kotlinx.coroutines.flow.StateFlow<IncomingAudio?>,
     onIncomingHandled: () -> Unit,
+    linkedSong: kotlinx.coroutines.flow.StateFlow<Track?>,
+    onLinkHandled: () -> Unit,
 ) {
     val nav = rememberNavController()
     val notifier = rememberNotifier()
@@ -874,6 +891,12 @@ private fun GamutApp(
                             }
                             val playTrackWithQueue: (Track, List<Track>) -> Unit = { track, queue -> playTrack(track, queue, true) }
                             val playTrackInPlace: (Track, List<Track>) -> Unit = { track, queue -> playTrack(track, queue, false) }
+                            val linked by linkedSong.collectAsStateWithLifecycle()
+                            LaunchedEffect(linked) {
+                                val song = linked ?: return@LaunchedEffect
+                                playTrack(song, listOf(song), true)
+                                onLinkHandled()
+                            }
                             Box(Modifier.fillMaxSize().focusLayer(!playerOpen)) {
                                 FocusLive(!playerOpen) {
                                     HomeTabs(
@@ -1244,6 +1267,8 @@ private fun GamutApp(
                                 NativeDensity {
                                 PlayerScreen(
                                     player,
+                                    suggestionsFor = searchVm::playerShelves,
+                                    onPlaySuggestion = { song, shelf -> playTrackWithQueue(song, shelf) },
                                     onBack = closePlayer,
                                     active = active,
                                     favoriteIsrcs = favoriteIsrcs,
@@ -1312,6 +1337,7 @@ private fun GamutApp(
                                     },
                                     videoProvider = videoStreams,
                                     motionCoverProvider = motionCovers,
+                                    commentsProvider = comments,
                                     onDownload = { t ->
                                         if (t.isrc in downloaded) {
                                             notifier.info("Already downloaded")

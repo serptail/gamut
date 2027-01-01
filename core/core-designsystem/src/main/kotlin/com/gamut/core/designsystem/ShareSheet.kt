@@ -106,7 +106,7 @@ private val PriorityPackages =
         "com.google.android.gm",
     )
 
-private class ShareItem(
+internal class ShareItem(
     val title: String,
     val artist: String,
     val artUrl: String?,
@@ -180,10 +180,20 @@ private fun rememberShareStyles(): List<ShareCardStyle> {
     }
 }
 
+private const val SongPage = "https://serptail.github.io/gamut/song/"
+private val VideoId = Regex("[A-Za-z0-9_-]{11}")
+
 fun defaultShareUrl(
     title: String,
     artist: String,
-): String = "https://music.youtube.com/search?q=" + Uri.encode("$title $artist")
+    trackId: String? = null,
+    artUrl: String? = null,
+): String {
+    val link = StringBuilder(SongPage).append("?t=").append(Uri.encode(title)).append("&a=").append(Uri.encode(artist))
+    trackId?.removePrefix("youtube:")?.takeIf(VideoId::matches)?.let { link.append("&v=").append(it) }
+    artUrl?.takeIf { it.startsWith("https://") }?.let { link.append("&c=").append(Uri.encode(it)) }
+    return link.toString()
+}
 
 @Composable
 fun ShareSheet(
@@ -191,7 +201,8 @@ fun ShareSheet(
     artist: String,
     artUrl: String?,
     onDismiss: () -> Unit,
-    shareUrl: String = defaultShareUrl(title, artist),
+    trackId: String? = null,
+    shareUrl: String = defaultShareUrl(title, artist, trackId, artUrl),
     instagramAppId: String? = null,
 ) {
     val item = remember(title, artist, artUrl) { ShareItem(title, artist, artUrl) }
@@ -206,61 +217,11 @@ private fun ShareSheetContent(
     shareUrl: String,
     instagramAppId: String?,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val styles = rememberShareStyles()
     val pager = rememberPagerState { styles.size }
     val layers = styles.indices.map { rememberGraphicsLayer() }
     var includeImage by remember { mutableStateOf(true) }
-    var busy by remember { mutableStateOf(false) }
-
-    val text = "${track.title} \u2013 ${track.artist}\n$shareUrl"
-
-    val apps by produceState(emptyList<ShareApp>(), includeImage) {
-        value = withContext(Dispatchers.IO) { resolveShareApps(context, includeImage) }
-    }
-    val instagramInstalled = remember { context.isInstalled("com.instagram.android") }
-
-    fun withCard(block: suspend (Bitmap?) -> Unit) {
-        if (busy) return
-        busy = true
-        scope.launch {
-            val bmp = if (includeImage) captureCard(layers[pager.currentPage]) else null
-            block(bmp)
-            busy = false
-        }
-    }
-
-    fun open(intent: Intent) {
-        try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: Exception) {
-            context.toast("Couldn't open that app")
-        }
-        onDismiss()
-    }
-
-    fun shareIntent(uri: Uri?): Intent =
-        Intent(Intent.ACTION_SEND).apply {
-            putExtra(Intent.EXTRA_TEXT, text)
-            putExtra(Intent.EXTRA_SUBJECT, track.title)
-            putExtra(Intent.EXTRA_TITLE, track.title)
-            if (uri != null) {
-                type = "image/png"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                clipData = ClipData.newRawUri(null, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } else {
-                type = "text/plain"
-            }
-        }
-
-    fun sendTo(app: ShareApp?) =
-        withCard { bmp ->
-            val uri = bmp?.let { writeToCache(context, it, track) }
-            val intent = shareIntent(uri)
-            open(if (app == null) Intent.createChooser(intent, null) else intent.setComponent(app.component))
-        }
 
     GamutSheet(onDismiss = onDismiss) {
         Column(
@@ -319,60 +280,131 @@ private fun ShareSheetContent(
                 LinkPreview(track, shareUrl)
             }
 
-            SheetSectionLabel("Send to", Modifier.padding(start = 12.dp, top = 20.dp))
+            ShareTargets(
+                track = track,
+                includeImage = includeImage,
+                capture = { captureCard(layers[pager.currentPage]) },
+                shareUrl = shareUrl,
+                instagramAppId = instagramAppId,
+                onDismiss = onDismiss,
+            )
+        }
+    }
+}
 
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                item {
-                    ShareTarget("Copy link", onClick = {
-                        context.copyText(track.title, shareUrl)
+@Composable
+internal fun ShareTargets(
+    track: ShareItem,
+    includeImage: Boolean,
+    capture: suspend () -> Bitmap?,
+    shareUrl: String,
+    instagramAppId: String?,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+
+    val text = "${track.title} \u2013 ${track.artist}\n$shareUrl"
+
+    val apps by produceState(emptyList<ShareApp>(), includeImage) {
+        value = withContext(Dispatchers.IO) { resolveShareApps(context, includeImage) }
+    }
+    val instagramInstalled = remember { context.isInstalled("com.instagram.android") }
+
+    fun withCard(block: suspend (Bitmap?) -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val bmp = if (includeImage) capture() else null
+            block(bmp)
+            busy = false
+        }
+    }
+
+    fun open(intent: Intent) {
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+            context.toast("Couldn't open that app")
+        }
+        onDismiss()
+    }
+
+    fun shareIntent(uri: Uri?): Intent =
+        Intent(Intent.ACTION_SEND).apply {
+            putExtra(Intent.EXTRA_TEXT, text)
+            putExtra(Intent.EXTRA_SUBJECT, track.title)
+            putExtra(Intent.EXTRA_TITLE, track.title)
+            if (uri != null) {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri(null, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } else {
+                type = "text/plain"
+            }
+        }
+
+    fun sendTo(app: ShareApp?) =
+        withCard { bmp ->
+            val uri = bmp?.let { writeToCache(context, it, track) }
+            val intent = shareIntent(uri)
+            open(if (app == null) Intent.createChooser(intent, null) else intent.setComponent(app.component))
+        }
+
+    SheetSectionLabel("Send to", Modifier.padding(start = 12.dp, top = 20.dp))
+
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            ShareTarget("Copy link", onClick = {
+                context.copyText(track.title, shareUrl)
+                onDismiss()
+            }) { Icon(TablerIcons.Link, null, tint = ink(), modifier = Modifier.size(28.dp)) }
+        }
+        if (includeImage && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            item {
+                ShareTarget("Save image", onClick = {
+                    withCard { bmp ->
+                        val ok = bmp != null && saveToGallery(context, bmp, track)
+                        context.toast(if (ok) "Saved to Pictures/Gamut" else "Couldn't save the image")
                         onDismiss()
-                    }) { Icon(TablerIcons.Link, null, tint = ink(), modifier = Modifier.size(28.dp)) }
-                }
-                if (includeImage && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    item {
-                        ShareTarget("Save image", onClick = {
-                            withCard { bmp ->
-                                val ok = bmp != null && saveToGallery(context, bmp, track)
-                                context.toast(if (ok) "Saved to Pictures/Gamut" else "Couldn't save the image")
-                                onDismiss()
-                            }
-                        }) { Icon(TablerIcons.Download, null, tint = ink(), modifier = Modifier.size(28.dp)) }
                     }
-                }
-                if (includeImage && instagramAppId != null && instagramInstalled) {
-                    item {
-                        ShareTarget("Story", onClick = {
-                            withCard { bmp ->
-                                val uri = bmp?.let { writeToCache(context, it, track) }
-                                if (uri == null) {
-                                    context.toast("Couldn't create the image")
-                                    return@withCard
-                                }
-                                context.grantUriPermission("com.instagram.android", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                open(
-                                    Intent("com.instagram.share.ADD_TO_STORY").apply {
-                                        setDataAndType(uri, "image/png")
-                                        setPackage("com.instagram.android")
-                                        putExtra("source_application", instagramAppId)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    },
-                                )
-                            }
-                        }) { AppIcon(context.appIcon("com.instagram.android")) }
+                }) { Icon(TablerIcons.Download, null, tint = ink(), modifier = Modifier.size(28.dp)) }
+            }
+        }
+        if (includeImage && instagramAppId != null && instagramInstalled) {
+            item {
+                ShareTarget("Story", onClick = {
+                    withCard { bmp ->
+                        val uri = bmp?.let { writeToCache(context, it, track) }
+                        if (uri == null) {
+                            context.toast("Couldn't create the image")
+                            return@withCard
+                        }
+                        context.grantUriPermission("com.instagram.android", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        open(
+                            Intent("com.instagram.share.ADD_TO_STORY").apply {
+                                setDataAndType(uri, "image/png")
+                                setPackage("com.instagram.android")
+                                putExtra("source_application", instagramAppId)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            },
+                        )
                     }
-                }
-                items(apps.size) { i ->
-                    val app = apps[i]
-                    ShareTarget(app.label, onClick = { sendTo(app) }) { AppIcon(app.icon) }
-                }
-                item {
-                    ShareTarget("More", onClick = { sendTo(null) }) {
-                        Icon(TablerIcons.Dots, null, tint = ink(), modifier = Modifier.size(28.dp))
-                    }
-                }
+                }) { AppIcon(context.appIcon("com.instagram.android")) }
+            }
+        }
+        items(apps.size) { i ->
+            val app = apps[i]
+            ShareTarget(app.label, onClick = { sendTo(app) }) { AppIcon(app.icon) }
+        }
+        item {
+            ShareTarget("More", onClick = { sendTo(null) }) {
+                Icon(TablerIcons.Dots, null, tint = ink(), modifier = Modifier.size(28.dp))
             }
         }
     }
@@ -515,7 +547,7 @@ private fun AppIcon(icon: ImageBitmap?) {
     }
 }
 
-private suspend fun captureCard(layer: GraphicsLayer): Bitmap? =
+internal suspend fun captureCard(layer: GraphicsLayer): Bitmap? =
     try {
         if (layer.size.width == 0 || layer.size.height == 0) {
             null

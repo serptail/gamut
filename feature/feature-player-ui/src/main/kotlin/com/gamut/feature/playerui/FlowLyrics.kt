@@ -17,7 +17,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
@@ -234,6 +235,7 @@ private fun scrollLead(
     return gap.coerceIn(SCROLL_LEAD_MIN_MS, SCROLL_LEAD_MAX_MS)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FlowLyricsPanel(
     lines: List<FlowLine>,
@@ -482,11 +484,12 @@ internal fun FlowLyricsPanel(
                         .bounceOnPress(interaction, 0.985f, enabled = isSynced)
                         .clip(RoundedCornerShape(10.dp))
                         .focusRing(RoundedCornerShape(10.dp))
-                        .clickable(
-                            enabled = isSynced,
+                        .combinedClickable(
                             interactionSource = interaction,
                             indication = LocalIndication.current,
-                        ) { onSeekToLine(line.timeMs) }
+                            onLongClickLabel = "Share lyrics",
+                            onLongClick = { LyricsShare.open(lines, index) },
+                        ) { if (isSynced) onSeekToLine(line.timeMs) }
 
                 Column(modifier = shape) {
                     FlowVoice(

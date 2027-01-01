@@ -1,8 +1,8 @@
 [versions]
-agp = "8.10.1" # BitChord: 8.10.1 + R8 8.13.x classpath override, compileSdk 37 via android.suppressUnsupportedCompileSdk=37
-kotlin = "2.3.20" # InnerTubeX is built with Kotlin 2.4; 2.3.x is what BitChord compiles it with
-ksp = "2.3.4" # newest KSP without the AGP 8.12 minimum (2.3.5+ require it); built against Kotlin 2.3.x
-hilt = "2.58" # last Hilt line that supports AGP 8.x (2.59+ needs AGP 9); bundles kotlin-metadata-jvm 2.2.20
+agp = "9.1.1" # first AGP that supports compileSdk 37.0
+kotlin = "2.3.20"
+ksp = "2.3.4"
+hilt = "2.59.2"
 hilt-navigation = "1.2.0"
 compose-bom = "2024.09.03"
 activity-compose = "1.9.2"
@@ -10,7 +10,7 @@ navigation-compose = "2.8.2"
 core-ktx = "1.13.1"
 multidex = "2.0.1"
 lifecycle = "2.8.6"
-room = "2.8.4" # 2.6.1 crashes KSP 2.3.x with "unexpected jvm signature V"
+room = "2.8.4"
 retrofit = "2.11.0"
 okhttp = "4.12.0"
 serialization = "1.11.0"
@@ -25,7 +25,7 @@ desugar-jdk-libs = "2.1.2"
 core-splashscreen = "1.0.1"
 palette-ktx = "1.0.0"
 phosphor-icon = "1.0.0"
-baselineprofile = "1.3.3"
+baselineprofile = "1.5.0"
 benchmark = "1.5.0"
 uiautomator = "2.3.0"
 androidx-test-junit = "1.2.1"
@@ -33,15 +33,15 @@ profileinstaller = "1.4.1"
 haze = "1.3.1"
 amplituda = "v2.3.1"
 supabase = "3.0.3"
-ktor-client = "3.5.2" # InnerTubeX v0.7.0 needs Ktor 3.5.x; supabase-kt 3.0.3 should stay compatible within 3.x
+ktor-client = "3.5.2"
 coroutines = "1.10.2"
 credentials = "1.3.0"
 googleid = "1.1.1"
 security-crypto = "1.1.0-alpha06"
 innertubex = "v0.7.0"
 quickjs = "1.0.14"
-mediarouter = "1.8.1" # same as media3 1.11.0
-cast-framework = "22.3.1" # same as media3 1.11.0
+mediarouter = "1.8.1"
+cast-framework = "22.3.1"
 
 
 [libraries]

@@ -21,6 +21,7 @@ android {
         getByName("foss") { applicationId = "io.github.serptail.gamut" }
     }
     namespace = "com.gamut"
+    ndkVersion = "27.0.12077973" // same NDK as the F-Droid recipe
     compileSdk = 37
 
     compileOptions {
@@ -31,8 +32,8 @@ android {
         applicationId = "com.gamut"
         minSdk = 26
         targetSdk = 35
-        versionCode = (project.findProperty("gamut.versionCode") as String?)?.toIntOrNull() ?: 20100
-        versionName = (project.findProperty("gamut.versionName") as String?) ?: "2.1.0"
+        versionCode = (project.findProperty("gamut.versionCode") as String?)?.toIntOrNull() ?: 20200
+        versionName = (project.findProperty("gamut.versionName") as String?) ?: "2.2.0"
 
         val updateRepo = (project.findProperty("gamut.repo") as String?).orEmpty()
         val updateUrl = if (updateRepo.isBlank()) "" else "https://github.com/$updateRepo/releases/latest/download/latest.json"

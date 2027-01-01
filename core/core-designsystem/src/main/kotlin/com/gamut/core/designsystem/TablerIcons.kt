@@ -41,6 +41,7 @@ object TablerIcons {
     val Language: ImageVector by lazy { icon("Language", "M4 5h7", "M9 3v2c0 4.418 -2.239 8 -5 8", "M5 9c0 2.144 2.952 3.908 6.7 4", "M12 20l4 -9l4 9", "M19.1 18h-6.2") }
     val Close: ImageVector by lazy { icon("Close", "M18 6l-12 12", "M6 6l12 12") }
     val Check: ImageVector by lazy { icon("Check", "M5 12l5 5l10 -10") }
+    val Message: ImageVector by lazy { icon("Message", "M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1") }
     val Info: ImageVector by lazy { icon("Info", "M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M12 9h.01", "M11 12h1v4h1") }
     val VolumeOff: ImageVector by lazy { icon("VolumeOff", "M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5", "M16 10l4 4m0 -4l-4 4") }
     val VolumeLow: ImageVector by lazy { icon("VolumeLow", "M15 8a5 5 0 0 1 0 8", "M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5") }

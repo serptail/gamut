@@ -705,7 +705,7 @@ fun PlaylistScreen(
         }
 
         shareTrack?.let { t ->
-            ShareSheet(title = t.title, artist = t.artist, artUrl = t.albumArtUrl, onDismiss = { shareTrack = null })
+            ShareSheet(trackId = t.youtubeVideoId ?: t.isrc, title = t.title, artist = t.artist, artUrl = t.albumArtUrl, onDismiss = { shareTrack = null })
         }
         artistPickTrack?.let { t ->
             ArtistPickerSheet(

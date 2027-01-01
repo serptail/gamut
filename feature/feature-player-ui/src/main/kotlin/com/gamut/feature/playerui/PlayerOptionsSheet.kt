@@ -45,6 +45,7 @@ internal fun PlayerOptionsSheet(
     onEqualizer: () -> Unit,
     onSleepTimer: () -> Unit,
     onStats: () -> Unit,
+    onComments: (() -> Unit)? = null,
     onDismiss: () -> Unit,
     translation: String,
     onTranslate: (() -> Unit)?,
@@ -101,6 +102,10 @@ internal fun PlayerOptionsSheet(
                     enabled = onTranslate != null,
                 )
                 SheetCardDivider()
+                if (onComments != null) {
+                    SheetActionRow(TablerIcons.Message, "Comments", onComments)
+                    SheetCardDivider()
+                }
                 SheetActionRow(TablerIcons.Share, "Share", onShare)
                 SheetCardDivider()
                 if (onCast != null) {

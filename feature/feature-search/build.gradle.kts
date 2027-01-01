@@ -7,7 +7,7 @@ plugins {
 }
 android {
     namespace = "com.gamut.feature.search"
-    compileSdk = 35
+    compileSdk = 37
     defaultConfig { minSdk = 26 }
 }
 dependencies {

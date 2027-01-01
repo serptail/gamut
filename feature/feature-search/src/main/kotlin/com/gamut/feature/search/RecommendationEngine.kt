@@ -83,6 +83,8 @@ class RecommendationEngine
             val artist: ArtistRef,
         )
 
+        private val suggested: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
         private val artistRefs = ConcurrentHashMap<String, ArtistRef>()
         private val topCache = TtlCache<Pair<Long, Int>, List<Track>>(CACHE_TTL_MS)
         private val relatedCache = TtlCache<Long, List<DeezerArtistDto>>(CACHE_TTL_MS)
@@ -93,6 +95,7 @@ class RecommendationEngine
             topCache.clear()
             relatedCache.clear()
             moodCoverCache.clear()
+            suggested.clear()
         }
 
         suspend fun topPicks(): FeedSection? =
@@ -402,6 +405,92 @@ class RecommendationEngine
             }
         }
 
+        suspend fun playerShelves(
+            track: Track,
+            albumTracks: List<Track>,
+        ): List<Track> =
+            coroutineScope {
+                val plays = attempt { recents.plays(RECENT_SCAN) }.orEmpty()
+                val heard = plays.take(RECENT_EXCLUDED).mapTo(HashSet()) { chartKey(it.track.title, it.track.artist) }
+                val name = leadArtist(track.artist)
+                val artist = artistRef(name)
+                val close = artist?.let { related(it.id) }.orEmpty()
+
+                val sources = ArrayList<suspend () -> List<Track>>()
+                if (albumTracks.isNotEmpty()) {
+                    sources.add { albumTracks.shuffled() }
+                }
+                if (artist != null) {
+                    sources.add {
+                        val all = top(artist.id, 50)
+                        all.drop(10).ifEmpty { all }.shuffled()
+                    }
+                    sources.add {
+                        val picks = close.take(12).shuffled().take(6)
+                        val lists = picks.map { async { top(it.id, 8).shuffled() } }.awaitAll()
+                        interleave(lists, POOL_SIZE)
+                    }
+                    sources.add {
+                        val via = close.take(8).randomOrNull() ?: return@add emptyList()
+                        val near = close.mapTo(HashSet()) { it.id } + artist.id
+                        val far = related(via.id).filterNot { it.id in near }.shuffled().take(4)
+                        val lists = far.map { async { top(it.id, 4).shuffled() } }.awaitAll()
+                        interleave(lists, POOL_SIZE)
+                    }
+                    sources.add {
+                        val found = attempt { api.searchPlaylists(artist.name, 10).data }.orEmpty()
+                        val pick = found.filter { it.trackCount in 20..300 }.randomOrNull() ?: return@add emptyList()
+                        val songs =
+                            attempt { api.playlistTracks(pick.id, 100).data }
+                                .orEmpty()
+                                .map { it.toTrack() }
+                                .filterNot { artistKey(it.artist) == artistKey(artist.name) }
+                                .shuffled()
+                        songs
+                    }
+                }
+                val neighbours = close.mapTo(HashSet()) { artistKey(it.name) } + artistKey(name)
+                sources.add {
+                        plays
+                        .drop(RECENT_EXCLUDED)
+                        .map { it.track.toDomain() }
+                        .filter { artistKey(it.artist) in neighbours }
+                        .shuffled()
+                }
+
+                val pools =
+                    sources
+                        .shuffled()
+                        .take(SOURCE_COUNT)
+                        .map { async { it() } }
+                        .awaitAll()
+                        .map { songs ->
+                            songs.sortedBy {
+                                val key = chartKey(it.title, it.artist)
+                                key in heard || key in suggested
+                            }
+                        }
+
+                val used = hashSetOf(chartKey(track.title, track.artist))
+                val perArtist = HashMap<String, Int>()
+                val picks = ArrayList<Track>()
+                var round = 0
+                while (picks.size < LIST_SIZE && pools.any { round < it.size }) {
+                    pools.forEach { pool ->
+                        val song = pool.getOrNull(round) ?: return@forEach
+                        val by = artistKey(song.artist)
+                        if (picks.size >= LIST_SIZE || (perArtist[by] ?: 0) >= 2) return@forEach
+                        if (used.add(chartKey(song.title, song.artist))) {
+                            picks += song
+                            perArtist.merge(by, 1, Int::plus)
+                        }
+                    }
+                    round++
+                }
+                picks.forEach { suggested.add(chartKey(it.title, it.artist)) }
+                picks
+            }
+
         private suspend fun mixQueue(ids: List<Long>): List<Track> =
             coroutineScope {
                 if (ids.isEmpty()) return@coroutineScope emptyList()
@@ -616,6 +705,10 @@ class RecommendationEngine
             private const val REQUEST_TIMEOUT_MS = 8_000L
             private const val CACHE_TTL_MS = 15 * 60_000L
             private const val ARTIST_CAP = 6
+            private const val LIST_SIZE = 7
+            private const val POOL_SIZE = 16
+            private const val SOURCE_COUNT = 4
+            private const val RECENT_EXCLUDED = 60
             private const val MOOD_COVER_TTL_MS = 6 * 60 * 60_000L
             private const val MOOD_COVER_PARALLEL = 3
             private const val ARTIST_LOOKUP_ATTEMPTS = 3

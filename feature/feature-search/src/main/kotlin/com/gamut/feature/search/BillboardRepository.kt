@@ -47,6 +47,8 @@ internal fun titleKey(title: String): String = norm(title.replace(BRACKETED, "")
 
 internal fun artistKey(artist: String): String = norm(artist.split(ARTIST_SPLIT).first())
 
+internal fun leadArtist(artist: String): String = artist.split(ARTIST_SPLIT).first().trim()
+
 internal fun chartKey(
     title: String,
     artist: String,

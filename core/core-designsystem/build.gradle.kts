@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.gamut.core.designsystem"
-    compileSdk = 35
+    compileSdk = 37
     defaultConfig { minSdk = 26 }
     buildFeatures { compose = true }
 }

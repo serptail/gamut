@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.gamut.core.database"
-    compileSdk = 35
+    compileSdk = 37
 }
 
 dependencies {

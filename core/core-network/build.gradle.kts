@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "com.gamut.core.network"
-    compileSdk = 35
+    compileSdk = 37
     buildFeatures { buildConfig = true }
     defaultConfig {
         buildConfigField("String", "SYNC_BASE_URL", "\"${providers.gradleProperty("syncBaseUrl").orElse("http://10.0.2.2:8080/").get()}\"")
