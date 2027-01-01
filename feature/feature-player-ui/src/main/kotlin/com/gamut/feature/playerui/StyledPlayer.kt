@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -78,6 +80,7 @@ import com.gamut.feature.playerui.components.bounceTap
 import com.gamut.feature.playerui.components.volumeHudAnchor
 import com.gamut.feature.playerui.components.volumeHudHeaderAnchor
 import com.gamut.feature.playerui.components.youtubeThumbCandidates
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import com.gamut.core.model.RepeatMode as PlaybackRepeatMode
 import com.gamut.core.designsystem.wideEdgeMargin
@@ -275,11 +278,9 @@ internal fun StyledPlayerLayer(
                 modifier =
                     Modifier
                         .align(Alignment.TopCenter)
+                        .offset { IntOffset(0, (-lyricsT * 28.dp.toPx() - scroll.value).roundToInt()) }
                         .volumeHudAnchor(volumeHud)
-                        .graphicsLayer {
-                            alpha = 1f - lyricsT
-                            translationY = -lyricsT * 28.dp.toPx() - scroll.value
-                        },
+                        .graphicsLayer { alpha = 1f - lyricsT },
             )
         }
 
@@ -371,7 +372,10 @@ internal fun StyledPlayerLayer(
                                 MeshSleeve(
                                     url = rawArt,
                                     isPlaying = isPlaying,
-                                    modifier = Modifier.size(side).volumeHudAnchor(volumeHud),
+                                    modifier =
+                                        Modifier
+
+                                            .volumeHudAnchor(volumeHud),
                                 )
                                 Spacer(Modifier.height(20.dp))
                                 Box(Modifier.padding(horizontal = edge).volumeHudHeaderAnchor(volumeHud)) {

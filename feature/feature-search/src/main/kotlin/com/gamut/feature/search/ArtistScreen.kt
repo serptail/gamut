@@ -1258,15 +1258,7 @@ private fun ShowcaseArtistPage(
         Box(
             Modifier
                 .weight(1f)
-                .fillMaxWidth()
-                .drawBehind {
-                    drawRect(
-                        Brush.verticalGradient(
-                            colors = listOf(accent.copy(alpha = 0.20f), Color.Transparent),
-                            endY = size.height * 0.45f,
-                        ),
-                    )
-                },
+                .fillMaxWidth(),
             contentAlignment = Alignment.TopCenter,
         ) {
             LazyColumn(

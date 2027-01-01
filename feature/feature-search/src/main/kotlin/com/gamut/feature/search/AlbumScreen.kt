@@ -260,7 +260,6 @@ fun AlbumScreen(
         var shareTrack by remember { mutableStateOf<Track?>(null) }
         var pickerTrack by remember { mutableStateOf<Track?>(null) }
         val accent = MaterialTheme.colorScheme.primary
-        val soft = style == AlbumStyle.Soft
         AcrylicHost(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Box(
@@ -268,20 +267,6 @@ fun AlbumScreen(
                         .weight(1f)
                         .fillMaxWidth()
                         .nestedScroll(refresh.connection)
-                        .then(
-                            if (soft) {
-                                Modifier.drawBehind {
-                                    drawRect(
-                                        Brush.verticalGradient(
-                                            colors = listOf(accent.copy(alpha = 0.22f), Color.Transparent),
-                                            endY = size.height * 0.6f,
-                                        ),
-                                    )
-                                }
-                            } else {
-                                Modifier
-                            },
-                        ),
                 ) {
                     val value = album
                     when {
@@ -932,7 +917,7 @@ private fun SoftTrackRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .bounceOnPress(interaction, 0.98f)
+                .bounceOnPress(interaction)
                 .clip(shape)
                 .background(fill)
                 .onMenuKey { onMore(track) }
@@ -1104,7 +1089,7 @@ private fun FullTrackRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .bounceOnPress(interaction, 0.985f)
+                .bounceOnPress(interaction)
                 .drawBehind { drawRect(tint) }
                 .onMenuKey { onMore(track) }
                 .focusRing(RoundedCornerShape(0.dp))
@@ -1204,8 +1189,8 @@ private fun AlbumTrackRow(
     val active = hovered || pressed
 
     val scale by animateFloatAsState(
-        targetValue = if (pulsed) 0.95f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pulsed) 0.98f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
         label = "rowScale",
     )
     val tint by animateColorAsState(

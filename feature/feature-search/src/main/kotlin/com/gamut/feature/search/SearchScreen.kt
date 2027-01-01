@@ -1256,7 +1256,7 @@ internal fun InteractiveSurface(
     val pulsed by interaction.collectIsPulsedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pulsed) pressedScale else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
         label = "surface-scale",
     )
     val tint by animateColorAsState(

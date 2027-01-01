@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -83,6 +84,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -110,6 +112,7 @@ import com.gamut.feature.playerui.components.formatTime
 import com.gamut.feature.playerui.components.volumeHudAnchor
 import com.gamut.feature.playerui.components.volumeHudHeaderAnchor
 import com.gamut.feature.playerui.components.youtubeThumbCandidates
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.floor
@@ -527,8 +530,8 @@ private fun ImmersiveBackdrop(
         Box(
             Modifier
                 .align(Alignment.TopCenter)
+                .offset { IntOffset(0, -scroll().roundToInt()) }
                 .volumeHudAnchor(volumeHud)
-                .graphicsLayer { translationY = -scroll() }
                 .fillMaxWidth()
                 .fillMaxHeight(BANNER_FRACTION)
                 .dockArtHide(dockEnabled)

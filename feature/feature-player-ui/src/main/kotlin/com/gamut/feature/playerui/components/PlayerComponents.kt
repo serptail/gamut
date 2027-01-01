@@ -145,7 +145,7 @@ internal fun Modifier.bounceTap(
                     hovered -> 1.08f
                     else -> 1f
                 },
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
             label = "bounce-tap",
         )
         this.scale(scale).hoverable(interaction).focusRing().clickable(interactionSource = interaction, indication = null) {

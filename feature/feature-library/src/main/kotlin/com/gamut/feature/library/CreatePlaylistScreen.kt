@@ -401,7 +401,7 @@ private fun OptionRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .bounceOnPress(source, 0.97f)
+            .bounceOnPress(source)
             .clip(PanelShape)
             .background(ink(0.06f))
             .focusRing(PanelShape)

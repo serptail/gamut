@@ -481,7 +481,7 @@ internal fun FlowLyricsPanel(
                                     )
                                 }
                         }.blur(blur, BlurredEdgeTreatment.Unbounded)
-                        .bounceOnPress(interaction, 0.985f, enabled = isSynced)
+                        .bounceOnPress(interaction, enabled = isSynced)
                         .clip(RoundedCornerShape(10.dp))
                         .focusRing(RoundedCornerShape(10.dp))
                         .combinedClickable(

@@ -215,7 +215,7 @@ fun DownloadButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
-    val press by animateFloatAsState(if (pulsed) 0.94f else 1f, tween(120), label = "downloadPress")
+    val press by animateFloatAsState(if (pulsed) 0.976f else 1f, tween(120), label = "downloadPress")
     var watched by remember { mutableStateOf(false) }
     LaunchedEffect(ui.status) { if (ui.status == PlaylistDownloadStatus.Active) watched = true }
     val active = ui.status == PlaylistDownloadStatus.Active

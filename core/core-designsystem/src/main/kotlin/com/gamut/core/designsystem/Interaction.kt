@@ -94,7 +94,6 @@ fun Modifier.pressScale(
         val tv = LocalFormFactor.current == FormFactor.Tv
         val focusScaleResolved = if (focusScale == AutoFocusScale) (if (tv) TvFocusScale else 1f) else focusScale
         val ringWidth = if (tv) TvFocusRingWidth else FocusRingWidth
-        interaction.scaleDown = scaleDown
         interaction.hoverScale = hoverScale
         interaction.focusScale = focusScaleResolved
         this
@@ -108,7 +107,8 @@ fun Modifier.pressScale(
                     scaleX = s
                     scaleY = s
                 }
-            }.drawWithContent {
+            }.pressFeedback { interaction.press }
+            .drawWithContent {
                 val a = if (focusIndicator) interaction.ring else 0f
                 val corner = minOf(focusCorner.toPx(), size.minDimension / 2f)
                 if (a > 0.01f) {
@@ -155,10 +155,11 @@ private class PressVisuals(
 ) : MutableInteractionSource {
     var scale by mutableFloatStateOf(1f)
         private set
+    var press by mutableFloatStateOf(0f)
+        private set
     var ring by mutableFloatStateOf(0f)
         private set
 
-    var scaleDown = 0.94f
     var hoverScale = 1.02f
     var focusScale = 1f
 
@@ -191,8 +192,8 @@ private class PressVisuals(
                 pulse?.cancel()
                 pulse =
                     scope.launch {
-                        animateScale(scaleDown, BounceDefaults.PressSpec)
-                        animateScale(rest(), BounceDefaults.ReleaseSpec)
+                        animate(press, 1f, animationSpec = BounceDefaults.PressSpec) { v, _ -> press = v }
+                        animate(press, 0f, animationSpec = BounceDefaults.ReleaseSpec) { v, _ -> press = v }
                     }
                 return
             }
@@ -212,7 +213,7 @@ private class PressVisuals(
             ringJob?.cancel()
             ringJob = scope.launch { animate(ring, ringTarget, animationSpec = tween(120)) { v, _ -> ring = v } }
         }
-        if (pulse?.isActive != true && scale != rest()) {
+        if (scale != rest()) {
             settle?.cancel()
             settle = scope.launch { animateScale(rest(), BounceDefaults.ReleaseSpec) }
         }

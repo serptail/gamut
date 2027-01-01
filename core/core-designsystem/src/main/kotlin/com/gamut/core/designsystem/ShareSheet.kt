@@ -121,8 +121,8 @@ private fun Modifier.bounceClick(onClick: () -> Unit): Modifier =
         val pulsed by source.collectIsPulsedAsState()
         val hovered by source.collectIsHoveredAsState()
         val scale by animateFloatAsState(
-            targetValue = if (pulsed) 0.97f else 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = if (pulsed) 0.988f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
             label = "bounce",
         )
         val tint by animateColorAsState(

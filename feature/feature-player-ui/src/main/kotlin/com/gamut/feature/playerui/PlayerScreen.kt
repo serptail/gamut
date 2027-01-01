@@ -742,7 +742,7 @@ fun PlayerScreen(
                         } else {
                             Spacer(Modifier.height(10.dp))
                             Spacer(Modifier.weight(0.2f))
-                            Box(Modifier.fillMaxWidth().volumeHudAnchor(volumeHud), contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                 MeshSleeve(
                                     url = rawArt,
                                     isPlaying = shownPlaying,
@@ -750,7 +750,8 @@ fun PlayerScreen(
                                         Modifier
                                             .fillMaxWidth()
                                             .widthIn(max = minOf(coverMax, MeshSleeveMaxWidth))
-                                            .then(meshSeam.onSleeve),
+                                            .then(meshSeam.onSleeve)
+                                            .volumeHudAnchor(volumeHud),
                                     dockEnabled = !lyricsPanelOpen,
                                     motion = motionCover,
                                 )
@@ -816,9 +817,14 @@ fun PlayerScreen(
                                 Modifier.bounceTap(onClick = player::skipPrevious).padding(SideButtonPadding),
                                 size = SideButtonSize,
                             )
-                            Box(Modifier.weight(1f).volumeHudAnchor(volumeHud), contentAlignment = Alignment.Center) {
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                 ArtworkWithRing(
-                                    modifier = Modifier.fillMaxWidth().widthIn(max = coverMax).focusRequester(coverFocus),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .widthIn(max = coverMax)
+                                            .focusRequester(coverFocus)
+                                            .volumeHudAnchor(volumeHud),
                                     url = rawArt,
                                     progress = progressProvider,
                                     onScrub = { scrubFraction = it },
@@ -1017,7 +1023,7 @@ fun PlayerScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(48.dp),
                                     ) {
-                                        Box(Modifier.weight(1f).volumeHudAnchor(volumeHud), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                             if (meshStyle) {
                                                 MeshSleeve(
                                                     url = rawArt,
@@ -1026,13 +1032,19 @@ fun PlayerScreen(
                                                         Modifier
                                                             .fillMaxWidth()
                                                             .widthIn(max = minOf(coverSide, MeshSleeveMaxWidth))
-                                                            .then(meshSeam.onSleeve),
+                                                            .then(meshSeam.onSleeve)
+                                                            .volumeHudAnchor(volumeHud),
                                                     dockEnabled = !lyricsPanelOpen,
                                                     motion = motionCover,
                                                 )
                                             } else {
                                                 ArtworkWithRing(
-                                                    modifier = Modifier.fillMaxWidth().widthIn(max = coverSide).focusRequester(coverFocus),
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .widthIn(max = coverSide)
+                                                            .focusRequester(coverFocus)
+                                                            .volumeHudAnchor(volumeHud),
                                                     url = rawArt,
                                                     progress = progressProvider,
                                                     onScrub = { scrubFraction = it },

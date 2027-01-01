@@ -718,7 +718,7 @@ private fun SourceCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
-    val scale by animateFloatAsState(if (pulsed) 0.96f else 1f, spring(stiffness = 900f), label = "cardScale")
+    val scale by animateFloatAsState(if (pulsed) 0.984f else 1f, spring(stiffness = 900f), label = "cardScale")
     val appear = rememberAppear(appearDelay)
     Panel(
         modifier =
@@ -1184,7 +1184,7 @@ private fun OptionCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
-    val scale by animateFloatAsState(if (pulsed) 0.96f else 1f, spring(stiffness = 900f), label = "optionScale")
+    val scale by animateFloatAsState(if (pulsed) 0.984f else 1f, spring(stiffness = 900f), label = "optionScale")
     val ring by animateColorAsState(if (selected) ink(0.95f) else Color.Transparent, tween(220), label = "optionRing")
     val badge by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 400f), label = "optionBadge")
     val shape = RoundedCornerShape(26.dp)
@@ -1475,7 +1475,7 @@ internal fun PrimaryButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
-    val scale by animateFloatAsState(if (pulsed) 0.97f else 1f, spring(stiffness = 900f), label = "primaryScale")
+    val scale by animateFloatAsState(if (pulsed) 0.988f else 1f, spring(stiffness = 900f), label = "primaryScale")
     val onPrimary = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
     Box(
         modifier
@@ -1532,7 +1532,7 @@ private fun GhostButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
-    val scale by animateFloatAsState(if (pulsed) 0.97f else 1f, spring(stiffness = 900f), label = "ghostScale")
+    val scale by animateFloatAsState(if (pulsed) 0.988f else 1f, spring(stiffness = 900f), label = "ghostScale")
     Box(
         modifier
             .height(BUTTON_HEIGHT)
@@ -1660,7 +1660,7 @@ private fun GoogleButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
-    val scale by animateFloatAsState(if (pulsed) 0.97f else 1f, spring(stiffness = 900f), label = "googleButtonScale")
+    val scale by animateFloatAsState(if (pulsed) 0.988f else 1f, spring(stiffness = 900f), label = "googleButtonScale")
     val onPrimary = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
     Row(
         modifier

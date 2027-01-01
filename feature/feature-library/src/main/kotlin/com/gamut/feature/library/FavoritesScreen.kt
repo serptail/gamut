@@ -192,7 +192,7 @@ fun FavoritesScreen(
     val beat = remember { Animatable(1f) }
     LaunchedEffect(songs.size) {
         beat.animateTo(1.3f, tween(140))
-        beat.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+        beat.animateTo(1f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
     }
     TransparentStatusBar(darkIcons = palette.isLight)
 

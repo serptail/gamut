@@ -407,7 +407,7 @@ fun AppearanceScreen(
                 hint =
                     when (albumStyle) {
                         AlbumStyle.Classic -> "A large cover, the title and a small facts line beside round controls, and songs as flat rows."
-                        AlbumStyle.Soft -> "A centered cover over a faint glow of its colours, one soft capsule of controls, and songs in one rounded block."
+                        AlbumStyle.Soft -> "A centered cover, one soft capsule of controls, and songs in one rounded block."
                         AlbumStyle.Full -> "The cover fills the top edge to edge and melts into the page, with the title written over it and round controls below."
                     },
             )
