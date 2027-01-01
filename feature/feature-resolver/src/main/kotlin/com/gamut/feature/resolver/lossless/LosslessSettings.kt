@@ -111,9 +111,9 @@ class LosslessSettings
             return State(prefs.getBoolean(K_PREFER, true), sources)
         }
 
-        private companion object {
+        internal companion object {
             const val JIOSAAVN_ID = "jiosaavn"
-            const val K_PREFER = "prefer_lossless"
-            const val K_SOURCES = "sources"
+            private const val K_PREFER = "prefer_lossless"
+            private const val K_SOURCES = "sources"
         }
     }

@@ -562,10 +562,10 @@ internal fun OriginalVoice(
         Text(
             text = line.text,
             style = own,
-            color = Color.White.copy(alpha = lit * ORIGINAL_ALPHA),
+            color = Color.White,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
-            modifier = modifier,
+            modifier = modifier.fadeAsWhole(lit * ORIGINAL_ALPHA),
         )
     }
 }
@@ -610,8 +610,8 @@ private fun FlowVoice(
         Text(
             text = line.text,
             style = style,
-            color = Color.White.copy(alpha = lit),
-            modifier = modifier.padding(GLOW_ROOM),
+            color = Color.White,
+            modifier = modifier.fadeAsWhole(lit).padding(GLOW_ROOM),
         )
     }
 }

@@ -17,23 +17,38 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
 
 internal fun isRtl(text: String): Boolean {
     var rtlCount = 0
@@ -78,12 +93,6 @@ private val WIPE_FEATHER = 30.dp
 
 private val WORD_RISE = 2.dp
 
-private const val GROW_HEADROOM = 3f
-
-private const val ASCENT_REACH = 0.82f
-private const val DESCENT_FLOOR = 0.32f
-private const val LAST_LINE_DESCENT = 0.45f
-
 private const val PHASE_BEFORE = 0
 private const val PHASE_MOVING = 1
 private const val PHASE_AFTER = 2
@@ -107,8 +116,12 @@ internal fun SweptFlowLine(
     centered: Boolean = false,
 ) {
     var layout by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
+    val pick = remember { RowPick() }
 
     val growth = remember { CharGrowth() }
+
+    val measurer = rememberTextMeasurer()
+    val rows = remember(layout) { layout?.let { measurer.isolateRows(it) }.orEmpty() }
 
     val phase =
         remember(line, clock) {
@@ -148,6 +161,8 @@ internal fun SweptFlowLine(
                             inset = glowRoom.toPx(),
                             peak = WORD_RISE.toPx(),
                             growth = growth,
+                            rows = rows,
+                            pick = pick,
                         )
                     }
                 }.then(inner)
@@ -157,34 +172,23 @@ internal fun SweptFlowLine(
     val sweep =
         Modifier.drawWithContent {
             val position = drawnAt()
+            val measured = layout
             when {
-                position >= line.endMs -> {
-                    drawContent()
-                }
-
-                position <= line.timeMs -> {
-                    Unit
-                }
-
-                else -> {
-                    layout?.let {
-                        sweepTo(it, line.revealedChars(position), line.sweepSpans, feather)
-                    }
-                }
+                position >= line.endMs -> drawPicked(rows, pick, color)
+                position <= line.timeMs -> Unit
+                measured != null -> sweepTo(measured, rows, pick, color, line.revealedChars(position), line.sweepSpans, feather)
             }
         }
 
     val dimSweep =
-        if (dimColor == color) {
-            Modifier
-        } else {
-            Modifier.drawWithContent {
-                val position = drawnAt()
-                when {
-                    position >= line.endMs -> Unit
-                    position <= line.timeMs -> drawContent()
-                    else -> layout?.let { unsungOnly(it, line.revealedChars(position), line.sweepSpans) } ?: drawContent()
-                }
+        Modifier.drawWithContent {
+            val position = drawnAt()
+            val measured = layout
+            val dim = dimColor.copy(alpha = 1f)
+            when {
+                dimColor != color && position >= line.endMs -> Unit
+                dimColor == color || position <= line.timeMs || measured == null -> drawPicked(rows, pick, dim)
+                else -> unsungOnly(measured, rows, pick, dim, line.revealedChars(position), line.sweepSpans)
             }
         }
 
@@ -201,11 +205,11 @@ internal fun SweptFlowLine(
         Text(
             text = line.text,
             style = style,
-            color = dimColor.copy(alpha = dimAlpha),
+            color = dimColor.copy(alpha = 1f),
             maxLines = maxLines,
             overflow = overflow,
             onTextLayout = { layout = it },
-            modifier = riseAgainst(room.then(dimSweep)),
+            modifier = riseAgainst(Modifier.fadeAsWhole(dimAlpha * dimColor.alpha).then(room).then(dimSweep)),
         )
         if (glowAlpha > 0.01f) {
             Text(
@@ -229,6 +233,8 @@ internal fun SweptFlowLine(
                                 inset = glowRoom.toPx(),
                                 peak = WORD_RISE.toPx(),
                                 growth = growth,
+                                rows = rows,
+                                color = color,
                             )
                         },
             )
@@ -239,17 +245,12 @@ internal fun SweptFlowLine(
             color = color,
             maxLines = maxLines,
             overflow = overflow,
-            modifier =
-                riseAgainst(
-                    Modifier
-                        .graphicsLayer {
-                            compositingStrategy = if (feather) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-                        }.then(room)
-                        .then(sweep),
-                ),
+            modifier = riseAgainst(room.then(sweep)),
         )
     }
 }
+
+private val LAYER_BLEED = 48.dp
 
 private fun ContentDrawScope.glowGrown(
     layout: TextLayoutResult,
@@ -258,8 +259,10 @@ private fun ContentDrawScope.glowGrown(
     inset: Float,
     peak: Float,
     growth: CharGrowth,
+    rows: List<TextLayoutResult>,
+    color: Color,
 ) {
-    if (!line.isGrowing(positionMs)) return
+    if (rows.size != layout.lineCount || !line.isGrowing(positionMs)) return
     val em =
         layout.layoutInput.style.fontSize
             .toPx()
@@ -272,35 +275,32 @@ private fun ContentDrawScope.glowGrown(
             word.sampleInto(char - span.first, positionMs, growth)
             if (growth.bloom <= 0.01f) continue
             val visualLine = layout.getLineForOffset(char)
-            val from = layout.xOn(char, visualLine, inset)
-            val to = layout.xOn(char + 1, visualLine, inset)
+            val box = layout.getBoundingBox(char)
+            val from = box.left + inset
+            val to = box.right + inset
             if (to <= from) continue
             val dx = growth.shift * em
             val dy = -growth.rise * peak * fall
             val rowTop = layout.getLineTop(visualLine) + inset
             val bottom = layout.getLineBottom(visualLine) + inset
-            val bandTop = layout.bandTop(visualLine, em) + inset
-            val bandBottom = layout.bandBottom(visualLine, em) + inset
             val overhang = (to - from) * (growth.scale - 1f) / 2f
-            clipRect(
-                left = from - overhang + dx,
-                top = minOf(rowTop, bandTop) - peak * GROW_HEADROOM,
-                right = to + overhang + dx,
-                bottom = maxOf(bottom, bandBottom),
-            ) {
-                translate(left = dx, top = dy) {
-                    scale(
-                        growth.scale,
-                        growth.scale,
-                        Offset((from + to) / 2f, (rowTop + bottom) / 2f),
-                    ) {
-                        this@glowGrown.drawContent()
+            val bleed = LAYER_BLEED.toPx()
+            clipRect(left = from - overhang + dx, top = -bleed, right = to + overhang + dx, bottom = size.height + bleed) {
+                inLayer(1f) {
+                    translate(left = dx, top = dy) {
+                        scale(
+                            growth.scale,
+                            growth.scale,
+                            Offset((from + to) / 2f, (rowTop + bottom) / 2f),
+                        ) {
+                            drawText(rows[visualLine], color = color)
+                        }
                     }
+                    drawRect(
+                        color = Color.White.copy(alpha = growth.bloom),
+                        blendMode = BlendMode.DstIn,
+                    )
                 }
-                drawRect(
-                    color = Color.White.copy(alpha = growth.bloom),
-                    blendMode = BlendMode.DstIn,
-                )
             }
         }
     }
@@ -313,63 +313,49 @@ private fun ContentDrawScope.riseWith(
     inset: Float,
     peak: Float,
     growth: CharGrowth,
+    rows: List<TextLayoutResult>,
+    pick: RowPick,
 ) {
-    if (!line.isLifted(positionMs)) {
+    if (rows.size != layout.lineCount || !line.isLifted(positionMs)) {
         drawContent()
         return
     }
     val em =
         layout.layoutInput.style.fontSize
             .toPx()
+    val bleed = LAYER_BLEED.toPx()
     for (visualLine in 0 until layout.lineCount) {
         val lineStart = layout.getLineStart(visualLine)
         val lineEnd = layout.getLineEnd(visualLine, visibleEnd = true)
         val top = layout.getLineTop(visualLine) + inset
         val bottom = layout.rowBottom(visualLine, em) + inset
-        val bandTop = layout.bandTop(visualLine, em) + inset
-        val bandBottom = layout.bandBottom(visualLine, em) + inset
-        var at = lineStart
-        var edge = layout.getLineLeft(visualLine) + inset
-        for (index in line.words.indices) {
-            val span = line.wordSpans[index]
-            val start = maxOf(span.first, lineStart)
-            val end = minOf(span.last + 1, lineEnd)
-            if (start >= end) continue
-            val held = line.growingAt(index)?.takeIf { positionMs in it.startMs..it.restsAtMs }
-            val lift = line.wordLift(index, positionMs)
-            if (held == null && lift <= 0.01f) continue
-            val from = layout.xOn(start, visualLine, inset)
-            val to = layout.xOn(end, visualLine, inset)
-            if (to <= from) continue
-            if (start > at) sliceRisen(edge, bandTop, from, bandBottom, 0f)
-            if (held != null) {
-                growEach(
-                    layout,
-                    held,
-                    line,
-                    positionMs,
-                    visualLine,
-                    start,
-                    end,
-                    top,
-                    bottom,
-                    bandTop,
-                    bandBottom,
-                    inset,
-                    peak,
-                    em,
-                    growth,
-                )
+        val lifted =
+            line.words.indices
+                .mapNotNull { index ->
+                    val span = line.wordSpans[index]
+                    val start = maxOf(span.first, lineStart)
+                    val end = minOf(span.last + 1, lineEnd)
+                    if (start >= end || layout.getBidiRunDirection(start) == ResolvedTextDirection.Rtl) return@mapNotNull null
+                    val held = line.growingAt(index)?.takeIf { positionMs in it.startMs..it.restsAtMs }
+                    val lift = line.wordLift(index, positionMs)
+                    if (held == null && lift <= 0.01f) return@mapNotNull null
+                    val (from, to) = layout.spanBounds(start, end) ?: return@mapNotNull null
+                    LiftedWord(start, end, from + inset, to + inset, lift, held)
+                }.sortedBy { it.left }
+        pick.row = visualLine
+        var edge = -bleed
+        for (word in lifted) {
+            sliceRisen(edge, word.left, 0f)
+            if (word.held != null) {
+                growEach(layout, word.held, line, positionMs, word.start, word.end, top, bottom, inset, peak, em, growth)
             } else {
-                sliceRisen(from, bandTop - peak, to, bandBottom, -lift * peak)
+                sliceRisen(word.left, word.right, -word.lift * peak)
             }
-            at = end
-            edge = to
+            edge = word.right
         }
-        if (at < lineEnd) {
-            sliceRisen(edge, bandTop, layout.getLineRight(visualLine) + inset, bandBottom, 0f)
-        }
+        sliceRisen(edge, size.width + bleed, 0f)
     }
+    pick.row = -1
 }
 
 @Suppress("LongParameterList")
@@ -378,13 +364,10 @@ private fun ContentDrawScope.growEach(
     word: GrowingWord,
     line: FlowLine,
     positionMs: Long,
-    visualLine: Int,
     start: Int,
     end: Int,
     top: Float,
     bottom: Float,
-    bandTop: Float,
-    bandBottom: Float,
     inset: Float,
     peak: Float,
     em: Float,
@@ -392,21 +375,19 @@ private fun ContentDrawScope.growEach(
 ) {
     val fall = line.wordFall(word.index, positionMs)
     val first = line.wordSpans[word.index].first
-    val ceiling = minOf(top, bandTop) - peak * GROW_HEADROOM
     val middle = (top + bottom) / 2f
     for (char in start until end) {
         word.sampleInto(char - first, positionMs, growth)
-        val from = layout.xOn(char, visualLine, inset)
-        val to = layout.xOn(char + 1, visualLine, inset)
+        val box = layout.getBoundingBox(char)
+        val from = box.left + inset
+        val to = box.right + inset
         if (to <= from) continue
         val dx = growth.shift * em
         val dy = -growth.rise * peak * fall
         val overhang = (to - from) * (growth.scale - 1f) / 2f
         clipShiftedDown(
             left = from - overhang + dx,
-            top = ceiling,
             right = to + overhang + dx,
-            bottom = maxOf(bottom, bandBottom),
             dy = dy,
         ) {
             translate(left = dx) {
@@ -414,36 +395,6 @@ private fun ContentDrawScope.growEach(
                     this@growEach.drawContent()
                 }
             }
-        }
-    }
-}
-
-private fun TextLayoutResult.xOn(
-    offset: Int,
-    visualLine: Int,
-    inset: Float,
-): Float {
-    val lineStart = getLineStart(visualLine)
-    val lineEndVisible = getLineEnd(visualLine, visibleEnd = true)
-    val lineLeft = getLineLeft(visualLine) + inset
-    val lineRight = getLineRight(visualLine) + inset
-
-    val rtl =
-        getParagraphDirection(lineStart.coerceIn(0, (layoutInput.text.length - 1).coerceAtLeast(0))) ==
-            ResolvedTextDirection.Rtl
-
-    return when {
-        offset <= lineStart -> {
-            if (rtl) lineRight else lineLeft
-        }
-
-        offset >= lineEndVisible -> {
-            if (rtl) lineLeft else lineRight
-        }
-
-        else -> {
-            (getHorizontalPosition(offset, usePrimaryDirection = true) + inset)
-                .coerceIn(lineLeft, lineRight)
         }
     }
 }
@@ -458,215 +409,257 @@ private fun TextLayoutResult.rowBottom(
         maxOf(getLineBottom(visualLine), getLineBaseline(visualLine) + em * 0.3f)
     }
 
-private fun TextLayoutResult.bandTop(
-    visualLine: Int,
-    em: Float,
-): Float =
-    if (visualLine == 0) {
-        minOf(getLineTop(0), getLineBaseline(0) - em)
-    } else {
-        seam(visualLine - 1, em)
+private fun TextMeasurer.isolateRows(layout: TextLayoutResult): List<TextLayoutResult> {
+    if (layout.lineCount < 2) return listOf(layout)
+    val input = layout.layoutInput
+    val width = ceil(layout.multiParagraph.width).toInt()
+    val hidden = SpanStyle(color = Color.Transparent)
+    return List(layout.lineCount) { row ->
+        val start = layout.getLineStart(row)
+        val end = layout.getLineEnd(row, visibleEnd = false)
+        measure(
+            text =
+                buildAnnotatedString {
+                    append(input.text)
+                    if (start > 0) addStyle(hidden, 0, start)
+                    if (end < input.text.length) addStyle(hidden, end, input.text.length)
+                },
+            style = input.style,
+            overflow = input.overflow,
+            softWrap = input.softWrap,
+            maxLines = input.maxLines,
+            constraints = Constraints(minWidth = width, maxWidth = width),
+            layoutDirection = input.layoutDirection,
+            density = input.density,
+            fontFamilyResolver = input.fontFamilyResolver,
+            skipCache = true,
+        )
     }
-
-private fun TextLayoutResult.bandBottom(
-    visualLine: Int,
-    em: Float,
-): Float =
-    if (visualLine < lineCount - 1) {
-        seam(visualLine, em)
-    } else {
-        maxOf(getLineBottom(visualLine), getLineBaseline(visualLine) + em * LAST_LINE_DESCENT)
-    }
-
-private fun TextLayoutResult.seam(
-    visualLine: Int,
-    em: Float,
-): Float {
-    val baseline = getLineBaseline(visualLine)
-    val nextAscender = getLineBaseline(visualLine + 1) - em * ASCENT_REACH
-    return maxOf(baseline + em * DESCENT_FLOOR, nextAscender)
 }
 
-private fun ContentDrawScope.unsungOnly(
-    layout: TextLayoutResult,
-    revealedChars: Float,
-    spans: List<IntRange>,
+private inline fun DrawScope.inLayer(
+    alpha: Float,
+    block: () -> Unit,
 ) {
-    if (revealedChars <= 0f) {
-        drawContent()
-        return
+    val bleed = LAYER_BLEED.toPx()
+    drawIntoCanvas { canvas ->
+        canvas.saveLayer(
+            Rect(-bleed, -bleed, size.width + bleed, size.height + bleed),
+            Paint().apply { this.alpha = alpha },
+        )
+        block()
+        canvas.restore()
     }
-    val textLen = layout.layoutInput.text.length
-    if (revealedChars >= textLen) return
-    val offset = layout.getLineStart(0).coerceIn(0, (textLen - 1).coerceAtLeast(0))
-    val rtl = layout.getParagraphDirection(offset) == ResolvedTextDirection.Rtl
-    val em =
-        layout.layoutInput.style.fontSize
-            .toPx()
-    for (visualLine in 0 until layout.lineCount) {
-        val lineStart = layout.getLineStart(visualLine)
-        val lineEndAll = layout.getLineEnd(visualLine, visibleEnd = false)
-        val top = layout.bandTop(visualLine, em)
-        val bottom = layout.bandBottom(visualLine, em)
-        when {
-            revealedChars <= lineStart -> {
-                clipRect(top = top, bottom = bottom) { this@unsungOnly.drawContent() }
-            }
+}
 
-            revealedChars >= lineEndAll -> {
-                Unit
-            }
-
-            else -> {
-                val at =
-                    horizontalAt(layout, revealedChars, visualLine, spans)
-                        .coerceIn(layout.getLineLeft(visualLine), layout.getLineRight(visualLine))
-                if (rtl) {
-                    clipRect(left = 0f, top = top, right = at, bottom = bottom) { this@unsungOnly.drawContent() }
-                } else {
-                    clipRect(left = at, top = top, right = size.width, bottom = bottom) { this@unsungOnly.drawContent() }
-                }
-            }
+internal fun Modifier.fadeAsWhole(alpha: Float): Modifier =
+    drawWithContent {
+        if (alpha >= 1f) {
+            drawContent()
+        } else {
+            inLayer(alpha.coerceAtLeast(0f)) { drawContent() }
         }
+    }
+
+private fun DrawScope.drawRow(
+    row: TextLayoutResult,
+    color: Color,
+    left: Float = -LAYER_BLEED.toPx(),
+    right: Float = size.width + LAYER_BLEED.toPx(),
+) {
+    val bleed = LAYER_BLEED.toPx()
+    clipRect(left = left, top = -bleed, right = right, bottom = size.height + bleed) {
+        drawText(row, color = color)
     }
 }
 
 private fun ContentDrawScope.sliceRisen(
     from: Float,
-    top: Float,
     to: Float,
-    bottom: Float,
     dy: Float,
 ) {
     if (to <= from) return
-    clipShiftedDown(left = from, top = top, right = to, bottom = bottom, dy = dy) {
+    clipShiftedDown(left = from, right = to, dy = dy) {
         this@sliceRisen.drawContent()
     }
 }
 
 private inline fun ContentDrawScope.clipShiftedDown(
     left: Float,
-    top: Float,
     right: Float,
-    bottom: Float,
     dy: Float,
     crossinline block: ContentDrawScope.() -> Unit,
 ) {
     val scope = this
-    clipRect(left = left, top = top, right = right, bottom = bottom) {
+    val bleed = LAYER_BLEED.toPx()
+    clipRect(left = left, top = -bleed, right = right, bottom = size.height + bleed) {
         translate(top = dy) { scope.block() }
     }
 }
 
-private fun horizontalAt(
-    layout: TextLayoutResult,
-    chars: Float,
-    visualLine: Int,
-    spans: List<IntRange>,
-): Float {
-    val lineStart = layout.getLineStart(visualLine)
-    val lineEndVisible = layout.getLineEnd(visualLine, visibleEnd = true)
-    val lineEndAll = layout.getLineEnd(visualLine, visibleEnd = false)
-    val word = spans.firstOrNull { chars >= it.first && chars < it.last + 1 }
-    if (word != null && word.first >= lineStart && word.last + 1 <= lineEndVisible) {
-        val from = layout.xOn(word.first, visualLine, 0f)
-        val to = layout.xOn(word.last + 1, visualLine, 0f)
-        return from + (to - from) * (chars - word.first) / (word.last + 1 - word.first)
+private class RowPick {
+    var row = -1
+}
+
+private class LiftedWord(
+    val start: Int,
+    val end: Int,
+    val left: Float,
+    val right: Float,
+    val lift: Float,
+    val held: GrowingWord?,
+)
+
+private fun ContentDrawScope.drawPicked(
+    rows: List<TextLayoutResult>,
+    pick: RowPick,
+    color: Color,
+) {
+    val row = rows.getOrNull(pick.row)
+    if (row == null) drawContent() else drawRow(row, color)
+}
+
+private fun TextLayoutResult.spanBounds(
+    start: Int,
+    end: Int,
+): Pair<Float, Float>? {
+    var left = Float.POSITIVE_INFINITY
+    var right = Float.NEGATIVE_INFINITY
+    for (index in start until end) {
+        val box = getBoundingBox(index)
+        if (box.width <= 0f) continue
+        left = minOf(left, box.left)
+        right = maxOf(right, box.right)
     }
-    val index = chars.toInt().coerceIn(lineStart, lineEndAll)
-    val here = layout.xOn(index, visualLine, 0f)
-    val rawNext = index + 1
-    val textLen = layout.layoutInput.text.length
-    val spills = layout.getLineForOffset(rawNext.coerceIn(0, textLen)) != visualLine
-    val next: Float =
-        if (spills) {
-            if (rawNext > lineEndVisible) {
-                val rtl =
-                    layout.getParagraphDirection(
-                        visualLine.coerceAtMost(lineEndAll).coerceIn(0, (textLen - 1).coerceAtLeast(0)),
-                    ) == ResolvedTextDirection.Rtl
-                if (rtl) layout.getLineLeft(visualLine) else layout.getLineRight(visualLine)
+    return if (left < right) left to right else null
+}
+
+private class Sung(
+    val solid: Path,
+    val fadeFrom: Float,
+    val fadeTo: Float,
+)
+
+private fun ContentDrawScope.sungOn(
+    layout: TextLayoutResult,
+    visualLine: Int,
+    revealedChars: Float,
+    spans: List<IntRange>,
+    featherPx: Float,
+): Sung {
+    val bleed = LAYER_BLEED.toPx()
+    val lineStart = layout.getLineStart(visualLine)
+    val lineEnd = layout.getLineEnd(visualLine, visibleEnd = true)
+    val solid = Path()
+    var fadeFrom = 0f
+    var fadeTo = 0f
+
+    fun add(
+        left: Float,
+        right: Float,
+    ) {
+        if (right > left) solid.addRect(Rect(left, -bleed, right, size.height + bleed))
+    }
+
+    if (revealedChars >= lineEnd) {
+        add(-bleed, size.width + bleed)
+        return Sung(solid, fadeFrom, fadeTo)
+    }
+
+    var runStart = lineStart
+    while (runStart < lineEnd && runStart < revealedChars) {
+        val direction = layout.getBidiRunDirection(runStart)
+        var runEnd = runStart + 1
+        while (runEnd < lineEnd && layout.getBidiRunDirection(runEnd) == direction) runEnd++
+        val run = layout.spanBounds(runStart, runEnd)
+        if (run != null) {
+            val left = if (run.first <= layout.getLineLeft(visualLine) + 1f) -bleed else run.first
+            val right = if (run.second >= layout.getLineRight(visualLine) - 1f) size.width + bleed else run.second
+            if (revealedChars >= runEnd) {
+                add(left, right)
             } else {
-                layout.xOn(rawNext.coerceAtMost(lineEndVisible), visualLine, 0f)
+                val at = revealedChars.toInt()
+                val span = spans.firstOrNull { at in it }
+                val from = maxOf(span?.first ?: at, runStart)
+                val to = minOf(span?.let { it.last + 1 } ?: (at + 1), runEnd)
+                val piece = layout.spanBounds(from, to)
+                if (piece != null) {
+                    val through = ((revealedChars - from) / (to - from)).coerceIn(0f, 1f)
+                    val width = (piece.second - piece.first) * through
+                    if (direction == ResolvedTextDirection.Rtl) {
+                        val edge = piece.second - width
+                        add(edge, right)
+                        fadeFrom = edge
+                        fadeTo = maxOf(edge - featherPx, run.first)
+                    } else {
+                        val edge = piece.first + width
+                        add(left, edge)
+                        fadeFrom = edge
+                        fadeTo = minOf(edge + featherPx, run.second)
+                    }
+                }
             }
-        } else {
-            layout.xOn(rawNext, visualLine, 0f)
         }
-    return here + (next - here) * (chars - index)
+        runStart = runEnd
+    }
+    return Sung(solid, fadeFrom, fadeTo)
+}
+
+private fun ContentDrawScope.unsungOnly(
+    layout: TextLayoutResult,
+    rows: List<TextLayoutResult>,
+    pick: RowPick,
+    color: Color,
+    revealedChars: Float,
+    spans: List<IntRange>,
+) {
+    if (revealedChars <= 0f || rows.size != layout.lineCount) {
+        drawPicked(rows, pick, color)
+        return
+    }
+    for (visualLine in 0 until layout.lineCount) {
+        if (pick.row >= 0 && pick.row != visualLine) continue
+        val sung = sungOn(layout, visualLine, revealedChars, spans, 0f)
+        clipPath(sung.solid, ClipOp.Difference) { drawRow(rows[visualLine], color) }
+    }
 }
 
 private fun ContentDrawScope.sweepTo(
     layout: TextLayoutResult,
+    rows: List<TextLayoutResult>,
+    pick: RowPick,
+    color: Color,
     revealedChars: Float,
     spans: List<IntRange>,
     feather: Boolean,
 ) {
     if (revealedChars <= 0f) return
-    val textLen = layout.layoutInput.text.length
-    if (revealedChars >= textLen) {
+    if (rows.size != layout.lineCount) {
         drawContent()
         return
     }
-    val offset = layout.getLineStart(0).coerceIn(0, (textLen - 1).coerceAtLeast(0))
-    val rtl = layout.getParagraphDirection(offset) == ResolvedTextDirection.Rtl
-
+    val featherPx = if (feather) WIPE_FEATHER.toPx() else 0f
     for (visualLine in 0 until layout.lineCount) {
-        val lineStart = layout.getLineStart(visualLine)
-        val lineEndAll = layout.getLineEnd(visualLine, visibleEnd = false)
+        if (pick.row >= 0 && pick.row != visualLine) continue
+        val sung = sungOn(layout, visualLine, revealedChars, spans, featherPx)
+        clipPath(sung.solid) { drawRow(rows[visualLine], color) }
 
-        if (revealedChars <= lineStart) return
-
-        val cut = revealedChars < lineEndAll
-        val charPos =
-            if (cut) {
-                horizontalAt(layout, revealedChars, visualLine, spans)
-            } else {
-                if (rtl) layout.getLineLeft(visualLine) else layout.getLineRight(visualLine)
-            }
-
-        val lineLeft = layout.getLineLeft(visualLine)
-        val lineRight = layout.getLineRight(visualLine)
-        val safeCharPos = charPos.coerceIn(lineLeft, lineRight)
-
-        val featherPx =
-            if (feather && cut) {
-                minOf(
-                    WIPE_FEATHER.toPx(),
-                    if (rtl) lineRight - safeCharPos else safeCharPos - lineLeft,
-                )
-            } else {
-                0f
-            }
-        val lead =
-            if (rtl) {
-                (safeCharPos - featherPx).coerceAtLeast(lineLeft)
-            } else {
-                (safeCharPos + featherPx).coerceAtMost(lineRight)
-            }
-
-        val (clipLeft, clipRight) = if (rtl) lead to lineRight else lineLeft to lead
-        if (clipLeft >= clipRight) continue
-
-        val em =
-            layout.layoutInput.style.fontSize
-                .toPx()
-        val top = layout.bandTop(visualLine, em)
-        val bottom = layout.bandBottom(visualLine, em)
-        clipRect(left = clipLeft, top = top, right = clipRight, bottom = bottom) {
-            this@sweepTo.drawContent()
-        }
-
-        if (featherPx < 0.5f) continue
-
-        clipRect(top = top, bottom = bottom) {
+        val left = minOf(sung.fadeFrom, sung.fadeTo)
+        val right = maxOf(sung.fadeFrom, sung.fadeTo)
+        if (right - left < 0.5f) continue
+        val bleed = LAYER_BLEED.toPx()
+        inLayer(1f) {
+            drawRow(rows[visualLine], color, left = left, right = right)
             drawRect(
                 brush =
                     Brush.horizontalGradient(
                         0f to Color.White,
                         1f to Color.Transparent,
-                        startX = safeCharPos,
-                        endX = if (rtl) safeCharPos - featherPx else safeCharPos + featherPx,
+                        startX = sung.fadeFrom,
+                        endX = sung.fadeTo,
                     ),
+                topLeft = Offset(left, -bleed),
+                size = Size(right - left, size.height + bleed * 2),
                 blendMode = BlendMode.DstIn,
             )
         }

@@ -31,7 +31,13 @@ class LosslessStreamResolver
             fastOnly: Boolean = false,
             force: Boolean = false,
         ): String? {
-            val state = settings.state.value
+            val saved = settings.state.value
+            val state =
+                if (force && saved.sources.none { it.kind == SourceKind.JIOSAAVN }) {
+                    saved.copy(sources = saved.sources + SourceConfig(LosslessSettings.JIOSAAVN_ID, kind = SourceKind.JIOSAAVN))
+                } else {
+                    saved
+                }
             val key = "${track.isrc}|${state.sources.hashCode()}|${state.preferLossless}|${LosslessOutput.capable}|${DeviceCodecs.atmosWanted}|$fastOnly"
             val now = System.currentTimeMillis()
             if (!force) cache[key]?.let { hit -> if (now - hit.at < (if (hit.url != null) HIT_TTL_MS else MISS_TTL_MS)) return hit.url }
