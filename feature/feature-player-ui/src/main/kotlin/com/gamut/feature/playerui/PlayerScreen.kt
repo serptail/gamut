@@ -687,7 +687,7 @@ fun PlayerScreen(
                         onRendered = { videoShown = true },
                         mode = if (wide) HeroMode.Backdrop else HeroMode.Rotated,
                         fit = { fold.value },
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = videoBehindScroll(fullScroll.value / size.height) },
                     )
                 }
 
