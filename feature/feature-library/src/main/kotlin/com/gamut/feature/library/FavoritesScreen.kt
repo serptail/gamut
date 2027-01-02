@@ -10,9 +10,7 @@ import com.gamut.core.designsystem.SheetPrimaryButton
 import com.gamut.core.designsystem.sheetContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -126,6 +124,7 @@ import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.TransparentStatusBar
 import com.gamut.core.designsystem.PressPulseSource
 import com.gamut.core.designsystem.collectIsPulsedAsState
+import com.gamut.core.designsystem.elasticColumn
 import com.gamut.core.designsystem.glass
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
@@ -191,8 +190,8 @@ fun FavoritesScreen(
 
     val beat = remember { Animatable(1f) }
     LaunchedEffect(songs.size) {
-        beat.animateTo(1.3f, tween(140))
-        beat.animateTo(1f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
+        beat.animateTo(1.26f, GamutMotion.press(true))
+        beat.animateTo(1f, GamutMotion.recoil)
     }
     TransparentStatusBar(darkIcons = palette.isLight)
 
@@ -529,7 +528,7 @@ private fun FavoritesList(
     val threads = albumThreads(entries, folds, nowPlayingIsrc, accent)
     LazyColumn(
         state = listState,
-        modifier = modifier.albumThreads(listState, threads, PageInset + FavoriteRailX, 10.dp + RowCover + 4.dp),
+        modifier = modifier.albumThreads(listState, threads, PageInset + FavoriteRailX, 10.dp + RowCover + 4.dp).elasticColumn(),
         contentPadding = PaddingValues(bottom = 28.dp),
     ) {
         item(key = "hero") {
@@ -798,7 +797,7 @@ private fun FavoriteRow(
     val downloading = downloadState != null && downloadState != DownloadState.Done && downloadState !is DownloadState.Failed
 
     val scope = rememberCoroutineScope()
-    val interaction = remember { PressPulseSource(scope, pressedScale = 0.985f, spec = spring()) }
+    val interaction = remember { PressPulseSource(scope, pressedScale = 0.982f) }
     val focused by interaction.collectIsFocusedAsState()
     val fill by animateColorAsState(
         if (playing) accent.copy(alpha = 0.14f) else ink(if (focused) 0.12f else 0.07f),
@@ -919,7 +918,7 @@ private fun FavoriteBlockRow(
 ) {
     val shape = blockShape(first, last)
     val scope = rememberCoroutineScope()
-    val interaction = remember { PressPulseSource(scope, pressedScale = 0.985f, spec = spring()) }
+    val interaction = remember { PressPulseSource(scope, pressedScale = 0.982f) }
     val focused by interaction.collectIsFocusedAsState()
     val fill by animateColorAsState(
         if (lit) accent.copy(alpha = 0.14f) else ink(if (focused) 0.12f else 0.07f),
@@ -1570,7 +1569,7 @@ private fun WheelSlot(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
-    val pressScale by animateFloatAsState(if (pulsed && active) 0.97f else 1f, label = "wheelRowPress")
+    val pressScale by animateFloatAsState(if (pulsed && active) 0.96f else 1f, GamutMotion.press(pulsed), label = "wheelRowPress")
     val coverMiddle = rowStart + SlotInset + (itemHeight - CoverMargin) / 2
 
     Box(

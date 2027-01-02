@@ -6,18 +6,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,10 +67,12 @@ import com.adamglin.phosphoricons.Bold
 import com.adamglin.phosphoricons.Fill
 import com.adamglin.phosphoricons.bold.ArrowCircleDown
 import com.adamglin.phosphoricons.fill.CheckCircle
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.collectIsPulsedAsState
 import com.gamut.core.designsystem.focusRing
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
+import com.gamut.core.designsystem.softResize
 import com.gamut.feature.resolver.DownloadStage
 import com.gamut.feature.resolver.DownloadState
 import com.gamut.feature.resolver.describe
@@ -215,7 +210,7 @@ fun DownloadButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
-    val press by animateFloatAsState(if (pulsed) 0.976f else 1f, tween(120), label = "downloadPress")
+    val press by animateFloatAsState(if (pulsed) 0.96f else 1f, GamutMotion.press(pulsed), label = "downloadPress")
     var watched by remember { mutableStateOf(false) }
     LaunchedEffect(ui.status) { if (ui.status == PlaylistDownloadStatus.Active) watched = true }
     val active = ui.status == PlaylistDownloadStatus.Active
@@ -229,7 +224,7 @@ fun DownloadButton(
 
     Box(
         modifier
-            .animateContentSize(tween(220))
+            .softResize()
             .height(size)
             .widthIn(min = size)
             .graphicsLayer {
@@ -431,8 +426,8 @@ fun DownloadProgressLine(
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn(tween(160)) + expandVertically(tween(200)),
-        exit = fadeOut(tween(220)) + shrinkVertically(tween(260)),
+        enter = GamutMotion.expandIn,
+        exit = GamutMotion.collapseOut,
     ) {
         val shown = last
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -492,8 +487,8 @@ fun PlaylistDownloadPanel(
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn(tween(160)) + expandVertically(tween(220)),
-        exit = fadeOut(tween(200)) + shrinkVertically(tween(240)),
+        enter = GamutMotion.expandIn,
+        exit = GamutMotion.collapseOut,
     ) {
         val shown = last
         val active = shown.status == PlaylistDownloadStatus.Active
@@ -614,7 +609,7 @@ private fun CheckCirclePop(
 ) {
     val scale = remember { Animatable(if (animate) 0.35f else 1f) }
     LaunchedEffect(animate) {
-        if (animate) scale.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium))
+        if (animate) scale.animateTo(1f, GamutMotion.pop)
     }
     Icon(
         icon,

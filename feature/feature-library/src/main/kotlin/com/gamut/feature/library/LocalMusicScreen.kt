@@ -126,6 +126,7 @@ import com.adamglin.phosphoricons.bold.X
 import com.adamglin.phosphoricons.fill.DeviceMobileCamera
 import com.adamglin.phosphoricons.fill.Heart
 import com.gamut.core.designsystem.CoverTheme
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.GamutSheet
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.LocalNavSettled
@@ -144,6 +145,8 @@ import com.gamut.core.designsystem.R as DesignR
 import com.gamut.core.designsystem.WideHero
 import com.gamut.core.designsystem.WideHeroTitle
 import com.gamut.core.designsystem.HeroPillButton
+import com.gamut.core.designsystem.elasticColumn
+import com.gamut.core.designsystem.elasticRow
 import com.gamut.core.designsystem.wideEdgeMargin
 import com.gamut.core.designsystem.onMenuKey
 
@@ -462,7 +465,7 @@ fun LocalMusicScreen(
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 24.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(bottom = 6.dp),
+                            modifier = Modifier.padding(bottom = 6.dp).elasticRow(),
                         ) {
                             item { FormatChip("All", selected = format == null) { viewModel.setFormat(null) } }
                             items(formats, key = { it }) { f ->
@@ -564,7 +567,7 @@ fun LocalMusicScreen(
             if (settled) {
                 val listInset = if (wide) (wideEdgeMargin() - 24.dp).coerceAtLeast(0.dp) else 0.dp
                 LazyColumn(
-                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = listInset),
+                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = listInset).elasticColumn(),
                     contentPadding = PaddingValues(bottom = 24.dp),
                 ) { listBody(true) }
             } else {
@@ -933,7 +936,7 @@ private fun ManualEditSheet(
                 SheetPill(TablerIcons.Photo, "Choose photo", { picker.launch("image/*") }, Modifier.weight(1f))
                 SheetPill(TablerIcons.Link, "Use link", { linkOpen = !linkOpen }, Modifier.weight(1f))
             }
-            AnimatedVisibility(linkOpen, enter = fadeIn(tween(250)) + expandVertically(tween(250))) {
+            AnimatedVisibility(linkOpen, enter = GamutMotion.expandIn) {
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.Bottom) {
                     EditField(
                         label = "Image link",
@@ -1107,7 +1110,7 @@ private fun FoundRow(
 ) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
-    AnimatedVisibility(shown, enter = fadeIn(tween(400)) + expandVertically(tween(400))) {
+    AnimatedVisibility(shown, enter = GamutMotion.expandIn) {
         SheetCoverRow(
             title = c.title,
             subtitle = (listOfNotNull(c.artist, c.album).joinToString(" · ") + " · " + c.source).trimStart(' ', '·'),

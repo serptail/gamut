@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.TablerIcons
+import com.gamut.core.designsystem.elasticRow
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.thumbArtUrl
@@ -63,7 +64,7 @@ internal fun SearchScopeRow(
     onSelect: (SearchScope) -> Unit,
 ) {
     LazyRow(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().elasticRow(),
         contentPadding = PaddingValues(horizontal = DiscoverInset, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -83,7 +84,7 @@ internal fun SearchTagRow(
     var open by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxWidth()) {
         LazyRow(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().elasticRow(),
             contentPadding = PaddingValues(horizontal = DiscoverInset, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -101,7 +102,7 @@ internal fun SearchTagRow(
             }
         if (chips.isNotEmpty()) {
             LazyRow(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().elasticRow(),
                 contentPadding = PaddingValues(horizontal = DiscoverInset, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -318,7 +319,11 @@ internal fun LazyListScope.overviewItems(
                 item(key = "top-artists") {
                     Column {
                         SectionHeader("Artists", { onScope(SearchScope.ARTISTS) })
-                        LazyRow(contentPadding = PaddingValues(horizontal = DiscoverInset), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        LazyRow(
+                            modifier = Modifier.elasticRow(),
+                            contentPadding = PaddingValues(horizontal = DiscoverInset),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
                             items(artists.take(CAROUSEL_PREVIEW), key = { it.id }) { a ->
                                 CarouselCard(a.name, artistSubtitle(a), a.imageUrl, circle = true) { onArtist(a) }
                             }
@@ -330,7 +335,11 @@ internal fun LazyListScope.overviewItems(
                 item(key = "top-albums") {
                     Column {
                         SectionHeader("Albums", { onScope(SearchScope.ALBUMS) })
-                        LazyRow(contentPadding = PaddingValues(horizontal = DiscoverInset), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        LazyRow(
+                            modifier = Modifier.elasticRow(),
+                            contentPadding = PaddingValues(horizontal = DiscoverInset),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
                             items(albums.take(CAROUSEL_PREVIEW), key = { it.id }) { a ->
                                 CarouselCard(a.title, albumSubtitle(a), a.imageUrl, circle = false) { onAlbum(a) }
                             }
@@ -342,7 +351,11 @@ internal fun LazyListScope.overviewItems(
                 item(key = "top-playlists") {
                     Column {
                         SectionHeader("Playlists", { onScope(SearchScope.PLAYLISTS) })
-                        LazyRow(contentPadding = PaddingValues(horizontal = DiscoverInset), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        LazyRow(
+                            modifier = Modifier.elasticRow(),
+                            contentPadding = PaddingValues(horizontal = DiscoverInset),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
                             items(playlists.take(CAROUSEL_PREVIEW), key = { it.id }) { p ->
                                 CarouselCard(p.title, playlistSubtitle(p), p.imageUrl, circle = false) { onPlaylist(p) }
                             }

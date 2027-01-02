@@ -7,7 +7,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import androidx.compose.animation.core.LinearEasing
@@ -15,7 +14,6 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -107,7 +105,7 @@ fun Modifier.pressScale(
                     scaleX = s
                     scaleY = s
                 }
-            }.pressFeedback { interaction.press }
+            }.pressFeedback(touch = { interaction.press.touch }) { interaction.press.depth }
             .drawWithContent {
                 val a = if (focusIndicator) interaction.ring else 0f
                 val corner = minOf(focusCorner.toPx(), size.minDimension / 2f)
@@ -155,8 +153,7 @@ private class PressVisuals(
 ) : MutableInteractionSource {
     var scale by mutableFloatStateOf(1f)
         private set
-    var press by mutableFloatStateOf(0f)
-        private set
+    val press = PressSpring(scope)
     var ring by mutableFloatStateOf(0f)
         private set
 
@@ -165,7 +162,6 @@ private class PressVisuals(
 
     private var hovered = false
     private var focused = false
-    private var pulse: Job? = null
     private var settle: Job? = null
     private var ringJob: Job? = null
 
@@ -188,13 +184,17 @@ private class PressVisuals(
     private fun handle(event: Interaction) {
         when (event) {
             is PressInteraction.Press -> {
-                settle?.cancel()
-                pulse?.cancel()
-                pulse =
-                    scope.launch {
-                        animate(press, 1f, animationSpec = BounceDefaults.PressSpec) { v, _ -> press = v }
-                        animate(press, 0f, animationSpec = BounceDefaults.ReleaseSpec) { v, _ -> press = v }
-                    }
+                press.down(event.pressPosition)
+                return
+            }
+
+            is PressInteraction.Release -> {
+                press.up()
+                return
+            }
+
+            is PressInteraction.Cancel -> {
+                press.cancel()
                 return
             }
 
@@ -215,7 +215,7 @@ private class PressVisuals(
         }
         if (scale != rest()) {
             settle?.cancel()
-            settle = scope.launch { animateScale(rest(), BounceDefaults.ReleaseSpec) }
+            settle = scope.launch { animateScale(rest(), GamutMotion.snap) }
         }
     }
 
@@ -229,16 +229,13 @@ private class PressVisuals(
 
 @Stable
 class PressPulseSource(
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val pressedScale: Float,
-    private val holdMs: Long = BounceDefaults.PulseMs,
-    private val spec: AnimationSpec<Float> = tween(PulseTweenMs),
 ) : MutableInteractionSource {
-    var scale by mutableFloatStateOf(1f)
-        private set
-
-    private var pulse: Job? = null
+    private val press = PressSpring(scope)
     private val forward = lazy(LazyThreadSafetyMode.NONE) { MutableInteractionSource() }
+
+    val scale: Float get() = 1f - (1f - pressedScale) * press.depth
 
     override val interactions: Flow<Interaction> get() = forward.value.interactions
 
@@ -253,19 +250,13 @@ class PressPulseSource(
     }
 
     private fun handle(event: Interaction) {
-        if (event !is PressInteraction.Press) return
-        pulse?.cancel()
-        pulse =
-            scope.launch {
-                val down = launch { animate(scale, pressedScale, animationSpec = spec) { v, _ -> scale = v } }
-                delay(holdMs)
-                down.cancel()
-                animate(scale, 1f, animationSpec = spec) { v, _ -> scale = v }
-            }
+        when (event) {
+            is PressInteraction.Press -> press.down(event.pressPosition)
+            is PressInteraction.Release -> press.up()
+            is PressInteraction.Cancel -> press.cancel()
+        }
     }
 }
-
-private const val PulseTweenMs = 90
 
 fun Modifier.focusRing(
     shape: Shape = RoundedCornerShape(14.dp),

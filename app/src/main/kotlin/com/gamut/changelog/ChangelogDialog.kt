@@ -117,7 +117,7 @@ fun ChangelogDialog(
                 visibleState = state,
                 enter =
                     fadeIn(tween(180)) +
-                        scaleIn(tween(GamutMotion.CONTENT_MS + 40, easing = GamutMotion.Standard), initialScale = 0.94f),
+                        scaleIn(GamutMotion.pop, initialScale = 0.9f),
                 exit = fadeOut(tween(EXIT_MS - 20)) + scaleOut(tween(EXIT_MS, easing = GamutMotion.Standard), targetScale = 0.97f),
                 modifier = Modifier.fillMaxHeight(),
             ) {

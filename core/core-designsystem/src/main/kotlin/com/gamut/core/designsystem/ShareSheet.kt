@@ -15,9 +15,7 @@ import android.provider.MediaStore
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -122,7 +120,7 @@ private fun Modifier.bounceClick(onClick: () -> Unit): Modifier =
         val hovered by source.collectIsHoveredAsState()
         val scale by animateFloatAsState(
             targetValue = if (pulsed) 0.988f else 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+            animationSpec = GamutMotion.press(pulsed),
             label = "bounce",
         )
         val tint by animateColorAsState(
@@ -356,6 +354,7 @@ internal fun ShareTargets(
     SheetSectionLabel("Send to", Modifier.padding(start = 12.dp, top = 20.dp))
 
     LazyRow(
+        modifier = Modifier.elasticRow(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

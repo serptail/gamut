@@ -1,5 +1,6 @@
 package com.gamut.feature.search
 
+import com.gamut.core.designsystem.elasticRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,7 @@ internal fun RecentlyPlayedRow(
             modifier = Modifier.padding(start = DiscoverInset, end = DiscoverInset, bottom = 12.dp),
         )
         LazyRow(
+            modifier = Modifier.elasticRow(),
             contentPadding = PaddingValues(horizontal = DiscoverInset),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

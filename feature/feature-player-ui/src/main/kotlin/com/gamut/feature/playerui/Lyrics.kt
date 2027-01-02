@@ -59,6 +59,7 @@ import androidx.core.content.res.ResourcesCompat
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.AcrylicMaterials
 import com.gamut.core.designsystem.AcrylicSurface
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.model.Track
 import com.gamut.feature.playerui.components.PlayerSpinner
 import com.gamut.feature.playerui.components.fadeOutBetween
@@ -605,7 +606,7 @@ fun LyricsSection(
             animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
             label = "lyrics-height",
         )
-        val chevron by animateFloatAsState(if (expanded) 0f else 180f, tween(250), label = "lyrics-chevron")
+        val chevron by animateFloatAsState(if (expanded) 0f else 180f, GamutMotion.snap, label = "lyrics-chevron")
 
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
             Row(

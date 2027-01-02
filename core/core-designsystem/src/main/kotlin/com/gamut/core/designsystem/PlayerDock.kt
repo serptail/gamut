@@ -1,8 +1,6 @@
 package com.gamut.core.designsystem
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -49,19 +47,21 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.PI
-import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private const val OPEN_STIFFNESS = 260f
-private const val CLOSE_STIFFNESS = 195f
-
-private const val SETTLED = 0.0005f
-
-private const val FLING_PX_PER_S = 1100f
-
 private const val PULL_FULL = 0.12f
+
+private const val OPEN_RESPONSE = 0.42f
+private const val CLOSE_RESPONSE = 0.52f
+
+private const val HOME = 0.012f
+
+private const val PACE_MEMORY = 0.05f
+
+private const val SHOWS_ENOUGH = 0.6f
 
 private const val MIN_TRAVEL_PX = 240f
 private const val TILT_DEGREES = -3f
@@ -80,90 +80,83 @@ class PlayerMotion(
     private val onTarget: (open: Boolean) -> Unit = {},
     private val onCovering: (covering: Boolean) -> Unit = {},
     private val onLand: () -> Unit = {},
+    private val onGrab: () -> Unit = {},
 ) {
     var fraction by mutableFloatStateOf(0f)
         private set
 
-    private var settle: Job? = null
-    private var dragging = false
-    private var pullStartNanos = 0L
-    private var pullStartFraction = 1f
+    private var flight: Job? = null
+    private var grabbed = false
+    private var pace = 0f
+    private var movedAt = 0L
 
     fun pulled(): Float = ((1f - fraction) / PULL_FULL).coerceAtLeast(0f)
 
-    fun open(velocityPx: Float = 0f) {
-        settle?.cancel()
-        dragging = false
-        onTarget(true)
-        settle =
-            scope.launch {
-                slide(to = 1f, velocityPx = velocityPx, stiffness = OPEN_STIFFNESS)
-                onCovering(true)
-            }
-    }
+    fun open() = head(open = true, speed = 0f)
 
-    fun close(velocityPx: Float = 0f) {
-        settle?.cancel()
-        dragging = false
-        onCovering(false)
-        onTarget(false)
-        settle =
-            scope.launch {
-                val flew = fraction > 0f
-                slide(to = 0f, velocityPx = velocityPx, stiffness = CLOSE_STIFFNESS)
-                if (flew) land()
-            }
-    }
+    fun close() = head(open = false, speed = 0f)
 
     fun dragBy(deltaPx: Float) {
-        val travelPx = travel()
-        if (travelPx <= 0f) return
-        if (!dragging) {
-            dragging = true
-            settle?.cancel()
+        val distance = travel()
+        if (distance <= 0f) return
+        val now = System.nanoTime()
+        if (!grabbed) {
+            grabbed = true
+            flight?.cancel()
+            pace = 0f
+            movedAt = now
             onCovering(false)
-            pullStartNanos = System.nanoTime()
-            pullStartFraction = fraction
+            onGrab()
         }
-        fraction = (fraction - deltaPx / travelPx).coerceIn(0f, 1f)
+        val step = -deltaPx / distance
+        val seconds = secondsSince(now)
+        if (seconds > 0f) pace += (step / seconds - pace) * (1f - exp(-seconds / PACE_MEMORY))
+        movedAt = now
+        fraction = (fraction + step).coerceIn(0f, 1f)
     }
 
     fun release(velocityPx: Float) {
-        if (!dragging) return
-        dragging = false
-        val seconds = (System.nanoTime() - pullStartNanos) / 1e9f
-        val average = if (seconds > 0f) (pullStartFraction - fraction) * travel() / seconds else 0f
-        val speed = if (abs(average) > abs(velocityPx)) average else velocityPx
-        val flick = abs(speed) >= FLING_PX_PER_S
-        val stay = if (flick) speed < 0f else fraction > 0.5f
-        if (stay) open(speed) else close(speed)
+        if (!grabbed) return
+        grabbed = false
+        val speed =
+            if (velocityPx != 0f) {
+                -velocityPx / travel().coerceAtLeast(1f)
+            } else {
+                pace * exp(-secondsSince(System.nanoTime()) / PACE_MEMORY)
+            }
+        head(open = MotionMath.coast(fraction, speed) > 0.5f, speed = speed)
     }
 
-    private suspend fun slide(
-        to: Float,
-        velocityPx: Float,
-        stiffness: Float,
+    private fun secondsSince(now: Long): Float = (now - movedAt) / 1e9f
+
+    private fun head(
+        open: Boolean,
+        speed: Float,
     ) {
-        val travelPx = travel()
-        val velocity = if (travelPx > 0f) -velocityPx / travelPx else 0f
-        animate(
-            initialValue = fraction,
-            targetValue = to,
-            initialVelocity = velocity,
-            animationSpec =
-                spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = stiffness,
-                    visibilityThreshold = SETTLED,
-                ),
-        ) { value, _ ->
-            fraction = value.coerceIn(0f, 1f)
-        }
-        fraction = to
-    }
-
-    private fun land() {
-        onLand()
+        flight?.cancel()
+        grabbed = false
+        if (!open) onCovering(false)
+        onTarget(open)
+        flight =
+            scope.launch {
+                val end = if (open) 1f else 0f
+                animate(
+                    initialValue = fraction,
+                    targetValue = end,
+                    initialVelocity = speed,
+                    animationSpec =
+                        GamutMotion.springOf(
+                            response = if (open) OPEN_RESPONSE else CLOSE_RESPONSE,
+                            threshold = GamutMotion.PAGE_PRECISION,
+                        ),
+                ) { value, _ ->
+                    val next = value.coerceIn(0f, 1f)
+                    if (!open && fraction > HOME && next <= HOME) onLand()
+                    fraction = next
+                }
+                fraction = end
+                if (open) onCovering(true)
+            }
     }
 }
 
@@ -186,6 +179,9 @@ class PlayerDock {
     private var playerFadeFraction = 0f
     private var playerScrim = false
     private var miniCornerPx = 0f
+
+    private var underWay = false
+    private var flies = true
 
     var hostOrigin: Offset = Offset.Zero
     var hostSize: Size = Size.Zero
@@ -269,12 +265,29 @@ class PlayerDock {
         return artModel != null && art != null && art.isAttached && onScreen(covers) != null
     }
 
-    fun hidesPlayerArt(t: Float): Boolean = t < 1f && ready()
+    private fun flying(t: Float): Boolean {
+        if (t <= 0f || t >= 1f) {
+            underWay = false
+            return ready()
+        }
+        if (!underWay) {
+            underWay = true
+            flies = !scrolledAway()
+        }
+        return flies && ready()
+    }
 
-    fun hidesMiniCover(t: Float): Boolean = t > 0f && ready()
+    private fun scrolledAway(): Boolean {
+        val art = playerArt?.takeIf { it.isAttached }?.let(::rect) ?: return false
+        return art.bottom < art.height * SHOWS_ENOUGH
+    }
+
+    fun hidesPlayerArt(t: Float): Boolean = t < 1f && flying(t)
+
+    fun hidesMiniCover(t: Float): Boolean = t > 0f && flying(t)
 
     fun poseFor(t: Float): FlightPose? {
-        if (t <= 0f || t >= 1f || !ready()) return null
+        if (!flying(t) || t <= 0f || t >= 1f) return null
         val art = playerArt ?: return null
         val mini = onScreen(covers) ?: return null
         val to = rect(art)
@@ -315,9 +328,20 @@ fun Modifier.dockStrip(): Modifier {
             holder.c = null
         }
     }
-    return this.onGloballyPositioned {
-        holder.c = it
-        dock.reportStrip(it)
+    return this
+        .onGloballyPositioned {
+            holder.c = it
+            dock.reportStrip(it)
+        }
+}
+
+@Composable
+fun Modifier.dockCaption(): Modifier {
+    val motion = LocalPlayerMotion.current ?: return this
+    return this.graphicsLayer {
+        val away = dockSmooth(0f, 0.3f, motion.fraction)
+        alpha = 1f - away
+        translationY = -10.dp.toPx() * away
     }
 }
 

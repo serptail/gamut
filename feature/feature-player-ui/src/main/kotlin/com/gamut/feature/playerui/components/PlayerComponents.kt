@@ -1,5 +1,8 @@
 package com.gamut.feature.playerui.components
 
+import com.gamut.core.designsystem.GamutMotion
+import com.gamut.core.designsystem.MorphPlayPause
+import com.gamut.core.designsystem.PressPulseSource
 import android.graphics.Bitmap
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -11,18 +14,15 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,8 +85,9 @@ import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.bounceClickable
-import com.gamut.core.designsystem.collectIsPulsedAsState
 import com.gamut.core.designsystem.focusRing
+import com.gamut.core.designsystem.kicked
+import com.gamut.core.designsystem.rememberKick
 import com.gamut.core.designsystem.squareArtUrl
 import com.gamut.core.model.Track
 import kotlinx.coroutines.CancellationException
@@ -131,28 +133,62 @@ internal fun Modifier.tapTarget(onClick: () -> Unit): Modifier = this.bounceClic
 
 internal fun Modifier.bounceTap(
     onClick: () -> Unit,
-    scaleDown: Float = 0.88f,
+    scaleDown: Float = 0.84f,
 ): Modifier =
     composed {
-        val interaction = remember { MutableInteractionSource() }
-        val pulsed by interaction.collectIsPulsedAsState()
-        val hovered by interaction.collectIsHoveredAsState()
+        val scope = rememberCoroutineScope()
+        val press = remember(scope) { PressPulseSource(scope, scaleDown) }
+        val hovered by press.collectIsHoveredAsState()
         val haptic = LocalHapticFeedback.current
-        val scale by animateFloatAsState(
-            targetValue =
-                when {
-                    pulsed -> scaleDown
-                    hovered -> 1.08f
-                    else -> 1f
-                },
-            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
-            label = "bounce-tap",
-        )
-        this.scale(scale).hoverable(interaction).focusRing().clickable(interactionSource = interaction, indication = null) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onClick()
-        }
+        val hover by animateFloatAsState(if (hovered) 1.08f else 1f, GamutMotion.snap, label = "bounce-hover")
+        this
+            .graphicsLayer {
+                scaleX = press.scale * hover
+                scaleY = scaleX
+            }.hoverable(press)
+            .focusRing()
+            .clickable(interactionSource = press, indication = null) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
     }
+
+internal fun Modifier.skipTap(
+    direction: Int,
+    onClick: () -> Unit,
+): Modifier =
+    composed {
+        val kick = rememberKick()
+        this
+            .bounceTap(
+                onClick = {
+                    kick.fire(direction)
+                    onClick()
+                },
+            ).kicked(kick)
+    }
+
+@Composable
+internal fun DepthPlayPause(
+    playing: Boolean,
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.size(size)) {
+        val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        MorphPlayPause(
+            playing = playing,
+            tint = Color.Black.copy(alpha = if (canBlur) 0.45f else 0.22f),
+            description = null,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .offset(y = 1.5.dp)
+                    .then(if (canBlur) Modifier.blur(2.dp, BlurredEdgeTreatment.Unbounded) else Modifier),
+        )
+        MorphPlayPause(playing, Color.White, Modifier.fillMaxSize())
+    }
+}
 
 @Composable
 internal fun DepthIcon(

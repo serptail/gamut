@@ -11,7 +11,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -295,8 +294,8 @@ fun StorageSettingsScreen(
                 }
                 AnimatedVisibility(
                     visible = selecting,
-                    enter = expandVertically(tween(220)) + fadeIn(tween(180)),
-                    exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
+                    enter = GamutMotion.expandIn,
+                    exit = GamutMotion.collapseOut,
                 ) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = GroupedRowInset, vertical = 8.dp),
@@ -319,8 +318,8 @@ fun StorageSettingsScreen(
                     androidx.compose.runtime.key(song.isrc) {
                         AnimatedVisibility(
                             visible = song.isrc !in removing,
-                            enter = expandVertically(tween(220)) + fadeIn(tween(180)),
-                            exit = shrinkVertically(tween(240, easing = GamutMotion.Standard)) + fadeOut(tween(160)),
+                            enter = GamutMotion.expandIn,
+                            exit = GamutMotion.collapseOut,
                         ) {
                             SongRow(
                                 song = song,
@@ -747,8 +746,8 @@ private fun QueueCard(
 
     AnimatedVisibility(
         visible = batch.total > 0 || failed > 0,
-        enter = expandVertically(tween(280)) + fadeIn(tween(220)),
-        exit = shrinkVertically(tween(220)) + fadeOut(tween(160)),
+        enter = GamutMotion.expandIn,
+        exit = GamutMotion.collapseOut,
     ) {
         SettingsSection("Download queue") {
             Column(Modifier.fillMaxWidth().padding(horizontal = GroupedRowInset).padding(top = 14.dp, bottom = 14.dp)) {
@@ -813,8 +812,8 @@ private fun MigrationCard(
     if (running != null) shown = running
     AnimatedVisibility(
         visible = running != null,
-        enter = expandVertically(tween(280)) + fadeIn(tween(220)),
-        exit = shrinkVertically(tween(220)) + fadeOut(tween(160)),
+        enter = GamutMotion.expandIn,
+        exit = GamutMotion.collapseOut,
     ) {
         val card = shown ?: return@AnimatedVisibility
         SettingsSection(if (card.moving) "Moving your songs" else "Updating your songs") {
@@ -909,7 +908,7 @@ private fun SelectDot(checked: Boolean) {
             .border(1.5.dp, edge, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        AnimatedVisibility(checked, enter = fadeIn(tween(120)) + scaleIn(tween(160), initialScale = 0.6f), exit = fadeOut(tween(100))) {
+        AnimatedVisibility(checked, enter = GamutMotion.badgeIn, exit = fadeOut(tween(100))) {
             Icon(PhosphorIcons.Bold.Check, null, tint = onInk, modifier = Modifier.size(15.dp))
         }
     }

@@ -1,14 +1,13 @@
 package com.gamut.feature.playerui
 
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.TablerIcons
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -104,8 +103,8 @@ internal fun CurrentLyricLine(
     AnimatedVisibility(
         visible = show,
         modifier = modifier,
-        enter = fadeIn(tween(250)) + expandVertically(),
-        exit = fadeOut(tween(150)) + shrinkVertically(),
+        enter = GamutMotion.expandIn,
+        exit = GamutMotion.collapseOut,
     ) {
         Box(Modifier.fillMaxWidth().height(64.dp).clipToBounds(), contentAlignment = Alignment.Center) {
             AnimatedContent(

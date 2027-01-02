@@ -1,9 +1,7 @@
 package com.gamut.feature.playerui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -23,6 +20,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -33,13 +34,15 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Bold
 import com.adamglin.phosphoricons.bold.MusicNotes
 import com.adamglin.phosphoricons.bold.VideoCamera
+import com.gamut.core.designsystem.GamutMotion
+import com.gamut.core.designsystem.MotionMath
 import com.gamut.feature.playerui.components.bounceTap
 
 private val TrackWidth = 66.dp
 private val TrackHeight = 30.dp
 private val TrackInset = 3.dp
 private val ThumbWidth = (TrackWidth - TrackInset * 2) / 2
-private val ThumbHeight = TrackHeight - TrackInset * 2
+private const val THUMB_ELASTICITY = 0.6f
 private val OnThumbInk = Color(0xFF111111)
 
 internal val LocalVideoLoading = compositionLocalOf { false }
@@ -50,11 +53,7 @@ internal fun VideoAudioToggle(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val thumbX by animateDpAsState(
-        targetValue = if (videoOn) ThumbWidth else 0.dp,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-        label = "avThumb",
-    )
+    val place by animateFloatAsState(if (videoOn) 1f else 0f, GamutMotion.snap, label = "avThumb")
     val loading = LocalVideoLoading.current && videoOn
     val audioInk by animateColorAsState(
         targetValue = if (videoOn) Color.White.copy(alpha = 0.85f) else OnThumbInk,
@@ -85,10 +84,19 @@ internal fun VideoAudioToggle(
         ) {
             Box(
                 Modifier
-                    .offset(x = thumbX)
-                    .size(width = ThumbWidth, height = ThumbHeight)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.94f)),
+                    .fillMaxSize()
+                    .drawBehind {
+                        val p = place.coerceIn(0f, 1f)
+                        val step = ThumbWidth.toPx()
+                        val left = MotionMath.spanStart(p, THUMB_ELASTICITY) * step
+                        val right = MotionMath.spanEnd(p, THUMB_ELASTICITY) * step
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.94f),
+                            topLeft = Offset(left, 0f),
+                            size = Size(right - left, size.height),
+                            cornerRadius = CornerRadius(size.height / 2f),
+                        )
+                    },
             )
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {

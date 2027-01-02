@@ -21,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +31,7 @@ import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.bounceOnTouch
+import com.gamut.core.designsystem.elasticColumn
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.squareArtUrl
@@ -76,7 +76,7 @@ fun ShazamHistoryScreen(
                         EmptyNote(TablerIcons.BrandShazam, "Songs you identify with Shazam will be saved here.")
                     }
                 } else {
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp)) {
+                    LazyColumn(Modifier.fillMaxSize().elasticColumn(), contentPadding = PaddingValues(horizontal = 24.dp)) {
                         item(key = "count", contentType = "count") {
                             Row(
                                 Modifier.padding(start = 4.dp, top = 2.dp, bottom = 8.dp),

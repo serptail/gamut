@@ -4,15 +4,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -124,6 +120,7 @@ import com.gamut.core.designsystem.ArtistPickerSheet
 import com.gamut.core.designsystem.CoverTheme
 import com.gamut.core.designsystem.ExplicitMark
 import com.gamut.core.designsystem.GamutBottomBarTabsHeight
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.LocalAcrylicState
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.NowPlayingBars
@@ -135,6 +132,7 @@ import com.gamut.core.designsystem.acrylicSource
 import com.gamut.core.designsystem.adaptiveGutter
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.collectIsPulsedAsState
+import com.gamut.core.designsystem.elasticColumn
 import com.gamut.core.designsystem.focusRing
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.isLargeWideLayout
@@ -517,7 +515,7 @@ fun SearchScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             LazyColumn(
-                                Modifier.weight(1.1f).fillMaxHeight(),
+                                Modifier.weight(1.1f).fillMaxHeight().elasticColumn(top = false),
                                 state = listState,
                                 contentPadding =
                                     PaddingValues(
@@ -555,7 +553,7 @@ fun SearchScreen(
                                 )
                             }
                             LazyColumn(
-                                Modifier.weight(1f).fillMaxHeight(),
+                                Modifier.weight(1f).fillMaxHeight().elasticColumn(top = false),
                                 state = chartsListState,
                                 contentPadding =
                                     PaddingValues(
@@ -587,7 +585,7 @@ fun SearchScreen(
                                     .weight(
                                         1f,
                                     ).fillMaxWidth()
-                                    .offset { IntOffset(0, refresh.pull.coerceAtLeast(0f).roundToInt()) },
+                                    .offset { IntOffset(0, refresh.pull.coerceAtLeast(0f).roundToInt()) }.elasticColumn(top = false),
                             contentPadding = PaddingValues(start = gutter, end = gutter, bottom = stripHeight + 32.dp),
                         ) {
                             if (showingRecents) {
@@ -1030,8 +1028,8 @@ private fun SearchField(
             )
             AnimatedVisibility(
                 visible = query.isNotEmpty(),
-                enter = fadeIn(tween(120)) + scaleIn(tween(160, easing = FastOutSlowInEasing), initialScale = 0.6f),
-                exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.6f),
+                enter = GamutMotion.badgeIn,
+                exit = GamutMotion.badgeOut,
             ) {
                 Box(
                     Modifier.size(36.dp).pressScale(onClick = { onQueryChange("") }, scaleDown = 0.85f),
@@ -1256,7 +1254,7 @@ internal fun InteractiveSurface(
     val pulsed by interaction.collectIsPulsedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pulsed) pressedScale else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = GamutMotion.press(pulsed),
         label = "surface-scale",
     )
     val tint by animateColorAsState(

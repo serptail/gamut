@@ -62,8 +62,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.ExplicitMark
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.NowPlayingBars
 import com.gamut.core.designsystem.TablerIcons
+import com.gamut.core.designsystem.elasticRow
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.rememberCoverPalette
@@ -254,7 +256,7 @@ private fun HeroCarousel(
             contentPadding = PaddingValues(horizontal = HeroPagePeek),
             pageSpacing = 14.dp,
             key = { entries[it].item.id },
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = 4.dp).elasticRow(),
         ) { page ->
             val entry = entries[page]
             val playing = entry.item.track?.isrc != null && entry.item.track?.isrc == nowPlayingIsrc
@@ -465,7 +467,11 @@ private fun PagerDashes(
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         repeat(count) { i ->
-            val width by animateDpAsState(if (i == current) 18.dp else 4.dp, tween(220), label = "hero-dash")
+            val width by animateDpAsState(
+                if (i == current) 18.dp else 4.dp,
+                GamutMotion.springOf(response = 0.36f, bounce = 0.18f, threshold = 0.1.dp),
+                label = "hero-dash",
+            )
             Box(
                 Modifier
                     .height(4.dp)
@@ -507,6 +513,7 @@ internal fun LazyListScope.discoverStations(
     item(key = "$family-title") { DiscoverSectionTitle(title, section.subtitle, topPadding = if (first) 4.dp else 32.dp) }
     item(key = "$family-rows") {
         LazyRow(
+            modifier = Modifier.elasticRow(),
             contentPadding = PaddingValues(horizontal = DiscoverInset, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {

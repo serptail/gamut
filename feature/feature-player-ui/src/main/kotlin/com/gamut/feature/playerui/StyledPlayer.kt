@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -208,7 +207,7 @@ internal fun StyledPlayerLayer(
 
     val lyricsT by animateFloatAsState(if (lyricsOpen) 1f else 0f, LyricsMotion, label = "styledLyricsT")
 
-    val scroll = rememberScrollState()
+    val scroll = rememberPlayerScroll()
     var layerTop by remember { mutableFloatStateOf(0f) }
     var titleTop by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(lyricsOpen) { if (lyricsOpen) scroll.animateScrollTo(0) }

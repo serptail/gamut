@@ -4,7 +4,6 @@ import android.os.SystemClock
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -227,7 +226,7 @@ fun NoticeHost(
     }
 
     LaunchedEffect(notifier) {
-        val enter = spring<Float>(dampingRatio = 0.72f, stiffness = 800f)
+        val enter = GamutMotion.pop
         val exit = tween<Float>(EXIT_MS, easing = FastOutLinearInEasing)
         var shownAt = 0L
         snapshotFlow { notifier.current }.collectLatest { target ->
@@ -274,7 +273,7 @@ fun NoticeHost(
         }
         if (n.revision > 0) {
             pulse.snapTo(1.04f)
-            pulse.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 700f))
+            pulse.animateTo(1f, GamutMotion.pop)
         }
         var left = n.durationMs
         var last = SystemClock.elapsedRealtime()
@@ -304,8 +303,8 @@ fun NoticeHost(
                 }
 
                 else -> {
-                    launch { dragX.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 600f)) }
-                    dragY.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 600f))
+                    launch { dragX.animateTo(0f, GamutMotion.springOf(response = 0.34f, bounce = 0.24f, threshold = 0.5f)) }
+                    dragY.animateTo(0f, GamutMotion.springOf(response = 0.34f, bounce = 0.24f, threshold = 0.5f))
                 }
             }
         }

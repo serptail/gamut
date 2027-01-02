@@ -2,9 +2,7 @@ package com.gamut.feature.search
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -97,6 +95,7 @@ import com.gamut.core.designsystem.ArtistLine
 import com.gamut.core.designsystem.ArtistPickerSheet
 import com.gamut.core.designsystem.CoverTheme
 import com.gamut.core.designsystem.ExplicitMark
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.HeroListSkeleton
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.LocalNavSettled
@@ -130,6 +129,7 @@ import kotlin.math.roundToInt
 import com.gamut.core.designsystem.WideHero
 import com.gamut.core.designsystem.WideHeroTitle
 import com.gamut.core.designsystem.HeroPillButton
+import com.gamut.core.designsystem.elasticColumn
 import com.gamut.core.designsystem.wideEdgeMargin
 import com.gamut.core.designsystem.rememberListColumns
 import com.gamut.core.designsystem.onMenuKey
@@ -420,7 +420,10 @@ fun AlbumScreen(
                                 item(key = "nav-space") { Box(Modifier.navigationBarsPadding()) }
                             }
                             LazyColumn(
-                                Modifier.fillMaxSize().offset { IntOffset(0, refresh.pull.coerceAtLeast(0f).roundToInt()) },
+                                Modifier
+                                    .fillMaxSize()
+                                    .offset { IntOffset(0, refresh.pull.coerceAtLeast(0f).roundToInt()) }
+                                    .elasticColumn(top = false),
                                 state = listState,
                                 contentPadding = PaddingValues(bottom = 24.dp),
                             ) {
@@ -1190,7 +1193,7 @@ private fun AlbumTrackRow(
 
     val scale by animateFloatAsState(
         targetValue = if (pulsed) 0.98f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = GamutMotion.press(pulsed),
         label = "rowScale",
     )
     val tint by animateColorAsState(

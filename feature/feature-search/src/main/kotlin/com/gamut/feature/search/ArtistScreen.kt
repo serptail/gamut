@@ -125,6 +125,8 @@ import javax.inject.Inject
 import com.gamut.core.designsystem.WideHero
 import com.gamut.core.designsystem.WideHeroTitle
 import com.gamut.core.designsystem.autoFocusOnTv
+import com.gamut.core.designsystem.elasticColumn
+import com.gamut.core.designsystem.elasticRow
 
 @HiltViewModel
 class ArtistViewModel
@@ -543,7 +545,7 @@ private fun ArtistOverview(
 ) {
     if (wide) {
         LazyColumn(
-            Modifier.fillMaxSize().fadeEdges(),
+            Modifier.fillMaxSize().fadeEdges().elasticColumn(top = false),
             contentPadding = PaddingValues(start = 12.dp, bottom = 24.dp),
         ) {
             item(key = "wide-hero") {
@@ -578,7 +580,7 @@ private fun ArtistOverview(
         }
     } else {
         LazyColumn(
-            Modifier.fillMaxSize().fadeEdges(),
+            Modifier.fillMaxSize().fadeEdges().elasticColumn(top = false),
             contentPadding = PaddingValues(start = 12.dp, end = 24.dp, bottom = 24.dp),
         ) {
             item(key = "header") {
@@ -697,7 +699,11 @@ private fun LazyListScope.overviewBody(
                 action = "View all",
                 onAction = onViewAllAlbums,
             )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(end = endPad)) {
+            LazyRow(
+                modifier = Modifier.elasticRow(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(end = endPad),
+            ) {
                 items(artist.albums.take(8), key = { it.id }) { AlbumCard(it, onAlbum, Modifier.width(if (wide) 190.dp else 150.dp)) }
             }
         }
@@ -705,7 +711,11 @@ private fun LazyListScope.overviewBody(
     if (artist.similar.isNotEmpty()) {
         item(key = "similar") {
             SectionHeader("Similar artists", Modifier.padding(top = 28.dp, bottom = 12.dp, end = endPad))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(end = endPad)) {
+            LazyRow(
+                modifier = Modifier.elasticRow(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(end = endPad),
+            ) {
                 items(artist.similar, key = { it.id }) { SimilarArtistCard(it, onArtist) }
             }
         }
@@ -729,7 +739,7 @@ private fun TrackList(
     if (wide) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(380.dp),
-            modifier = Modifier.fillMaxSize().fadeEdges(),
+            modifier = Modifier.fillMaxSize().fadeEdges().elasticColumn(top = false),
             contentPadding = PaddingValues(start = 12.dp, end = 24.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -749,7 +759,10 @@ private fun TrackList(
         }
         return
     }
-    LazyColumn(Modifier.fillMaxSize().fadeEdges(), contentPadding = PaddingValues(start = 12.dp, end = 24.dp, bottom = 24.dp)) {
+    LazyColumn(
+        Modifier.fillMaxSize().fadeEdges().elasticColumn(top = false),
+        contentPadding = PaddingValues(start = 12.dp, end = 24.dp, bottom = 24.dp),
+    ) {
         itemsIndexed(tracks, key = {
             i,
             t,
@@ -774,7 +787,7 @@ private fun AlbumGrid(
 ) {
     LazyVerticalGrid(
         columns = if (wide) GridCells.Adaptive(170.dp) else GridCells.Fixed(2),
-        modifier = Modifier.fillMaxSize().fadeEdges(),
+        modifier = Modifier.fillMaxSize().fadeEdges().elasticColumn(top = false),
         contentPadding = PaddingValues(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -903,7 +916,11 @@ private fun FullArtistPage(
     }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
+            LazyColumn(
+                Modifier.fillMaxSize().elasticColumn(top = false),
+                state = listState,
+                contentPadding = PaddingValues(bottom = 24.dp),
+            ) {
                 item(key = "hero") {
                     FullArtistHero(
                         artist = artist,
@@ -1076,7 +1093,7 @@ private fun FullArtistTabs(
 ) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         LazyRow(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().elasticRow(),
             contentPadding = PaddingValues(horizontal = FullSide),
             horizontalArrangement = Arrangement.spacedBy(22.dp),
         ) {
@@ -1161,7 +1178,11 @@ private fun LazyListScope.fullOverview(
             SectionHeader("Similar artists", Modifier.padding(start = FullSide, end = FullSide, top = 28.dp, bottom = 12.dp))
         }
         item(key = "similar-row") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(horizontal = FullSide)) {
+            LazyRow(
+                modifier = Modifier.elasticRow(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(horizontal = FullSide),
+            ) {
                 items(artist.similar, key = { it.id }) { SimilarArtistCard(it, onSimilarArtist) }
             }
         }
@@ -1262,7 +1283,7 @@ private fun ShowcaseArtistPage(
             contentAlignment = Alignment.TopCenter,
         ) {
             LazyColumn(
-                Modifier.widthIn(max = 760.dp).fillMaxSize(),
+                Modifier.widthIn(max = 760.dp).fillMaxSize().elasticColumn(top = false),
                 state = listState,
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
@@ -1285,6 +1306,7 @@ private fun ShowcaseArtistPage(
                                 val cover = (maxWidth * SHOWCASE_COVER_FRACTION).coerceAtMost(300.dp)
                                 val coversState = rememberLazyListState()
                                 LazyRow(
+                                    modifier = Modifier.elasticRow(),
                                     state = coversState,
                                     flingBehavior = rememberSnapFlingBehavior(coversState),
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -1347,6 +1369,7 @@ private fun ShowcaseArtistPage(
                         }
                         item(key = "similar-row") {
                             LazyRow(
+                                modifier = Modifier.elasticRow(),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 contentPadding = PaddingValues(horizontal = FullSide),
                             ) {

@@ -1,14 +1,12 @@
 package com.gamut.feature.playerui
 
+import com.gamut.core.designsystem.GamutMotion
 import android.graphics.Bitmap
 import android.os.Build
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -84,12 +82,14 @@ import com.gamut.core.designsystem.focusRing
 import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.feature.playerui.components.ArtworkPlaceholder
 import com.gamut.feature.playerui.components.DepthIcon
+import com.gamut.feature.playerui.components.DepthPlayPause
 import com.gamut.feature.playerui.components.MotionCoverLayer
 import com.gamut.feature.playerui.components.PlayerSpinner
 import com.gamut.feature.playerui.components.barHeights
 import com.gamut.feature.playerui.components.bounceTap
 import com.gamut.feature.playerui.components.coverArtCandidates
 import com.gamut.feature.playerui.components.shapeWaveform
+import com.gamut.feature.playerui.components.skipTap
 import com.gamut.feature.playerui.components.youtubeThumbCandidates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -455,7 +455,7 @@ internal fun MeshSleeve(
     var motionFailed by remember(motion?.videoUrl) { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (isPlaying) 1f else PausedSleeveScale,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow),
+        animationSpec = GamutMotion.breathe,
         label = "mesh-sleeve-scale",
     )
     val candidates = remember(url) { coverArtCandidates(url) }
@@ -712,7 +712,7 @@ internal fun MeshTransport(
             DepthIcon(
                 TablerIcons.TrackPrev,
                 "Previous",
-                Modifier.bounceTap(onClick = onPrevious).padding(8.dp),
+                Modifier.skipTap(-1, onPrevious).padding(8.dp),
                 size = 22.dp,
             )
         }
@@ -723,20 +723,14 @@ internal fun MeshTransport(
             if (loading) {
                 PlayerSpinner(Modifier.size(34.dp), Color.White, 3.dp)
             } else {
-                Crossfade(targetState = isPlaying, animationSpec = tween(150), label = "mesh-play-pause") { playing ->
-                    DepthIcon(
-                        if (playing) TablerIcons.Pause else TablerIcons.Play,
-                        if (playing) "Pause" else "Play",
-                        size = 40.dp,
-                    )
-                }
+                DepthPlayPause(isPlaying, 40.dp)
             }
         }
         if (onNext != null) {
             DepthIcon(
                 TablerIcons.TrackNext,
                 "Next",
-                Modifier.bounceTap(onClick = onNext).padding(8.dp),
+                Modifier.skipTap(1, onNext).padding(8.dp),
                 size = 22.dp,
             )
         }

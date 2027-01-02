@@ -1,12 +1,11 @@
 package com.gamut.feature.search
 
+import com.gamut.core.designsystem.GamutMotion
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -63,14 +62,18 @@ class SlingshotRefreshState internal constructor(
     private var anim: Job? = null
     private val holdPx get() = thresholdPx * 0.8f
 
-    private fun springTo(target: Float) {
+    private fun springTo(
+        target: Float,
+        velocity: Float = 0f,
+    ) {
         anim?.cancel()
         anim =
             scope.launch {
                 animate(
                     initialValue = pull,
                     targetValue = target,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+                    initialVelocity = velocity.coerceIn(-MAX_SPEED, MAX_SPEED),
+                    animationSpec = GamutMotion.springOf(response = 0.48f, bounce = 0.26f, threshold = 0.5f),
                 ) { v, _ -> pull = v }
             }
     }
@@ -87,13 +90,13 @@ class SlingshotRefreshState internal constructor(
         }
     }
 
-    private fun release() {
+    private fun release(velocity: Float) {
         if (refreshing) {
             springTo(holdPx)
         } else if (pull >= thresholdPx) {
             trigger()
         } else {
-            springTo(0f)
+            springTo(0f, velocity)
         }
     }
 
@@ -125,7 +128,7 @@ class SlingshotRefreshState internal constructor(
 
             override suspend fun onPreFling(available: Velocity): Velocity {
                 if (pull > 0f && enabled()) {
-                    release()
+                    release(available.y * RELEASE_SHARE)
                     return available
                 }
                 return Velocity.Zero
@@ -134,6 +137,8 @@ class SlingshotRefreshState internal constructor(
 
     private companion object {
         const val MIN_SPIN_MS = 1_100L
+        const val MAX_SPEED = 3_000f
+        const val RELEASE_SHARE = 0.3f
     }
 }
 

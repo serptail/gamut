@@ -2,9 +2,7 @@ package com.gamut.feature.search
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,7 +53,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -79,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.CoverPalette
 import com.gamut.core.designsystem.ExplicitMark
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.GamutSheet
 import com.gamut.core.designsystem.GamutSheetShape
 import com.gamut.core.designsystem.LocalCoverPalette
@@ -113,7 +111,7 @@ internal fun Modifier.bounceClick(onClick: () -> Unit): Modifier =
         val hovered by source.collectIsHoveredAsState()
         val scale by animateFloatAsState(
             targetValue = if (pulsed) 0.988f else 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+            animationSpec = GamutMotion.press(pulsed),
             label = "bounce",
         )
         val tint by animateColorAsState(

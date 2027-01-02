@@ -188,7 +188,7 @@ fun SheetFold(
 ) {
     val turn by animateFloatAsState(
         if (expanded) 180f else 0f,
-        tween(GamutMotion.EXPAND_MS, easing = GamutMotion.Standard),
+        GamutMotion.snap,
         label = "sheet-fold-chevron",
     )
     Column(modifier.fillMaxWidth()) {

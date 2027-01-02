@@ -36,10 +36,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.pow
 
 val GamutBottomBarTabsHeight = 54.dp
 
@@ -54,9 +59,13 @@ data class BottomBarItem(
 fun GamutBottomBar(
     items: List<BottomBarItem>,
     modifier: Modifier = Modifier,
+    position: (() -> Float)? = null,
     nowPlaying: @Composable () -> Unit = {},
 ) {
     val hairline = ink(0.08f)
+    val markerColor = ink()
+    val settled = animateFloatAsState(items.indexOfFirst { it.selected }.coerceAtLeast(0).toFloat(), GamutMotion.snap, label = "bar-marker")
+    val place = position ?: { settled.value }
     Column(modifier.fillMaxWidth()) {
         nowPlaying()
         Column(
@@ -74,34 +83,67 @@ fun GamutBottomBar(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Row(Modifier.widthIn(max = AdaptiveLayout.BottomBarTabsMaxWidth).fillMaxWidth().fillMaxHeight()) {
-                    items.forEach { item -> BottomBarTab(item, Modifier.weight(1f)) }
+                Row(
+                    Modifier
+                        .widthIn(max = AdaptiveLayout.BottomBarTabsMaxWidth)
+                        .fillMaxWidth()
+                        .fillMaxHeight()
+                        .tabMarker(items.size, markerColor, place),
+                ) {
+                    items.forEachIndexed { index, item -> BottomBarTab(item, { place() - index }, Modifier.weight(1f)) }
                 }
             }
         }
     }
 }
 
+private fun Modifier.tabMarker(
+    count: Int,
+    color: Color,
+    position: () -> Float,
+): Modifier =
+    drawBehind {
+        if (count == 0) return@drawBehind
+        val step = size.width / count
+        val rest = MarkerWidth.toPx()
+        val p = position()
+        val left = MotionMath.spanStart(p, MARKER_ELASTICITY) * step + (step - rest) / 2f
+        val right = MotionMath.spanEnd(p, MARKER_ELASTICITY) * step - (step - rest) / 2f
+        val width = right - left
+        val height = MarkerHeight.toPx() * (rest / width).pow(MARKER_THINNING)
+        drawRoundRect(color, Offset(left, 0f), Size(width, height), CornerRadius(height / 2f))
+    }
+
+private val MarkerWidth = 22.dp
+private val MarkerHeight = 3.dp
+private const val MARKER_ELASTICITY = 0.7f
+private const val MARKER_THINNING = 0.3f
+private const val TAB_LIFT = 0.1f
+
 @Composable
 private fun BottomBarTab(
     item: BottomBarItem,
+    away: () -> Float,
     modifier: Modifier,
 ) {
     val tint by animateColorAsState(if (item.selected) ink() else ink(0.45f), tween(200), label = "bar-tint")
-    val marker by animateFloatAsState(if (item.selected) 1f else 0f, tween(200), label = "bar-marker")
     Box(
         modifier
             .fillMaxHeight()
             .then(if (item.onClick != null) Modifier.pressScale(onClick = item.onClick, scaleDown = 0.92f) else Modifier),
     ) {
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .size(width = 22.dp, height = 2.dp)
-                .background(ink(marker), RoundedCornerShape(bottomStart = 2.dp, bottomEnd = 2.dp)),
-        )
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(item.icon, null, tint = tint, modifier = Modifier.size(21.dp))
+            Icon(
+                item.icon,
+                null,
+                tint = tint,
+                modifier =
+                    Modifier.size(21.dp).graphicsLayer {
+                        val near = 1f - abs(away()).coerceAtMost(1f)
+                        scaleX = 1f + TAB_LIFT * near
+                        scaleY = scaleX
+                    },
+            )
             Spacer(Modifier.height(2.dp))
             Text(item.label, color = tint, style = MaterialTheme.typography.labelMedium, fontSize = 10.5.sp)
         }

@@ -1,7 +1,6 @@
 package com.gamut.feature.library
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +52,7 @@ import com.adamglin.phosphoricons.Bold
 import com.adamglin.phosphoricons.bold.DotsThreeVertical
 import com.gamut.core.designsystem.ArtistLine
 import com.gamut.core.designsystem.ExplicitMark
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.NowPlayingBars
 import com.gamut.core.designsystem.TablerIcons
@@ -375,7 +375,7 @@ internal fun RowScope.AlbumHeaderContent(
             modifier = Modifier.padding(top = 1.dp),
         )
     }
-    val turn by animateFloatAsState(if (expanded) 180f else 0f, tween(200), label = "album-fold-arrow")
+    val turn by animateFloatAsState(if (expanded) 180f else 0f, GamutMotion.snap, label = "album-fold-arrow")
     Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
         Icon(
             TablerIcons.ChevronDown,

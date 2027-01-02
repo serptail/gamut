@@ -1,5 +1,6 @@
 package com.gamut.feature.playerui.components
 
+import com.gamut.core.designsystem.GamutMotion
 import android.content.res.Configuration
 import android.os.SystemClock
 import androidx.compose.animation.Crossfade
@@ -259,7 +260,7 @@ internal fun DoubleTapSeekOverlay(
             wave.snapTo(0f)
             wave.animateTo(1f, tween(420, easing = LinearOutSlowInEasing))
         }
-        visible.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+        visible.animateTo(1f, GamutMotion.pop)
         delay(ChainWindowMs)
         visible.animateTo(0f, tween(220))
     }
@@ -488,7 +489,7 @@ private fun TouchTutorial(
                     bubbleWave.snapTo(0f)
                     bubbleWave.animateTo(1f, tween(420, easing = LinearOutSlowInEasing))
                 }
-                bubbleVis.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+                bubbleVis.animateTo(1f, GamutMotion.pop)
                 delay(850)
                 bubbleVis.animateTo(0f, tween(220))
                 delay(280)

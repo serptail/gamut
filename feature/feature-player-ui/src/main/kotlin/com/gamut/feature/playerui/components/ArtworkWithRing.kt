@@ -1,9 +1,7 @@
 package com.gamut.feature.playerui.components
 
 import android.os.Build
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -62,8 +60,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
-import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.ArtPlaceholder
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.LocalFocusLive
 import com.gamut.core.designsystem.dockArtHide
 import com.gamut.core.designsystem.dockArtReport
@@ -130,7 +128,7 @@ internal fun ArtworkWithRing(
 
     val coverScale by animateFloatAsState(
         targetValue = if (enabled && !isPlaying) PausedCoverScale else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow),
+        animationSpec = GamutMotion.breathe,
         label = "cover-scale",
     )
 
@@ -153,7 +151,7 @@ internal fun ArtworkWithRing(
     val frameVisible = artDrawn || shownUrl == null || isThumb
     var motionFailed by remember(motion?.videoUrl) { mutableStateOf(false) }
     val targetAspect = if (enabled && isThumb) (loadedAspect ?: (16f / 9f)).coerceIn(1f, 2f) else 1f
-    val aspect by animateFloatAsState(targetAspect, tween(250), label = "cover-aspect")
+    val aspect by animateFloatAsState(targetAspect, GamutMotion.drift, label = "cover-aspect")
 
     Box(modifier, contentAlignment = Alignment.Center) {
         Box(
@@ -253,11 +251,7 @@ internal fun ArtworkWithRing(
                         if (loading) {
                             PlayerSpinner(Modifier.size(40.dp), Color.White, 3.dp)
                         } else {
-                            DepthIcon(
-                                if (isPlaying) TablerIcons.Pause else TablerIcons.Play,
-                                contentDescription = if (isPlaying) "Pause" else "Play",
-                                size = 36.dp,
-                            )
+                            DepthPlayPause(isPlaying, 36.dp)
                         }
                     }
                 }

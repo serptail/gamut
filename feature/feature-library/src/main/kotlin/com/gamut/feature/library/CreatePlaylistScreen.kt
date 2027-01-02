@@ -2,9 +2,7 @@ package com.gamut.feature.library
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -79,11 +76,13 @@ import com.adamglin.phosphoricons.bold.X
 import com.adamglin.phosphoricons.fill.Heart
 import com.gamut.core.designsystem.CoverPalette
 import com.gamut.core.designsystem.CoverTheme
+import com.gamut.core.designsystem.ElasticSwitch
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.LocalFocusLive
 import com.gamut.core.designsystem.LocalNotifier
 import com.gamut.core.designsystem.TransparentStatusBar
 import com.gamut.core.designsystem.bounceOnPress
+import com.gamut.core.designsystem.elasticColumn
 import com.gamut.core.designsystem.focusRing
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.isWideLayout
@@ -231,7 +230,7 @@ fun CreatePlaylistScreen(
             }
 
             if (wide) {
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f).fillMaxWidth().elasticColumn().verticalScroll(rememberScrollState())) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = wideEdgeMargin()),
                         horizontalArrangement = Arrangement.spacedBy(32.dp),
@@ -246,7 +245,7 @@ fun CreatePlaylistScreen(
             } else {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Column(
-                        Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        Modifier.widthIn(max = 560.dp).fillMaxWidth().elasticColumn().verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         leftContent()
@@ -425,23 +424,16 @@ private fun OptionRow(
 
 @Composable
 private fun FlatSwitch(checked: Boolean) {
-    val thumbX by animateDpAsState(
-        if (checked) 20.dp else 2.dp,
-        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
-        label = "switch-x",
+    ElasticSwitch(
+        checked = checked,
+        trackOn = ink(),
+        trackOff = ink(0.18f),
+        thumbOn = LocalCoverPalette.current.base,
+        thumbOff = ink(0.8f),
+        width = 46.dp,
+        height = 28.dp,
+        inset = 2.dp,
     )
-    val track by animateColorAsState(if (checked) ink() else ink(0.18f), tween(160), label = "switch-track")
-    val base = LocalCoverPalette.current.base
-    val thumb by animateColorAsState(if (checked) base else ink(0.8f), tween(160), label = "switch-thumb")
-    Box(Modifier.size(width = 46.dp, height = 28.dp).background(track, PillShape)) {
-        Box(
-            Modifier
-                .align(Alignment.CenterStart)
-                .offset(x = thumbX)
-                .size(24.dp)
-                .background(thumb, CircleShape),
-        )
-    }
 }
 
 private fun songsLabel(n: Int) = if (n == 1) "1 song" else "$n songs"

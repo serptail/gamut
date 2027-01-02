@@ -155,6 +155,7 @@ import kotlin.math.roundToInt
 import com.gamut.core.designsystem.WideHero
 import com.gamut.core.designsystem.WideHeroTitle
 import com.gamut.core.designsystem.HeroPillButton
+import com.gamut.core.designsystem.elasticColumn
 import com.gamut.core.designsystem.wideEdgeMargin
 import com.gamut.core.designsystem.onMenuKey
 import androidx.compose.ui.graphics.Shape
@@ -644,7 +645,12 @@ fun PlaylistScreen(
             if (settled) {
                 val listInset = if (wide) (wideEdgeMargin() - 20.dp).coerceAtLeast(0.dp) else 0.dp
                 LazyColumn(
-                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = listInset).albumThreads(listState, threads, threadX, threadFromY),
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = listInset)
+                        .albumThreads(listState, threads, threadX, threadFromY)
+                        .elasticColumn(),
                     state = listState,
                     contentPadding = PaddingValues(bottom = 24.dp),
                 ) { listBody(true) }

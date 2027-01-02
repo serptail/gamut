@@ -41,6 +41,7 @@ import com.adamglin.phosphoricons.regular.ClockCounterClockwise
 import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.ExplicitMark
 import com.gamut.core.designsystem.GamutMotion
+import com.gamut.core.designsystem.elasticColumn
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.squareArtUrl
@@ -127,7 +128,7 @@ private fun RecentList(
             EmptyNote(PhosphorIcons.Regular.ClockCounterClockwise, "Songs you play will show up here.")
         }
     } else {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize().elasticColumn(), contentPadding = PaddingValues(horizontal = 24.dp)) {
             item(key = "count", contentType = "count") {
                 Row(Modifier.padding(start = 4.dp, top = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(PhosphorIcons.Regular.ClockCounterClockwise, null, tint = ink(0.45f), modifier = Modifier.size(16.dp))

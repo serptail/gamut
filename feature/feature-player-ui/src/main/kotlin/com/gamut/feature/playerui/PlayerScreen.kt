@@ -9,10 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -40,7 +36,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -145,6 +140,7 @@ import com.gamut.feature.playerui.components.rememberCoverTint
 import com.gamut.feature.playerui.components.rememberIsTelevision
 import com.gamut.feature.playerui.components.rememberMotionCover
 import com.gamut.feature.playerui.components.rememberWaveform
+import com.gamut.feature.playerui.components.skipTap
 import com.gamut.feature.playerui.components.swipeVolumeGesture
 import com.gamut.feature.playerui.components.tapTarget
 import com.gamut.feature.playerui.components.volumeHudAnchor
@@ -455,7 +451,7 @@ fun PlayerScreen(
     val videoMode = heroStream != null
     val videoReveal by animateFloatAsState(
         if (videoMode) 1f else 0f,
-        tween(700, easing = GamutMotion.EmphasizedDecelerate),
+        tween(700, easing = GamutMotion.Settle),
         label = "videoReveal",
     )
 
@@ -467,7 +463,7 @@ fun PlayerScreen(
     ExpandedVideoWindow(enabled = videoExpanded, keepStatusBarHidden = active)
     HideStatusBar(hidden = active)
     var videoSlot by remember { mutableStateOf<Rect?>(null) }
-    val boxedScroll = rememberScrollState()
+    val boxedScroll = rememberPlayerScroll()
     var boxedViewportTop by remember { mutableStateOf(0f) }
 
     // Full video mode: the player UI folds away on tap or after a short idle.
@@ -475,7 +471,7 @@ fun PlayerScreen(
     var immersive by remember { mutableStateOf(false) }
     var touching by remember { mutableStateOf(false) }
     var touches by remember { mutableIntStateOf(0) }
-    val fullScroll = rememberScrollState()
+    val fullScroll = rememberPlayerScroll()
     val videoHud = remember { VolumeHud(context.getSystemService(AudioManager::class.java), haptic) }
     val overlayOpen =
         lyricsPanelOpen || showGestureTutorial || showQueue || showEq || showStats || showComments || showSleep ||
@@ -492,7 +488,7 @@ fun PlayerScreen(
     HideNavigationBar(hidden = immersive)
     val fold = animateFloatAsState(
         if (immersive) 1f else 0f,
-        tween(450, easing = GamutMotion.EmphasizedDecelerate),
+        tween(450, easing = GamutMotion.Settle),
         label = "videoFold",
     )
 
@@ -814,7 +810,7 @@ fun PlayerScreen(
                             DepthIcon(
                                 TablerIcons.TrackPrev,
                                 "Previous",
-                                Modifier.bounceTap(onClick = player::skipPrevious).padding(SideButtonPadding),
+                                Modifier.skipTap(-1, player::skipPrevious).padding(SideButtonPadding),
                                 size = SideButtonSize,
                             )
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -843,7 +839,7 @@ fun PlayerScreen(
                             DepthIcon(
                                 TablerIcons.TrackNext,
                                 "Next",
-                                Modifier.bounceTap(onClick = player::skipNext).padding(SideButtonPadding),
+                                Modifier.skipTap(1, player::skipNext).padding(SideButtonPadding),
                                 size = SideButtonSize,
                             )
                         }
@@ -1015,7 +1011,7 @@ fun PlayerScreen(
                                 Column(
                                     Modifier
                                         .fillMaxSize()
-                                        .verticalScroll(rememberScrollState())
+                                        .verticalScroll(rememberPlayerScroll())
                                         .padding(horizontal = wideEdgeMargin()),
                                 ) {
                                     Row(
@@ -1105,14 +1101,14 @@ fun PlayerScreen(
                                                     DepthIcon(
                                                         TablerIcons.TrackPrev,
                                                         "Previous",
-                                                        Modifier.bounceTap(onClick = player::skipPrevious).padding(SideButtonPadding),
+                                                        Modifier.skipTap(-1, player::skipPrevious).padding(SideButtonPadding),
                                                         size = SideButtonSize,
                                                     )
                                                     Spacer(Modifier.width(32.dp))
                                                     DepthIcon(
                                                         TablerIcons.TrackNext,
                                                         "Next",
-                                                        Modifier.bounceTap(onClick = player::skipNext).padding(SideButtonPadding),
+                                                        Modifier.skipTap(1, player::skipNext).padding(SideButtonPadding),
                                                         size = SideButtonSize,
                                                     )
                                                 }
@@ -1262,12 +1258,8 @@ fun PlayerScreen(
 
                 AnimatedVisibility(
                     visible = lyricsPanelOpen && track != null,
-                    enter =
-                        slideInVertically(tween(GamutMotion.PLAYER_IN_MS, easing = GamutMotion.EmphasizedDecelerate)) { it } +
-                            fadeIn(tween(200)),
-                    exit =
-                        slideOutVertically(tween(GamutMotion.PLAYER_OUT_MS, easing = GamutMotion.EmphasizedAccelerate)) { it } +
-                            fadeOut(tween(200)),
+                    enter = GamutMotion.panelEnter,
+                    exit = GamutMotion.panelExit,
                 ) {
                     FullLyricsPanel(
                         title = track?.title.orEmpty(),

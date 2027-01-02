@@ -3,14 +3,18 @@ package com.gamut.core.designsystem
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -20,71 +24,72 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 
 object GamutMotion {
-    const val TAB_MS = 180
-    const val EXIT_MS = 75
-    const val ENTER_MS = 160
-
-    const val ENTER_DELAY_MS = EXIT_MS
-
-    const val SLIDE_MS = ENTER_DELAY_MS + ENTER_MS
-
-    const val POP_SLIDE_MS = EXIT_MS
-
-    const val PLAYER_IN_MS = 260
-    const val PLAYER_OUT_MS = 200
-
-    const val PLAYER_LAYER_IN_MS = 240
-    const val PLAYER_LAYER_OUT_MS = 180
-    const val EXPAND_MS = 180
     const val CONTENT_MS = 150
     const val CROSSFADE_MS = 220
 
-    const val SLIDE_FRACTION = 10
-
-    const val HOME_SHIFT = 0.08f
+    const val PAGE_PRECISION = 0.0004f
 
     val Standard = FastOutSlowInEasing
-    val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-    val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 
-    val PlayerClose = FastOutLinearInEasing
+    val Settle = Easing { MotionMath.settle(it) }
 
-    val pushEnter: EnterTransition =
-        fadeIn(tween(ENTER_MS, delayMillis = ENTER_DELAY_MS, easing = Standard)) +
-            slideInHorizontally(tween(SLIDE_MS, easing = Standard)) { it / SLIDE_FRACTION }
-    val pushExit: ExitTransition =
-        fadeOut(tween(EXIT_MS, easing = FastOutLinearInEasing)) +
-            slideOutHorizontally(tween(POP_SLIDE_MS, easing = FastOutLinearInEasing)) { -it / SLIDE_FRACTION }
-    val popEnter: EnterTransition =
-        fadeIn(tween(ENTER_MS, delayMillis = ENTER_DELAY_MS, easing = Standard)) +
-            slideInHorizontally(tween(SLIDE_MS, easing = Standard)) { -it / SLIDE_FRACTION }
-    val popExit: ExitTransition =
-        fadeOut(tween(EXIT_MS, easing = FastOutLinearInEasing)) +
-            slideOutHorizontally(tween(POP_SLIDE_MS, easing = FastOutLinearInEasing)) { it / SLIDE_FRACTION }
+    val page: SpringSpec<Float> = springOf(response = 0.38f, threshold = PAGE_PRECISION)
+    private val pageSlide: SpringSpec<IntOffset> = springOf(response = 0.38f, threshold = IntOffset.VisibilityThreshold)
 
-    const val NAV_MS = TAB_MS
-    val navPushEnter: EnterTransition = slideInHorizontally(tween(NAV_MS, easing = Standard)) { it }
-    val navPushExit: ExitTransition = slideOutHorizontally(tween(NAV_MS, easing = Standard)) { -it }
-    val navPopEnter: EnterTransition = slideInHorizontally(tween(NAV_MS, easing = Standard)) { -it }
-    val navPopExit: ExitTransition = slideOutHorizontally(tween(NAV_MS, easing = Standard)) { it }
+    val edge: SpringSpec<Float> = springOf(response = 0.46f, bounce = 0.06f, threshold = 0.5f)
 
-    val playerEnter: EnterTransition =
-        slideInVertically(tween(PLAYER_IN_MS, easing = EmphasizedDecelerate)) { it }
-    val playerExit: ExitTransition =
-        slideOutVertically(tween(PLAYER_OUT_MS, easing = EmphasizedAccelerate)) { it }
+    val snap: SpringSpec<Float> = springOf(response = 0.34f, bounce = 0.16f, threshold = 0.001f)
+
+    val pop: SpringSpec<Float> = springOf(response = 0.36f, bounce = 0.3f, threshold = 0.001f)
+
+    val morph: SpringSpec<Float> = springOf(response = 0.4f, bounce = 0.2f, threshold = 0.001f)
+
+    val recoil: SpringSpec<Float> = springOf(response = 0.34f, bounce = 0.5f, threshold = 0.002f)
+
+    val breathe: SpringSpec<Float> = springOf(response = 0.58f, bounce = 0.32f, threshold = 0.0005f)
+
+    val drift: SpringSpec<Float> = springOf(response = 0.5f, threshold = 0.001f)
+
+    fun press(down: Boolean): SpringSpec<Float> = if (down) BounceDefaults.PressSpec else BounceDefaults.ReleaseSpec
+
+    val navPushEnter: EnterTransition = slideInHorizontally(pageSlide) { it }
+    val navPushExit: ExitTransition = slideOutHorizontally(pageSlide) { -it }
+    val navPopEnter: EnterTransition = slideInHorizontally(pageSlide) { -it }
+    val navPopExit: ExitTransition = slideOutHorizontally(pageSlide) { it }
+
+    val panelEnter: EnterTransition =
+        fadeIn(tween(160)) + slideInVertically(springOf(response = 0.44f, threshold = IntOffset.VisibilityThreshold)) { it }
+    val panelExit: ExitTransition =
+        fadeOut(tween(220, delayMillis = 60)) +
+            slideOutVertically(springOf(response = 0.36f, threshold = IntOffset.VisibilityThreshold)) { it }
 
     val expandIn: EnterTransition =
-        fadeIn(tween(EXPAND_MS, delayMillis = 20, easing = Standard)) +
-            expandVertically(tween(EXPAND_MS, easing = Standard), expandFrom = Alignment.Top)
+        fadeIn(tween(200, delayMillis = 40)) +
+            expandVertically(
+                springOf(response = 0.36f, bounce = 0.08f, threshold = IntSize.VisibilityThreshold),
+                expandFrom = Alignment.Top,
+            )
     val collapseOut: ExitTransition =
-        fadeOut(tween(120)) +
-            shrinkVertically(tween(EXPAND_MS, easing = Standard), shrinkTowards = Alignment.Top)
+        fadeOut(tween(110)) +
+            shrinkVertically(springOf(response = 0.28f, threshold = IntSize.VisibilityThreshold), shrinkTowards = Alignment.Top)
 
-    val itemPlacement: FiniteAnimationSpec<IntOffset> = tween(EXPAND_MS, easing = Standard)
+    val badgeIn: EnterTransition = fadeIn(tween(90)) + scaleIn(pop, initialScale = 0.4f)
+    val badgeOut: ExitTransition = fadeOut(tween(110)) + scaleOut(tween(130), targetScale = 0.6f)
+
+    val itemPlacement: FiniteAnimationSpec<IntOffset> =
+        springOf(response = 0.36f, bounce = 0.1f, threshold = IntOffset.VisibilityThreshold)
+
+    fun <T> springOf(
+        response: Float,
+        bounce: Float = 0f,
+        threshold: T? = null,
+    ): SpringSpec<T> = spring(dampingRatio = 1f - bounce, stiffness = MotionMath.stiffness(response), visibilityThreshold = threshold)
 }
 
-fun Modifier.softResize(): Modifier = animateContentSize(tween(GamutMotion.EXPAND_MS, easing = GamutMotion.Standard))
+fun Modifier.softResize(): Modifier =
+    animateContentSize(GamutMotion.springOf(response = 0.34f, threshold = IntSize.VisibilityThreshold))
 
 val LocalNavSettled = compositionLocalOf { true }

@@ -24,14 +24,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
@@ -127,6 +125,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -142,10 +141,12 @@ import com.gamut.core.designsystem.AppColorPreset
 import com.gamut.core.designsystem.AppColorPresets
 import com.gamut.core.designsystem.AppThemeMode
 import com.gamut.core.designsystem.GamutDisplayFont
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.acrylicSource
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.collectIsPulsedAsState
+import com.gamut.core.designsystem.elasticColumn
 import com.gamut.core.designsystem.focusRing
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.isTv
@@ -305,7 +306,7 @@ private fun SetupContent(vm: SetupViewModel) {
                                     tween(200),
                                     label = "pageTop",
                                 )
-                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp)) {
+                                Column(Modifier.fillMaxSize().elasticColumn().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp)) {
                                     Spacer(Modifier.height(top))
                                     Eyebrow(EYEBROWS[page.coerceIn(0, EYEBROWS.lastIndex)])
                                     when (page) {
@@ -582,8 +583,8 @@ private fun FolderPage(vm: SetupViewModel) {
 
     AnimatedVisibility(
         visible = folder != null,
-        enter = fadeIn(tween(250)) + expandVertically(tween(300)),
-        exit = fadeOut(tween(150)) + shrinkVertically(tween(200)),
+        enter = GamutMotion.expandIn,
+        exit = GamutMotion.collapseOut,
     ) {
         Column {
             Spacer(Modifier.height(12.dp))
@@ -718,7 +719,7 @@ private fun SourceCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
-    val scale by animateFloatAsState(if (pulsed) 0.984f else 1f, spring(stiffness = 900f), label = "cardScale")
+    val scale by animateFloatAsState(if (pulsed) 0.984f else 1f, GamutMotion.press(pulsed), label = "cardScale")
     val appear = rememberAppear(appearDelay)
     Panel(
         modifier =
@@ -790,8 +791,8 @@ private fun ImportStatus(
 ) {
     AnimatedVisibility(
         visible = state !is ImportState.Idle,
-        enter = fadeIn(tween(250)) + expandVertically(tween(300)),
-        exit = fadeOut(tween(150)) + shrinkVertically(tween(200)),
+        enter = GamutMotion.expandIn,
+        exit = GamutMotion.collapseOut,
     ) {
         Column {
             Spacer(Modifier.height(14.dp))
@@ -920,7 +921,7 @@ private fun ImportStatus(
 @Composable
 private fun CheckBadge() {
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { progress.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 300f)) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, GamutMotion.pop) }
     val fill = MaterialTheme.colorScheme.primary
     val tick = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
     Canvas(Modifier.size(34.dp)) {
@@ -1057,7 +1058,7 @@ private fun LinkSheet(
     LaunchedEffect(count) {
         if (count > 0) {
             pop.snapTo(1.15f)
-            pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 500f))
+            pop.animateTo(1f, GamutMotion.pop)
         }
     }
 
@@ -1073,7 +1074,10 @@ private fun LinkSheet(
         AnimatedVisibility(
             visible = visible,
             modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it } + fadeIn(tween(160)),
+            enter =
+                slideInVertically(
+                    GamutMotion.springOf(response = 0.42f, bounce = 0.1f, threshold = IntOffset.VisibilityThreshold),
+                ) { it } + fadeIn(tween(160)),
             exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(140)),
         ) {
             val shape = RoundedCornerShape(30.dp)
@@ -1184,9 +1188,9 @@ private fun OptionCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
-    val scale by animateFloatAsState(if (pulsed) 0.984f else 1f, spring(stiffness = 900f), label = "optionScale")
+    val scale by animateFloatAsState(if (pulsed) 0.984f else 1f, GamutMotion.press(pulsed), label = "optionScale")
     val ring by animateColorAsState(if (selected) ink(0.95f) else Color.Transparent, tween(220), label = "optionRing")
-    val badge by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 400f), label = "optionBadge")
+    val badge by animateFloatAsState(if (selected) 1f else 0f, GamutMotion.pop, label = "optionBadge")
     val shape = RoundedCornerShape(26.dp)
     val glyphColor = ink(if (selected) 0.95f else 0.6f)
     val tick = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
@@ -1293,7 +1297,7 @@ private fun BarRow(
     backEnabled: Boolean = true,
     main: @Composable (Modifier) -> Unit,
 ) {
-    val backWeight by animateFloatAsState(if (showBack) 1f else 0f, tween(260), label = "backWeight")
+    val backWeight by animateFloatAsState(if (showBack) 1f else 0f, GamutMotion.snap, label = "backWeight")
     Row(Modifier.fillMaxWidth()) {
         if (backWeight > 0.01f) {
             GhostButton("Back", onBack, Modifier.weight(backWeight).graphicsLayer { alpha = backWeight }, enabled = backEnabled)
@@ -1475,7 +1479,7 @@ internal fun PrimaryButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
-    val scale by animateFloatAsState(if (pulsed) 0.988f else 1f, spring(stiffness = 900f), label = "primaryScale")
+    val scale by animateFloatAsState(if (pulsed) 0.988f else 1f, GamutMotion.press(pulsed), label = "primaryScale")
     val onPrimary = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
     Box(
         modifier
@@ -1532,7 +1536,7 @@ private fun GhostButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
-    val scale by animateFloatAsState(if (pulsed) 0.988f else 1f, spring(stiffness = 900f), label = "ghostScale")
+    val scale by animateFloatAsState(if (pulsed) 0.988f else 1f, GamutMotion.press(pulsed), label = "ghostScale")
     Box(
         modifier
             .height(BUTTON_HEIGHT)
@@ -1660,7 +1664,7 @@ private fun GoogleButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pulsed by interaction.collectIsPulsedAsState()
-    val scale by animateFloatAsState(if (pulsed) 0.988f else 1f, spring(stiffness = 900f), label = "googleButtonScale")
+    val scale by animateFloatAsState(if (pulsed) 0.988f else 1f, GamutMotion.press(pulsed), label = "googleButtonScale")
     val onPrimary = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
     Row(
         modifier

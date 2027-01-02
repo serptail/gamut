@@ -72,6 +72,7 @@ import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.TransparentStatusBar
 import com.gamut.core.designsystem.appNeutralPalette
 import com.gamut.core.designsystem.bounceOnTouch
+import com.gamut.core.designsystem.elasticColumn
 import com.gamut.core.designsystem.focusRing
 import com.gamut.core.designsystem.ink
 import com.gamut.settings.AppearanceViewModel
@@ -153,7 +154,7 @@ fun WelcomeScreen(
                 val short = windowHeight < ShortWindow
 
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    Modifier.fillMaxSize().elasticColumn().verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (wide) {
@@ -329,7 +330,7 @@ private fun WelcomeActions(
                 Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .bounceOnTouch(0.97f)
+                    .bounceOnTouch()
                     .focusRing(CircleShape)
                     .focusRequester(primaryFocus),
             shape = CircleShape,
@@ -363,7 +364,7 @@ private fun WelcomeActions(
                 Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .bounceOnTouch(0.97f)
+                    .bounceOnTouch()
                     .focusRing(CircleShape),
             shape = CircleShape,
             border = BorderStroke(1.dp, ink(0.25f)),

@@ -1,5 +1,6 @@
 package com.gamut.feature.library
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -61,6 +62,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import com.gamut.core.designsystem.CoverPalette
 import com.gamut.core.designsystem.ExplicitMark
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.GamutSheet
 import com.gamut.core.designsystem.SheetActionRow
 import com.gamut.core.designsystem.SheetCard
@@ -392,15 +394,16 @@ private fun ManageRow(
     val dragBy by rememberUpdatedState(onDrag)
     val end by rememberUpdatedState(onDragEnd)
     val shape = RoundedCornerShape(14.dp)
+    val lift by animateFloatAsState(if (dragging) 1f else 0f, GamutMotion.pop, label = "row-lift")
     Row(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 2.dp)
             .graphicsLayer {
-                val s = if (dragging) 1.03f else 1f
+                val s = 1f + 0.035f * lift
                 scaleX = s
                 scaleY = s
-            }.shadow(if (dragging) 10.dp else 0.dp, shape)
+            }.shadow(10.dp * lift.coerceAtLeast(0f), shape)
             .background(
                 if (dragging ||
                     grabbed

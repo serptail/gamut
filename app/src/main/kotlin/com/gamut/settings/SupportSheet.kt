@@ -3,11 +3,9 @@ package com.gamut.settings
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -67,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gamut.core.designsystem.AdaptiveLayout
 import com.gamut.core.designsystem.CappedModalBottomSheet
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.bounceOnTouch
@@ -276,7 +275,7 @@ internal fun CoffeeCup(modifier: Modifier = Modifier) {
         }
 
     val pop = remember { Animatable(if (animate) 0.6f else 1f) }
-    LaunchedEffect(Unit) { if (animate) pop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) }
+    LaunchedEffect(Unit) { if (animate) pop.animateTo(1f, GamutMotion.pop) }
 
     Canvas(
         modifier.size(104.dp).graphicsLayer {

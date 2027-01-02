@@ -59,6 +59,8 @@ import com.adamglin.phosphoricons.regular.MusicNotes
 import com.adamglin.phosphoricons.regular.Trash
 import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.LocalArtistPhotoResolver
+import com.gamut.core.designsystem.elasticColumn
+import com.gamut.core.designsystem.elasticRow
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.squareArtUrl
@@ -119,7 +121,7 @@ internal fun StatsTab(vm: StatsViewModel) {
     var showAllSongs by rememberSaveable { mutableStateOf(false) }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize().elasticColumn(), contentPadding = PaddingValues(horizontal = 24.dp)) {
         item(key = "periods", contentType = "periods") { PeriodRow(period, vm::select) }
 
         if (summary.totalPlays == 0) {
@@ -143,7 +145,7 @@ internal fun StatsTab(vm: StatsViewModel) {
                     StatsSectionLabel(PhosphorIcons.Regular.MicrophoneStage, "Top artists")
                 }
                 item(key = "artists", contentType = "artists") {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth().elasticRow()) {
                         items(summary.topArtists.take(ARTIST_LIMIT), key = { "artist-${it.name.lowercase()}" }) { a ->
                             ArtistTile(a)
                         }

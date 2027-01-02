@@ -1,10 +1,10 @@
 package com.gamut.settings
 
+import com.gamut.core.designsystem.BounceDefaults
+import com.gamut.core.designsystem.ElasticSwitch
+import com.gamut.core.designsystem.GamutMotion
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -21,11 +21,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -54,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gamut.core.designsystem.LocalCoverPalette
+import com.gamut.core.designsystem.MotionMath
 import com.gamut.core.designsystem.controlOn
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
@@ -65,7 +65,6 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 private val CardShape = RoundedCornerShape(22.dp)
-private val BouncySpec = spring<Float>(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium)
 
 @Composable
 fun SoftCard(
@@ -106,25 +105,16 @@ fun PillSwitch(
     modifier: Modifier = Modifier,
 ) {
     val onInk = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
-    val trackOn = controlOn()
-    val trackOff = ink(0.16f)
-    val thumbOff = ink(0.7f)
-    val track by animateColorAsState(if (checked) trackOn else trackOff, label = "track")
-    val thumb by animateColorAsState(if (checked) onInk else thumbOff, label = "thumb")
-    val x by animateDpAsState(
-        if (checked) 22.dp else 0.dp,
-        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
-        label = "x",
+    ElasticSwitch(
+        checked = checked,
+        trackOn = controlOn(),
+        trackOff = ink(0.16f),
+        thumbOn = onInk,
+        thumbOff = ink(0.7f),
+        modifier = modifier,
+        width = 52.dp,
+        height = 30.dp,
     )
-    Box(
-        modifier
-            .size(width = 52.dp, height = 30.dp)
-            .clip(CircleShape)
-            .background(track)
-            .padding(3.dp),
-    ) {
-        Box(Modifier.offset(x = x).size(24.dp).background(thumb, CircleShape))
-    }
 }
 
 @Composable
@@ -163,7 +153,7 @@ fun PillSlider(
     val onChangeNow by rememberUpdatedState(onChange)
     val onFinishedNow by rememberUpdatedState(onFinished)
     var pressed by remember { mutableStateOf(false) }
-    val grow by animateFloatAsState(if (pressed) 1.2f else 1f, BouncySpec, label = "grow")
+    val grow by animateFloatAsState(if (pressed) 1f else 0f, BounceDefaults.ThumbSpec, label = "grow")
     val trackC = ink(0.12f)
     val fillC = controlOn()
     val tickC = ink(0.35f)
@@ -194,7 +184,7 @@ fun PillSlider(
         },
     ) {
         val pad = 10.dp.toPx()
-        val th = 3.dp.toPx()
+        val th = 3.dp.toPx() * (1f + 0.9f * grow).coerceAtLeast(0.6f)
         val cy = size.height / 2f
         val x = pad + f * (size.width - 2 * pad)
         val r = th / 2f
@@ -212,7 +202,7 @@ fun PillSlider(
                 StrokeCap.Round,
             )
         }
-        drawCircle(fillC, 6.5.dp.toPx() * grow, Offset(x, cy))
+        drawCircle(fillC, 6.5.dp.toPx() * (1f + 0.34f * grow), Offset(x, cy))
     }
 }
 
@@ -256,6 +246,8 @@ fun SoftSliderRow(
         PillSlider(value, onChange, range, enabled = enabled, steps = steps, centered = centered)
     }
 }
+
+private const val SEGMENT_ELASTICITY = 0.45f
 
 @Composable
 fun <T> SegmentedControl(
@@ -307,14 +299,18 @@ fun <T> SegmentedControl(
             }
         } else {
             val segW = maxWidth / options.size
-            val x by animateDpAsState(segW * idx, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium), label = "seg")
+            val place by animateFloatAsState(idx.toFloat(), GamutMotion.snap, label = "seg")
+            val marker = ink(0.16f)
             Box(
                 Modifier
-                    .offset(x = x)
-                    .width(segW)
+                    .width(maxWidth)
                     .height(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(ink(0.16f)),
+                    .drawBehind {
+                        val step = segW.toPx()
+                        val left = MotionMath.spanStart(place, SEGMENT_ELASTICITY) * step
+                        val right = MotionMath.spanEnd(place, SEGMENT_ELASTICITY) * step
+                        drawRoundRect(marker, Offset(left, 0f), Size(right - left, size.height), CornerRadius(12.dp.toPx()))
+                    },
             )
             Row {
                 options.forEachIndexed { i, o ->
@@ -420,7 +416,7 @@ private fun VerticalBand(
     val onChangeNow by rememberUpdatedState(onChange)
     val onPressNow by rememberUpdatedState(onPress)
     var pressed by remember { mutableStateOf(false) }
-    val grow by animateFloatAsState(if (pressed) 1.25f else 1f, BouncySpec, label = "bandGrow")
+    val grow by animateFloatAsState(if (pressed) 1.25f else 1f, BounceDefaults.ThumbSpec, label = "bandGrow")
     val trackC = ink(0.12f)
     val fillC = controlOn()
     val tickC = ink(0.35f)

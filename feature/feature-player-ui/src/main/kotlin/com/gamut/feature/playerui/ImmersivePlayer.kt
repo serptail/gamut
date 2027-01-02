@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -120,6 +119,8 @@ import kotlin.math.sin
 import com.gamut.core.model.RepeatMode as PlaybackRepeatMode
 import com.gamut.core.designsystem.wideEdgeMargin
 import com.gamut.core.designsystem.isWideLayout
+import com.gamut.feature.playerui.components.DepthPlayPause
+import com.gamut.feature.playerui.components.skipTap
 
 private const val GLOW_LOOP_MS = 22_000f
 private const val GLOW_COLORS = 6
@@ -320,7 +321,7 @@ internal fun ImmersivePlayerLayer(
         animationSpec = tween(420, easing = FastOutSlowInEasing),
         label = "immersiveLyricsT",
     )
-    val scroll = rememberScrollState()
+    val scroll = rememberPlayerScroll()
     LaunchedEffect(lyricsOpen) { if (lyricsOpen) scroll.animateScrollTo(0) }
     val scrollPx = remember(scroll) { { scroll.value.toFloat() } }
 
@@ -979,7 +980,7 @@ private fun ImmersiveTransport(
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(44.dp).bounceTap(onClick = onPrevious), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).skipTap(-1, onPrevious), contentAlignment = Alignment.Center) {
                 DepthIcon(TablerIcons.TrackPrev, "Previous", size = 30.dp)
             }
         }
@@ -989,7 +990,7 @@ private fun ImmersiveTransport(
         }
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(44.dp).bounceTap(onClick = onNext), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).skipTap(1, onNext), contentAlignment = Alignment.Center) {
                 DepthIcon(TablerIcons.TrackNext, "Next", size = 30.dp)
             }
         }
@@ -1006,13 +1007,7 @@ private fun PlayPauseGlyph(
     if (loading) {
         PlayerSpinner(Modifier.size(spinnerSize), Color.White, 3.dp)
     } else {
-        Crossfade(targetState = isPlaying, animationSpec = tween(150), label = "immersive-play-pause") { playing ->
-            DepthIcon(
-                if (playing) TablerIcons.Pause else TablerIcons.Play,
-                if (playing) "Pause" else "Play",
-                size = iconSize,
-            )
-        }
+        DepthPlayPause(isPlaying, iconSize)
     }
 }
 

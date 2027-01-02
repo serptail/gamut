@@ -3,9 +3,7 @@ package com.gamut.feature.library
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -86,6 +84,7 @@ import com.gamut.core.designsystem.AcrylicTone
 import com.gamut.core.designsystem.BottomBarItem
 import com.gamut.core.designsystem.CoverTheme
 import com.gamut.core.designsystem.GamutBottomBar
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.LocalNotifier
 import com.gamut.core.designsystem.TablerIcons
@@ -94,6 +93,7 @@ import com.gamut.core.designsystem.acrylicFill
 import com.gamut.core.designsystem.adaptiveGutter
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.bounceOnTouch
+import com.gamut.core.designsystem.elasticColumn
 import com.gamut.core.designsystem.fadeEdges
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.isLargeWideLayout
@@ -266,7 +266,7 @@ fun LibraryScreen(
                                 wide -> GridCells.Adaptive(if (isGrid) 170.dp else 380.dp)
                                 else -> GridCells.Fixed(if (isGrid) 3 else 1)
                             },
-                        modifier = Modifier.weight(1f).fadeEdges(),
+                        modifier = Modifier.weight(1f).fadeEdges().elasticColumn(),
                         contentPadding = PaddingValues(start = 24.dp + gutter, end = 24.dp + gutter, top = if (isGrid) 20.dp else 6.dp, bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(if (isGrid) 22.dp else 0.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -588,7 +588,7 @@ private fun AddMenu(
                     scaleIn(
                         initialScale = 0.6f,
                         transformOrigin = TransformOrigin(1f, 0f),
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+                        animationSpec = GamutMotion.pop,
                     ),
             exit =
                 fadeOut(tween(90)) +

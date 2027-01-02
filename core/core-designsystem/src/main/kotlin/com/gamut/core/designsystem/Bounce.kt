@@ -1,7 +1,6 @@
 package com.gamut.core.designsystem
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -14,15 +13,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -40,58 +40,57 @@ fun Modifier.bounceOnPress(
     enabled: Boolean = true,
 ): Modifier =
     composed {
-        val press = remember { Animatable(0f) }
+        val scope = rememberCoroutineScope()
+        val press = remember(scope) { PressSpring(scope) }
         LaunchedEffect(interactionSource, enabled) {
-            press.snapTo(0f)
+            press.cancel()
             if (!enabled) return@LaunchedEffect
-            var pulse: Job? = null
             interactionSource.interactions.collect { event ->
-                if (event is PressInteraction.Press) {
-                    pulse?.cancel()
-                    pulse =
-                        launch {
-                            press.animateTo(1f, BounceDefaults.PressSpec)
-                            press.animateTo(0f, BounceDefaults.ReleaseSpec)
-                        }
+                when (event) {
+                    is PressInteraction.Press -> press.down(event.pressPosition)
+                    is PressInteraction.Release -> press.up()
+                    is PressInteraction.Cancel -> press.cancel()
                 }
             }
         }
-        pressFeedback { press.value }
+        pressFeedback(touch = { press.touch }) { press.depth }
     }
 
-fun Modifier.pressFeedback(progress: () -> Float): Modifier =
+fun Modifier.pressFeedback(
+    touch: () -> Offset = { Offset.Unspecified },
+    progress: () -> Float,
+): Modifier =
     graphicsLayer {
-        val p = progress().coerceIn(0f, 1f)
-        if (p == 0f) return@graphicsLayer
-        val w = size.width
-        val h = size.height
-        val longest = maxOf(w, h)
-        val wide = w >= 220.dp.toPx()
-        val shrink: Float
-        val dim: Float
-        when {
-            longest <= 72.dp.toPx() -> {
-                shrink = 0.08f
-                dim = 0.15f
-            }
-            wide && h < 140.dp.toPx() -> {
-                shrink = 0f
-                dim = 0.35f
-            }
-            wide -> {
-                shrink = 0.012f
-                dim = 0.08f
-            }
-            else -> {
-                shrink = 0.03f
-                dim = 0.12f
+        val p = progress()
+        if (p == 0f || size.width <= 0f || size.height <= 0f) return@graphicsLayer
+        val longestDp = maxOf(size.width, size.height) / density
+        val small = longestDp <= SMALL_DP
+        val row = size.width > size.height * ROW_RATIO
+        val scale = 1f - MotionMath.pressDrop(longestDp) * p
+        scaleX = scale
+        scaleY = scale
+        val at = touch()
+        if (!small && at.isSpecified) {
+            val side = (at.x / size.width * 2f - 1f).coerceIn(-1f, 1f)
+            if (row) {
+                transformOrigin = TransformOrigin(0.5f - side * ROW_GIVE, 0.5f)
+            } else {
+                rotationY = side * CARD_LEAN * p
+                cameraDistance = CAMERA_DISTANCE
             }
         }
-        scaleX = 1f - shrink * p
-        scaleY = scaleX
-        alpha = 1f - dim * p
+        val dim = if (row && !small) ROW_DIM else CONTROL_DIM
+        alpha = 1f - dim * p.coerceIn(0f, 1f)
         compositingStrategy = CompositingStrategy.ModulateAlpha
     }
+
+private const val SMALL_DP = 72f
+private const val ROW_RATIO = 2.2f
+private const val ROW_GIVE = 0.3f
+private const val ROW_DIM = 0.24f
+private const val CONTROL_DIM = 0.14f
+private const val CARD_LEAN = 3.5f
+private const val CAMERA_DISTANCE = 14f
 
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.bounceClickable(
@@ -136,25 +135,21 @@ fun Modifier.bounceClickable(
             )
     }
 
-fun Modifier.bounceOnTouch(
-    scaleDown: Float = BounceDefaults.ScaleDown,
-    enabled: Boolean = true,
-): Modifier =
+fun Modifier.bounceOnTouch(enabled: Boolean = true): Modifier =
     composed {
-        val press = remember { Animatable(0f) }
-        var taps by remember { mutableIntStateOf(0) }
-        LaunchedEffect(taps) {
-            if (taps == 0) return@LaunchedEffect
-            press.animateTo(1f, BounceDefaults.PressSpec)
-            press.animateTo(0f, BounceDefaults.ReleaseSpec)
-        }
+        val scope = rememberCoroutineScope()
+        val press = remember(scope) { PressSpring(scope) }
         this
-            .pressFeedback { press.value }
+            .pressFeedback(touch = { press.touch }) { press.depth }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    taps++
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    press.down(down.position)
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                    } while (event.changes.any { it.pressed })
+                    press.up()
                 }
             }
     }
@@ -164,16 +159,27 @@ fun InteractionSource.collectIsPulsedAsState(holdMs: Long = BounceDefaults.Pulse
     val pulsed = remember { mutableStateOf(false) }
     LaunchedEffect(this) {
         coroutineScope {
-            var pulse: Job? = null
+            var release: Job? = null
+            var pressedAt = 0L
             interactions.collect { event ->
-                if (event is PressInteraction.Press) {
-                    pulse?.cancel()
-                    pulse =
-                        launch {
-                            pulsed.value = true
-                            delay(holdMs)
-                            pulsed.value = false
-                        }
+                when (event) {
+                    is PressInteraction.Press -> {
+                        release?.cancel()
+                        pressedAt = System.nanoTime()
+                        pulsed.value = true
+                    }
+
+                    is PressInteraction.Release -> {
+                        release =
+                            launch {
+                                delay(holdMs - (System.nanoTime() - pressedAt) / 1_000_000L)
+                                pulsed.value = false
+                            }
+                    }
+
+                    is PressInteraction.Cancel -> {
+                        pulsed.value = false
+                    }
                 }
             }
         }
@@ -190,8 +196,8 @@ object BounceDefaults {
 
     const val PulseMs = 110L
 
-    val PressSpec = spring<Float>(dampingRatio = 1f, stiffness = 1800f)
-    val ReleaseSpec = spring<Float>(dampingRatio = 1f, stiffness = 500f)
+    val PressSpec: SpringSpec<Float> = GamutMotion.springOf(response = 0.16f, threshold = 0.001f)
+    val ReleaseSpec: SpringSpec<Float> = GamutMotion.springOf(response = 0.34f, bounce = 0.42f, threshold = 0.001f)
 
-    val ThumbSpec = spring<Float>(dampingRatio = 0.5f, stiffness = 500f)
+    val ThumbSpec: SpringSpec<Float> = GamutMotion.springOf(response = 0.3f, bounce = 0.38f, threshold = 0.001f)
 }

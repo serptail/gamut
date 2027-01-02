@@ -9,12 +9,10 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -77,6 +75,7 @@ import com.adamglin.phosphoricons.regular.Plugs
 import com.adamglin.phosphoricons.regular.Trash
 import com.adamglin.phosphoricons.regular.User
 import com.gamut.R
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.LocalNotifier
 import com.gamut.core.designsystem.ProfileAvatar
 import com.gamut.core.designsystem.ink
@@ -614,7 +613,7 @@ private fun SyncRow(
     val done by animateFloatAsState(if (justSynced) 1f else 0f, tween(450), label = "done")
     val pop by animateFloatAsState(
         if (justSynced) 1.2f else 1f,
-        spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium),
+        GamutMotion.recoil,
         label = "pop",
     )
 

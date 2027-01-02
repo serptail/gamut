@@ -41,6 +41,7 @@ import com.gamut.core.designsystem.ExplicitMark
 import com.gamut.core.designsystem.NowPlayingBars
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.TrackRowSkeleton
+import com.gamut.core.designsystem.elasticRow
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.thumbArtUrl
@@ -128,6 +129,7 @@ internal fun LazyListScope.discoverFeaturedItems(
         item(key = "albums-title") { DiscoverSectionTitle("Albums on the rise") }
         item(key = "albums-row") {
             LazyRow(
+                modifier = Modifier.elasticRow(),
                 contentPadding = PaddingValues(horizontal = DiscoverInset, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -140,6 +142,7 @@ internal fun LazyListScope.discoverFeaturedItems(
         item(key = "artists-title") { DiscoverSectionTitle("Artists to know") }
         item(key = "artists-row") {
             LazyRow(
+                modifier = Modifier.elasticRow(),
                 contentPadding = PaddingValues(horizontal = DiscoverInset, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
@@ -198,6 +201,7 @@ internal fun LazyListScope.discoverChartItems(
     }
     item(key = "charts-tabs") {
         LazyRow(
+            modifier = Modifier.elasticRow(),
             contentPadding = PaddingValues(horizontal = DiscoverInset, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -547,6 +551,7 @@ private fun LazyListScope.feedSectionItems(
                 FeedKind.TRACK_RAILS -> {
                     if (section.id.startsWith("recent:")) {
                         LazyRow(
+                            modifier = Modifier.elasticRow(),
                             contentPadding = PaddingValues(horizontal = DiscoverInset, vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
@@ -560,6 +565,7 @@ private fun LazyListScope.feedSectionItems(
                 FeedKind.TRACK_CAROUSEL, FeedKind.QUICK_PICKS -> {
                     val cover = if (section.kind == FeedKind.QUICK_PICKS) 176.dp else 144.dp
                     LazyRow(
+                        modifier = Modifier.elasticRow(),
                         contentPadding = PaddingValues(horizontal = DiscoverInset, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
@@ -571,6 +577,7 @@ private fun LazyListScope.feedSectionItems(
 
                 FeedKind.ALBUM_CAROUSEL -> {
                     LazyRow(
+                        modifier = Modifier.elasticRow(),
                         contentPadding = PaddingValues(horizontal = DiscoverInset, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
@@ -580,6 +587,7 @@ private fun LazyListScope.feedSectionItems(
 
                 FeedKind.ARTIST_CAROUSEL -> {
                     LazyRow(
+                        modifier = Modifier.elasticRow(),
                         contentPadding = PaddingValues(horizontal = DiscoverInset, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
@@ -603,7 +611,11 @@ private fun TrackRails(
     onMore: (Track) -> Unit,
 ) {
     val pages = remember(items) { items.chunked(3) }
-    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    LazyRow(
+        modifier = Modifier.elasticRow(),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         itemsIndexed(pages, key = { index, _ -> index }) { _, page ->
             Column(Modifier.fillParentMaxWidth(0.9f)) {
                 page.forEach { item ->

@@ -3,9 +3,7 @@ package com.gamut.settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -74,6 +72,7 @@ import com.adamglin.phosphoricons.regular.Bug
 import com.adamglin.phosphoricons.regular.ChatCircleText
 import com.adamglin.phosphoricons.regular.Lightbulb
 import com.gamut.account.AccountViewModel
+import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.LocalNotifier
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
@@ -363,7 +362,7 @@ private fun Star(
 ) {
     val fill by animateFloatAsState(
         if (filled) 1f else 0f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        GamutMotion.pop,
         label = "star-fill",
     )
     val line = ink(0.35f)

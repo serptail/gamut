@@ -36,8 +36,6 @@ import coil.compose.AsyncImage
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Devices
-import com.adamglin.phosphoricons.regular.Pause
-import com.adamglin.phosphoricons.regular.Play
 import com.adamglin.phosphoricons.regular.SkipBack
 import com.adamglin.phosphoricons.regular.SkipForward
 
@@ -69,11 +67,15 @@ fun MiniPlayerStrip(
             AcrylicMaterials.Thick,
             if (LocalCoverPalette.current.isLight) AcrylicTone.Light else AcrylicTone.Dark,
         )
+    val lane = rememberTrackLane(title to artist, onNext, onPrevious)
+    val back = rememberKick()
+    val forward = rememberKick()
     Column(
         modifier
             .fillMaxWidth()
             .dockStrip()
             .then(if (dockedToEdge) Modifier.background(ink(0.05f)).padding(bottom = bottomInset) else acrylicFillStrip)
+            .stripGestures(lane)
             .pressScale(onClick = onOpen, scaleDown = 0.99f),
     ) {
         Box(Modifier.fillMaxWidth().height(2.dp).background(ink(0.08f))) {
@@ -86,7 +88,7 @@ fun MiniPlayerStrip(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val artShape = RoundedCornerShape(8.dp)
-            Box(Modifier.size(42.dp).dockCover(8.dp).clip(artShape).background(ink(0.08f)).thumbnailBorder(artShape)) {
+            Box(Modifier.size(42.dp).onLane(lane, 0.8f).dockCover(8.dp).clip(artShape).background(ink(0.08f)).thumbnailBorder(artShape)) {
                 if (artUrl != null) {
                     AsyncImage(
                         model = artUrl,
@@ -97,7 +99,7 @@ fun MiniPlayerStrip(
                 }
             }
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).dockCaption().onLane(lane, 1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ExplicitMark(explicit, ink(0.6f), size = 12.dp)
                     Text(
@@ -125,30 +127,38 @@ fun MiniPlayerStrip(
                     modifier = Modifier.size(22.dp),
                 )
             }
-            Box(Modifier.size(40.dp).pressScale(onClick = onPrevious, scaleDown = 0.88f), contentAlignment = Alignment.Center) {
-                Icon(PhosphorIcons.Regular.SkipBack, "Previous", tint = ink(0.9f), modifier = Modifier.size(22.dp))
+            Box(
+                Modifier.size(40.dp).pressScale(
+                    onClick = {
+                        back.fire(-1)
+                        onPrevious()
+                    },
+                    scaleDown = 0.88f,
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(PhosphorIcons.Regular.SkipBack, "Previous", tint = ink(0.9f), modifier = Modifier.size(22.dp).kicked(back))
             }
             Box(Modifier.size(48.dp).pressScale(onClick = onTogglePlay, scaleDown = 0.88f), contentAlignment = Alignment.Center) {
-                Crossfade(
-                    if (isLoading) {
-                        2
-                    } else if (isPlaying) {
-                        1
+                Crossfade(isLoading, animationSpec = tween(160), label = "mini-play") { loading ->
+                    if (loading) {
+                        CircularProgressIndicator(color = ink(), strokeWidth = 2.dp, modifier = Modifier.padding(2.dp).size(20.dp))
                     } else {
-                        0
-                    },
-                    animationSpec = tween(160),
-                    label = "mini-play",
-                ) { s ->
-                    when (s) {
-                        2 -> CircularProgressIndicator(color = ink(), strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                        1 -> Icon(PhosphorIcons.Regular.Pause, "Pause", tint = ink(), modifier = Modifier.size(24.dp))
-                        else -> Icon(PhosphorIcons.Regular.Play, "Play", tint = ink(), modifier = Modifier.size(24.dp))
+                        MorphPlayPause(isPlaying, ink(), Modifier.size(24.dp))
                     }
                 }
             }
-            Box(Modifier.size(40.dp).pressScale(onClick = onNext, scaleDown = 0.88f), contentAlignment = Alignment.Center) {
-                Icon(PhosphorIcons.Regular.SkipForward, "Next", tint = ink(0.9f), modifier = Modifier.size(22.dp))
+            Box(
+                Modifier.size(40.dp).pressScale(
+                    onClick = {
+                        forward.fire(1)
+                        onNext()
+                    },
+                    scaleDown = 0.88f,
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(PhosphorIcons.Regular.SkipForward, "Next", tint = ink(0.9f), modifier = Modifier.size(22.dp).kicked(forward))
             }
         }
     }

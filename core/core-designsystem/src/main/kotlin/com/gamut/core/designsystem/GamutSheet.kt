@@ -1,5 +1,6 @@
 package com.gamut.core.designsystem
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -157,10 +160,13 @@ fun GamutSheet(
         CoverTheme(palette) {
             CompositionLocalProvider(LocalFocusLive provides true) {
                 EnterFocusOnTv()
+                val trail = remember { Animatable(1f) }
+                LaunchedEffect(Unit) { trail.animateTo(0f, GamutMotion.drift) }
+                val follow = Modifier.fillMaxWidth().graphicsLayer { translationY = trail.value * 36.dp.toPx() }
                 if (wide) {
-                    Column(Modifier.fillMaxWidth().padding(start = edge, end = edge, bottom = bottomMargin)) { content() }
+                    Column(follow.padding(start = edge, end = edge, bottom = bottomMargin)) { content() }
                 } else {
-                    content()
+                    Column(follow) { content() }
                 }
             }
         }

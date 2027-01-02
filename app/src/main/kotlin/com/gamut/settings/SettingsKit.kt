@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -25,14 +24,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -72,10 +69,12 @@ import com.adamglin.phosphoricons.regular.CaretLeft
 import com.adamglin.phosphoricons.bold.CaretRight
 import com.adamglin.phosphoricons.bold.Check
 import com.gamut.core.designsystem.CoverTheme
+import com.gamut.core.designsystem.ElasticSwitch
 import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.TransparentStatusBar
 import com.gamut.core.designsystem.controlOn
+import com.gamut.core.designsystem.elasticColumn
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import kotlinx.coroutines.delay
@@ -120,7 +119,7 @@ fun GamutPage(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .elasticColumn().verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp),
             ) {
                 content()
@@ -253,19 +252,16 @@ fun GamutSwitch(
     onChange: (Boolean) -> Unit,
 ) {
     val onInk = if (LocalCoverPalette.current.isLight) Color.White else Color.Black
-    val x by animateDpAsState(if (checked) 20.dp else 0.dp, label = "switch")
-    val track by animateColorAsState(if (checked) controlOn() else ink(0.18f), tween(GamutMotion.CONTENT_MS), label = "switch-track")
-    val thumb by animateColorAsState(if (checked) onInk else ink(0.7f), tween(GamutMotion.CONTENT_MS), label = "switch-thumb")
-    Box(
-        Modifier
-            .pressScale(onClick = { onChange(!checked) }, focusCorner = 999.dp)
-            .size(width = 48.dp, height = 28.dp)
-            .clip(CircleShape)
-            .background(track)
-            .padding(3.dp),
-    ) {
-        Box(Modifier.offset(x = x).size(22.dp).background(thumb, CircleShape))
-    }
+    ElasticSwitch(
+        checked = checked,
+        trackOn = controlOn(),
+        trackOff = ink(0.18f),
+        thumbOn = onInk,
+        thumbOff = ink(0.7f),
+        modifier = Modifier.pressScale(onClick = { onChange(!checked) }, focusCorner = 999.dp),
+        width = 48.dp,
+        height = 28.dp,
+    )
 }
 
 @Composable
@@ -302,10 +298,8 @@ fun GamutCheck(
             androidx.compose.animation.AnimatedVisibility(
                 visible = checked,
                 modifier = Modifier,
-                enter =
-                    fadeIn(tween(120)) +
-                        scaleIn(tween(160), initialScale = 0.6f),
-                exit = fadeOut(tween(100)),
+                enter = GamutMotion.badgeIn,
+                exit = GamutMotion.badgeOut,
                 label = "check-visibility",
             ) {
                 Icon(
@@ -412,7 +406,7 @@ fun GamutDialog(
         ) {
             AnimatedVisibility(
                 visibleState = state,
-                enter = fadeIn(tween(180)) + scaleIn(tween(GamutMotion.CONTENT_MS + 40, easing = GamutMotion.Standard), initialScale = 0.92f),
+                enter = fadeIn(tween(180)) + scaleIn(GamutMotion.pop, initialScale = 0.9f),
                 exit =
                     fadeOut(
                         tween(DIALOG_EXIT_MS - 20),

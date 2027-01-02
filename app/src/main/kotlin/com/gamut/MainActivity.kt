@@ -21,19 +21,14 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -120,7 +115,9 @@ import com.gamut.core.designsystem.LocalNotifier
 import com.gamut.core.designsystem.LocalPlayerDock
 import com.gamut.core.designsystem.LocalPlayerMotion
 import com.gamut.core.designsystem.MiniPlayerStrip
+import com.gamut.core.designsystem.MotionMath
 import com.gamut.core.designsystem.NoticeHost
+import com.gamut.core.designsystem.PageMotion
 import com.gamut.core.designsystem.PlayerArtFlight
 import com.gamut.core.designsystem.PlayerDock
 import com.gamut.core.designsystem.PlayerMotion
@@ -474,14 +471,14 @@ private fun GamutApp(
     val homeAlpha =
         animateFloatAsState(
             targetValue = if (homeShowing) 1f else 0f,
-            animationSpec = tween(GamutMotion.NAV_MS, easing = GamutMotion.Standard),
+            animationSpec = GamutMotion.page,
             label = "home-alpha",
         )
     val homeEnterSide = remember { mutableFloatStateOf(-1f) }
     LaunchedEffect(Unit) { snapshotFlow { homeAlpha.value }.collect { if (it >= 1f) homeEnterSide.floatValue = -1f } }
     val scope = rememberCoroutineScope()
     var selectedTrack by remember { mutableStateOf<Track?>(null) }
-    val layerPos = remember { Animatable(0f) }
+    val layerPos = remember { PageMotion() }
     var layerPage by remember { mutableStateOf<SettingsPage?>(null) }
     var layerOpen by remember { mutableStateOf(false) }
     var composedPages by remember { mutableStateOf(emptySet<SettingsPage>()) }
@@ -494,7 +491,7 @@ private fun GamutApp(
             }
         }
     }
-    val settingsX = remember { Animatable(1f) }
+    val settingsX = remember { PageMotion(1f) }
     var settingsComposed by remember { mutableStateOf(false) }
     var prevRoute by remember { mutableStateOf<String?>(null) }
     var settingsLeavesForward by remember { mutableStateOf(false) }
@@ -508,19 +505,18 @@ private fun GamutApp(
         val prev = prevRoute
         val r = currentRoute
         prevRoute = r
-        val spec = tween<Float>(GamutMotion.NAV_MS, easing = GamutMotion.Standard)
         when {
-            r == "settings" -> settingsX.animateTo(0f, spec)
+            r == "settings" -> settingsX.glideTo(0f)
             prev == "settings" && (r == null || r == "home") -> {
                 if (settingsLeavesForward) {
                     settingsLeavesForward = false
-                    settingsX.animateTo(-1f, spec)
+                    settingsX.glideTo(-1f)
                     settingsX.snapTo(1f)
                 } else {
-                    settingsX.animateTo(1f, spec)
+                    settingsX.glideTo(1f)
                 }
             }
-            prev == "settings" -> settingsX.animateTo(-1f, spec)
+            prev == "settings" -> settingsX.glideTo(-1f)
             r == null || r == "home" -> settingsX.snapTo(1f)
         }
     }
@@ -535,12 +531,12 @@ private fun GamutApp(
             if (layerPos.value > 0f && layerPage != page) layerPos.snapTo(0f)
             layerPage = page
             layerOpen = true
-            layerPos.animateTo(1f, tween(GamutMotion.TAB_MS, easing = GamutMotion.Standard))
+            layerPos.glideTo(1f)
         }
     }
     val closeLayer: () -> Unit = {
         layerOpen = false
-        scope.launch { layerPos.animateTo(0f, tween(GamutMotion.TAB_MS, easing = GamutMotion.Standard)) }
+        scope.launch { layerPos.glideTo(0f) }
     }
     var playerOpen by remember { mutableStateOf(false) }
     var playerComposed by remember { mutableStateOf(false) }
@@ -555,6 +551,7 @@ private fun GamutApp(
                 onTarget = { playerOpen = it },
                 onCovering = { playerCovering = it },
                 onLand = { landHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                onGrab = { playerComposed = true },
             )
         }
     LaunchedEffect(showLoading) {
@@ -588,7 +585,7 @@ private fun GamutApp(
         openPlayer()
         onIncomingHandled()
     }
-    val createPos = remember { Animatable(0f) }
+    val createPos = remember { PageMotion() }
     var createOpen by remember { mutableStateOf(false) }
     var createComposed by remember { mutableStateOf(false) }
     var createCovering by remember { mutableStateOf(false) }
@@ -608,7 +605,7 @@ private fun GamutApp(
                     withFrameNanos { }
                     withFrameNanos { }
                 }
-                createPos.animateTo(1f, tween(GamutMotion.TAB_MS, easing = GamutMotion.Standard))
+                createPos.glideTo(1f)
                 createCovering = true
             }
         }
@@ -617,7 +614,7 @@ private fun GamutApp(
         createOpen = false
         createCovering = false
         scope.launch {
-            createPos.animateTo(0f, tween(GamutMotion.TAB_MS, easing = GamutMotion.Standard))
+            createPos.glideTo(0f)
             createSession++
         }
     }
@@ -1483,8 +1480,8 @@ private fun NowPlayingStrip(
     )
     AnimatedVisibility(
         visible = track != null || (isLoading && last != null),
-        enter = expandVertically(tween(280)) + fadeIn(tween(220)),
-        exit = shrinkVertically(tween(220)) + fadeOut(tween(160)),
+        enter = GamutMotion.expandIn,
+        exit = GamutMotion.collapseOut,
     ) {
         if (shown != null) {
             MiniPlayerStrip(
@@ -1522,15 +1519,14 @@ private fun artFor(
 private fun albumRoute(item: DiscoverItem) =
     "album/${Uri.encode(item.id)}?title=${Uri.encode(item.title)}&subtitle=${Uri.encode(item.subtitle)}&art=${Uri.encode(item.imageUrl)}"
 
-private const val TAB_SWITCH_MS = GamutMotion.TAB_MS
-private const val TAB_FLING_VELOCITY = 700f
+private const val SETTLED_AFTER_MS = 380L
 
 @Composable
 private fun AnimatedVisibilityScope.Settled(content: @Composable () -> Unit) {
     var settled by remember { mutableStateOf(false) }
     LaunchedEffect(transition.currentState) { if (transition.currentState == EnterExitState.Visible) settled = true }
     LaunchedEffect(Unit) {
-        delay(700)
+        delay(SETTLED_AFTER_MS)
         settled = true
     }
     CompositionLocalProvider(LocalNavSettled provides settled) { content() }
@@ -1600,7 +1596,7 @@ private fun HomeTabs(
             }
         }
     var focusSearchTick by remember { mutableIntStateOf(0) }
-    val position = remember { Animatable(tab.toFloat()) }
+    val position = remember { PageMotion(tab.toFloat()) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(0.dp) }
@@ -1612,7 +1608,7 @@ private fun HomeTabs(
 
     fun goTo(target: Int) {
         tab = target
-        scope.launch { position.animateTo(target.toFloat(), tween(TAB_SWITCH_MS, easing = GamutMotion.Standard)) }
+        scope.launch { position.glideTo(target.toFloat()) }
     }
 
     LaunchedEffect(openSearchTick) {
@@ -1657,18 +1653,13 @@ private fun HomeTabs(
                         enabled = active,
                         state =
                             rememberDraggableState { dx ->
-                                scope.launch { position.snapTo((position.value - dx / widthPx).coerceIn(0f, 1f)) }
+                                scope.launch { position.dragBy(-dx / widthPx) }
                             },
                         onDragStarted = { position.stop() },
                         onDragStopped = { velocity ->
-                            goTo(
-                                when {
-                                    velocity < -TAB_FLING_VELOCITY -> 1
-                                    velocity > TAB_FLING_VELOCITY -> 0
-                                    position.value > 0.5f -> 1
-                                    else -> 0
-                                },
-                            )
+                            val speed = -velocity / widthPx
+                            position.throwAt(speed)
+                            goTo(if (MotionMath.coast(position.value, speed) > 0.5f) 1 else 0)
                         },
                     ),
             ) {
@@ -1762,6 +1753,7 @@ private fun HomeTabs(
                                         },
                                 ),
                             ),
+                        position = { position.value },
                         nowPlaying = nowPlaying,
                     )
                 }
@@ -1837,8 +1829,8 @@ private fun SettingsLayer(
     composed: Boolean,
     active: Boolean,
     childOpen: Boolean,
-    x: Animatable<Float, AnimationVector1D>,
-    subPagePos: Animatable<Float, AnimationVector1D>,
+    x: PageMotion,
+    subPagePos: PageMotion,
     content: @Composable () -> Unit,
 ) {
     if (!composed) return
@@ -1860,7 +1852,7 @@ private fun SlideLayer(
     composed: Boolean,
     selected: Boolean,
     open: Boolean,
-    position: Animatable<Float, AnimationVector1D>,
+    position: PageMotion,
     onClose: () -> Unit,
     parentShift: () -> Float = { 0f },
     parentActive: Boolean = true,
@@ -1886,12 +1878,13 @@ private fun SlideLayer(
                 enabled = live,
                 state =
                     rememberDraggableState { dx ->
-                        scope.launch { position.snapTo((position.value - dx / widthPx).coerceIn(0f, 1f)) }
+                        scope.launch { position.dragBy(-dx / widthPx) }
                     },
                 onDragStarted = { position.stop() },
                 onDragStopped = { velocity ->
-                    val close = velocity > TAB_FLING_VELOCITY || (velocity > -TAB_FLING_VELOCITY && position.value < 0.5f)
-                    if (close) onClose() else position.animateTo(1f, tween(TAB_SWITCH_MS, easing = GamutMotion.Standard))
+                    val speed = -velocity / widthPx
+                    position.throwAt(speed)
+                    if (MotionMath.coast(position.value, speed) < 0.5f) onClose() else position.glideTo(1f)
                 },
             ),
     ) {
@@ -2057,6 +2050,7 @@ private fun BoxScope.HomeBottomNav(
     barHeight: Dp,
     onBarHeight: (Dp) -> Unit,
     items: List<BottomBarItem>,
+    position: () -> Float,
     nowPlaying: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -2075,6 +2069,7 @@ private fun BoxScope.HomeBottomNav(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .onSizeChanged { onBarHeight(with(density) { it.height.toDp() }) },
+            position = position,
             nowPlaying = nowPlaying,
         )
     }

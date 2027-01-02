@@ -23,4 +23,6 @@ dependencies {
     api(libs.haze)
 
     api(libs.phosphor.icon)
+
+    testImplementation("junit:junit:4.13.2")
 }

@@ -2,8 +2,6 @@ package com.gamut.core.designsystem
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -70,7 +68,7 @@ fun GamutLoadingScreen(
     val logoAlpha = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         launch { logoAlpha.animateTo(1f, tween(450)) }
-        launch { logoScale.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow)) }
+        launch { logoScale.animateTo(1f, GamutMotion.breathe) }
     }
 
     Box(

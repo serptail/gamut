@@ -1,7 +1,7 @@
 package com.gamut.feature.playerui.components
 
 import com.gamut.core.designsystem.BounceDefaults
-import com.gamut.core.designsystem.TablerIcons
+import com.gamut.core.designsystem.MorphPlayPause
 import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,12 +66,7 @@ internal fun PlayPauseButton(
         if (isLoading) {
             PlayerSpinner(Modifier.size(size * 0.36f), Color.Black, 2.5.dp)
         } else {
-            Icon(
-                if (isPlaying) TablerIcons.Pause else TablerIcons.Play,
-                contentDescription = if (isPlaying) "Pause" else "Play",
-                tint = Color.Black,
-                modifier = Modifier.size(size * 0.38f),
-            )
+            MorphPlayPause(isPlaying, Color.Black, Modifier.size(size * 0.42f))
         }
     }
 }
