@@ -64,6 +64,7 @@ import com.gamut.core.designsystem.SheetEmpty
 import com.gamut.core.designsystem.SheetHeader
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.bounceClickable
+import com.gamut.core.designsystem.gliding
 import com.gamut.core.designsystem.ink
 import com.gamut.core.model.QueueState
 import com.gamut.core.model.Track
@@ -197,7 +198,7 @@ internal fun QueueSheet(
                         if (dragging) {
                             Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset }
                         } else {
-                            Modifier.animateItem()
+                            gliding()
                         },
                     onPlay = { onPlay(index) },
                     onRemove = { onRemove(index) },

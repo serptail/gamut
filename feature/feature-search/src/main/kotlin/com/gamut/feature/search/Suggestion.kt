@@ -2,6 +2,7 @@ package com.gamut.feature.search
 
 import com.gamut.core.common.TrackIdentity
 import com.gamut.core.model.Track
+import com.gamut.core.model.VideoStill
 
 internal object SuggestionKeys {
     fun text(value: String) = "q:" + TrackIdentity.fold(value)
@@ -57,9 +58,11 @@ sealed interface Suggestion {
         val favorite: Boolean = false,
         val playedAtMs: Long? = null,
     ) : Suggestion {
-        override val key: String get() = SuggestionKeys.song(title, artist)
+        override val key: String get() = if (isVideo) "song-" + SuggestionKeys.video(videoId.orEmpty()) else SuggestionKeys.song(title, artist)
 
         val searchText: String get() = "$title $artist"
+
+        val isVideo: Boolean get() = videoId != null && VideoStill.matches(imageUrl)
     }
 
     data class Album(

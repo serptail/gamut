@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -16,9 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -26,8 +29,12 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Bold
 import com.adamglin.phosphoricons.bold.MusicNote
 import com.gamut.core.designsystem.LocalCoverPalette
+import com.gamut.core.designsystem.artCandidates
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.thumbnailBorder
+import com.gamut.core.designsystem.trackArtShape
+import com.gamut.core.designsystem.trackArtSize
+import com.gamut.core.model.Track
 
 internal val RowArtShape = RoundedCornerShape(14.dp)
 
@@ -37,11 +44,13 @@ internal fun CoverImage(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val candidates = remember(url) { artCandidates(url) }
+    var attempt by remember(url) { mutableIntStateOf(0) }
     val request =
-        remember(url) {
+        remember(url, attempt) {
             ImageRequest
                 .Builder(context)
-                .data(url.ifBlank { null })
+                .data(candidates.getOrNull(attempt))
                 .crossfade(false)
                 .build()
         }
@@ -55,13 +64,24 @@ internal fun CoverImage(
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
-                onError = { failed = true },
+                onError = { if (attempt < candidates.lastIndex) attempt++ else failed = true },
             )
         }
         if (noArt || failed) {
             Icon(PhosphorIcons.Bold.MusicNote, null, tint = ink(0.45f), modifier = Modifier.size(22.dp))
         }
     }
+}
+
+@Composable
+internal fun TrackCover(
+    track: Track,
+    side: Dp,
+    shape: Shape = RowArtShape,
+) {
+    val art = track.albumArtUrl
+    val url = remember(art) { resolveCoverUrl(art, 200) }
+    CoverImage(url, Modifier.trackArtSize(art, side).softCover(trackArtShape(art, shape)))
 }
 
 @Composable

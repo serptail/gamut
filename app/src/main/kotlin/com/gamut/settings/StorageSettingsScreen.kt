@@ -76,6 +76,7 @@ import com.gamut.core.designsystem.controlOn
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.thumbnailBorder
+import com.gamut.core.designsystem.trackArtSize
 import com.gamut.feature.resolver.DownloadQuality
 import com.gamut.feature.resolver.DownloadState
 import com.gamut.feature.resolver.MigrationState
@@ -856,14 +857,14 @@ private fun SongRow(
         Modifier.fillMaxWidth().then(tap).padding(horizontal = GroupedRowInset, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.trackArtSize(song.artUrl, 44.dp), contentAlignment = Alignment.Center) {
             Crossfade(selecting, animationSpec = tween(GamutMotion.CONTENT_MS), label = "row-lead") { pick ->
                 if (pick) {
                     SelectDot(checked)
                 } else {
                     ArtImage(
                         url = song.artUrl,
-                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).thumbnailBorder(RoundedCornerShape(12.dp)),
+                        modifier = Modifier.trackArtSize(song.artUrl, 44.dp).clip(RoundedCornerShape(12.dp)).thumbnailBorder(RoundedCornerShape(12.dp)),
                     )
                 }
             }

@@ -1,6 +1,5 @@
 package com.gamut.feature.search
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +57,8 @@ internal fun tabsFor(intent: QueryIntent): List<SearchScope> =
 private const val TOP_SONG_PREVIEW = 5
 private const val CAROUSEL_PREVIEW = 10
 private val ShelfVideoWidth = 264.dp
+
+private const val LARGE_VIDEOS = 3
 
 @Composable
 internal fun SearchScopeRow(
@@ -280,7 +281,7 @@ private fun TopResultCard(
         shape = CardShapeLarge,
         pressedScale = 0.97f,
         onClick = face.onClick,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp).androidxBackground(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).padding(bottom = 6.dp),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
     ) { _ ->
         EntryImage(face.imageUrl, if (face.circle) CircleShape else RoundedCornerShape(10.dp), 72.dp, face.title)
@@ -301,9 +302,6 @@ private fun TopResultCard(
         Icon(TablerIcons.ArrowRight, null, tint = ink(0.5f), modifier = Modifier.size(22.dp))
     }
 }
-
-@Composable
-private fun Modifier.androidxBackground(): Modifier = this.then(Modifier.background(ink(0.05f), CardShapeLarge))
 
 internal fun LazyListScope.overviewItems(
     overview: SearchOverview,
@@ -418,13 +416,29 @@ internal fun LazyListScope.overviewItems(
         }
 
         SearchScope.VIDEOS -> {
-            items(videos.chunked(if (wide) 2 else 1), key = { "video-${it.first().videoId}" }) { row ->
+            val perRow = if (wide) 2 else 1
+            val large = if (wide) LARGE_VIDEOS + 1 else LARGE_VIDEOS
+            items(videos.take(large).chunked(perRow), key = { "video-${it.first().videoId}" }) { row ->
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = DiscoverInset).padding(top = 6.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     row.forEach { v ->
                         VideoFeedCard(
+                            face = v.face(),
+                            playing = nowPlayingIsrc == v.track.isrc,
+                            onClick = { onVideo(v, videos) },
+                            onMore = { onVideoMore(v) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (wide && row.size == 1) Box(Modifier.weight(1f)) {}
+                }
+            }
+            items(videos.drop(large).chunked(perRow), key = { "video-row-${it.first().videoId}" }) { row ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    row.forEach { v ->
+                        VideoRow(
                             face = v.face(),
                             playing = nowPlayingIsrc == v.track.isrc,
                             onClick = { onVideo(v, videos) },

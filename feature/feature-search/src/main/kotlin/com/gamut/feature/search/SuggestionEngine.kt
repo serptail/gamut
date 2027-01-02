@@ -109,9 +109,9 @@ class SuggestionEngine
                     )
                 } +
                 albums.map { Suggestion.Album(it.title, it.artist, it.imageUrl, albumId = -1L, fromYoutube = true) } +
-                videos.map { v ->
+                videos.mapNotNull { v ->
                     val parts = VideoTitles.read(v.title, v.artist)
-                    Suggestion.Video(v.videoId, parts.title, parts.artist, v.plays.orEmpty())
+                    if (parts.artist.isBlank()) null else Suggestion.Video(v.videoId, parts.title, parts.artist, v.plays.orEmpty())
                 }
 
         private suspend fun entities(input: String): List<Suggestion>? {

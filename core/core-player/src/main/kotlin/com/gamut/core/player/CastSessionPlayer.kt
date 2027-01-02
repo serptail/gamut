@@ -15,6 +15,7 @@ import com.gamut.core.cast.CastState
 import com.gamut.core.model.PlaybackState
 import com.gamut.core.model.QueueState
 import com.gamut.core.model.RepeatMode
+import com.gamut.core.model.VideoStill
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -114,7 +115,7 @@ internal class CastSessionPlayer(
                                     .setTitle(track.title)
                                     .setArtist(track.artist)
                                     .setAlbumTitle(track.album)
-                                    .setArtworkUri(track.albumArtUrl?.let(Uri::parse))
+                                    .setArtworkUri((VideoStill.candidates(track.albumArtUrl).firstOrNull() ?: track.albumArtUrl)?.let(Uri::parse))
                                     .setIsPlayable(true)
                                     .setIsBrowsable(false)
                                     .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)

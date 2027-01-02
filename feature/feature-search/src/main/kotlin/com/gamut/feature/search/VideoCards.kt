@@ -46,8 +46,11 @@ import com.gamut.core.designsystem.artTileColor
 import com.gamut.core.designsystem.elasticRow
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.thumbnailBorder
+import com.gamut.core.model.VideoStill
 
-internal const val VIDEO_ASPECT = 16f / 9f
+internal const val VIDEO_ASPECT = VideoStill.ASPECT
+
+private val RowStillWidth = 96.dp
 
 internal data class VideoFace(
     val videoId: String,
@@ -70,23 +73,14 @@ internal fun VideoEntry.face() =
 
 internal fun Suggestion.Video.face() = VideoFace(videoId, title, artist, detail = plays.orEmpty())
 
-internal object VideoArtwork {
-    fun urls(
-        videoId: String,
-        large: Boolean,
-    ): List<String> =
-        (if (large) listOf("hq720", "maxresdefault", "mqdefault") else listOf("mqdefault"))
-            .map { "https://i.ytimg.com/vi/$videoId/$it.jpg" }
-}
-
 @Composable
-internal fun VideoStill(
+internal fun VideoPicture(
     videoId: String,
     modifier: Modifier = Modifier,
     large: Boolean = true,
 ) {
     val context = LocalContext.current
-    val urls = remember(videoId, large) { VideoArtwork.urls(videoId, large) }
+    val urls = remember(videoId, large) { VideoStill.candidates("https://i.ytimg.com/vi/$videoId/", if (large) VideoStill.HD else 1) }
     var attempt by remember(urls) { mutableIntStateOf(0) }
     Box(modifier.background(artTileColor()), contentAlignment = Alignment.Center) {
         val url = urls.getOrNull(attempt)
@@ -113,7 +107,7 @@ private fun VideoCover(
 ) {
     val shape = RoundedCornerShape(corner)
     Box(modifier.aspectRatio(VIDEO_ASPECT).clip(shape).thumbnailBorder(shape)) {
-        VideoStill(face.videoId, Modifier.fillMaxSize())
+        VideoPicture(face.videoId, Modifier.fillMaxSize())
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.5f)),
@@ -226,6 +220,48 @@ internal fun VideoFeedCard(
             VideoCaption(face, titleSize = 16, titleLines = 2, modifier = Modifier.weight(1f).padding(start = 2.dp, end = 8.dp))
             RowIconButton(TablerIcons.MoreVertical, "More options", TextSecondary, onMore)
         }
+    }
+}
+
+@Composable
+internal fun SmallVideoStill(
+    videoId: String,
+    width: Dp,
+) {
+    val shape = RoundedCornerShape(9.dp)
+    VideoPicture(videoId, Modifier.width(width).aspectRatio(VIDEO_ASPECT).clip(shape).thumbnailBorder(shape), large = false)
+}
+
+@Composable
+internal fun VideoRow(
+    face: VideoFace,
+    playing: Boolean,
+    onClick: () -> Unit,
+    onMore: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    InteractiveSurface(
+        shape = RowShape,
+        pressedScale = 0.98f,
+        onClick = onClick,
+        onLongClick = onMore,
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = face.spoken() },
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+    ) { _ ->
+        Box(contentAlignment = Alignment.Center) {
+            SmallVideoStill(face.videoId, RowStillWidth)
+            if (playing) {
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center,
+                ) { NowPlayingBars(color = Color.White) }
+            }
+        }
+        VideoCaption(face, titleSize = 15, titleLines = 1, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+        if (face.length.isNotEmpty()) {
+            Text(face.length, style = MaterialTheme.typography.labelMedium, color = TextTertiary, maxLines = 1)
+        }
+        RowIconButton(TablerIcons.MoreVertical, "More options", TextSecondary, onMore)
     }
 }
 

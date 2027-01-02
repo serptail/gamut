@@ -12,7 +12,7 @@ internal object SuggestionLabels {
             is Suggestion.Artist ->
                 join("Artist", if (s.followed) "Following" else s.fans.takeIf { it > 0 }?.let { "${formatCount(it)} fans" })
 
-            is Suggestion.Song -> join(reason(s, now) ?: "Song", s.artist)
+            is Suggestion.Song -> join(reason(s, now) ?: if (s.isVideo) "Video" else "Song", s.artist)
             is Suggestion.Album -> join("Album", s.artist)
             is Suggestion.Video -> join("Video", s.artist, s.plays)
             is Suggestion.Tag -> s.kind

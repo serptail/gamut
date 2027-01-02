@@ -52,6 +52,7 @@ import com.gamut.core.model.PlaybackState
 import com.gamut.core.model.QueueState
 import com.gamut.core.model.RepeatMode
 import com.gamut.core.model.Track
+import com.gamut.core.model.VideoStill
 import com.gamut.core.player.audio.AudioConfig
 import com.gamut.core.player.audio.BitPerfectMode
 import com.gamut.core.player.audio.OutputPcmMode
@@ -2010,7 +2011,7 @@ class Media3MusicPlayer
                         .setTitle(track.title)
                         .setArtist(track.artist)
                         .setAlbumTitle(track.album)
-                        .setArtworkUri(track.albumArtUrl?.let(Uri::parse))
+                        .setArtworkUri((VideoStill.candidates(track.albumArtUrl).firstOrNull() ?: track.albumArtUrl)?.let(Uri::parse))
                         .also { builder ->
                             localCover(track)?.let { builder.setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER) }
                         }.build(),

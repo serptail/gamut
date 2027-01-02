@@ -1,6 +1,5 @@
 package com.gamut.feature.search
 
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -40,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.ExplicitMark
-import com.gamut.core.designsystem.GamutMotion
+import com.gamut.core.designsystem.gliding
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.elasticRow
@@ -56,9 +54,6 @@ private val SuggestedVideoWidth = 208.dp
 
 private const val ROWS_BEFORE_VIDEOS = 5
 
-private fun LazyItemScope.settling(): Modifier =
-    Modifier.animateItem(fadeInSpec = tween(140), placementSpec = GamutMotion.itemPlacement, fadeOutSpec = tween(80))
-
 internal fun LazyListScope.suggestionItems(
     typed: String,
     page: SuggestionPage,
@@ -68,18 +63,13 @@ internal fun LazyListScope.suggestionItems(
     onFill: (String) -> Unit,
     onSearch: () -> Unit,
 ) {
-    page.best?.let { best ->
-        item(key = "sg-best-${best.key}", contentType = "best") {
-            BestSuggestion(best, now, settling(), onClick = { onOpen(best) })
-        }
-    }
     val above = page.rows.take(ROWS_BEFORE_VIDEOS)
     items(above, key = { "sg-${it.key}" }, contentType = { it::class }) { s ->
-        Box(settling().padding(horizontal = 12.dp)) { SuggestionRow(s, typed, now, onOpen, onFill) }
+        Box(gliding().padding(horizontal = 12.dp)) { SuggestionRow(s, typed, now, onOpen, onFill) }
     }
     if (page.videos.isNotEmpty()) {
         item(key = "sg-videos", contentType = "videos") {
-            Column(settling().padding(top = 10.dp, bottom = 12.dp)) {
+            Column(gliding().padding(top = 10.dp, bottom = 12.dp)) {
                 ShelfTitle("Videos")
                 VideoShelf(
                     faces = page.videos.map { it.face() },
@@ -91,10 +81,10 @@ internal fun LazyListScope.suggestionItems(
         }
     }
     items(page.rows.drop(ROWS_BEFORE_VIDEOS), key = { "sg-${it.key}" }, contentType = { it::class }) { s ->
-        Box(settling().padding(horizontal = 12.dp)) { SuggestionRow(s, typed, now, onOpen, onFill) }
+        Box(gliding().padding(horizontal = 12.dp)) { SuggestionRow(s, typed, now, onOpen, onFill) }
     }
     item(key = "sg-all", contentType = "all") {
-        Box(settling().padding(horizontal = 12.dp)) { SeeAllRow(typed.trim(), onSearch) }
+        Box(gliding().padding(horizontal = 12.dp)) { SeeAllRow(typed.trim(), onSearch) }
     }
 }
 
@@ -109,55 +99,6 @@ internal fun ShelfTitle(
         color = TextPrimary,
         modifier = modifier.padding(start = DiscoverInset, end = DiscoverInset, bottom = 10.dp),
     )
-}
-
-@Composable
-private fun BestSuggestion(
-    s: Suggestion,
-    now: Long,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    val circle = s is Suggestion.Artist
-    val shape = if (circle) CircleShape else RoundedCornerShape(12.dp)
-    InteractiveSurface(
-        shape = CardShapeLarge,
-        pressedScale = 0.97f,
-        onClick = onClick,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
-                .background(ink(0.06f), CardShapeLarge),
-        contentPadding = PaddingValues(12.dp),
-    ) { _ ->
-        ArtImage(
-            url = remember(s) { squareArtUrl(s.picture(), 320) },
-            modifier = Modifier.size(76.dp).clip(shape).thumbnailBorder(shape),
-            fallback = { ArtworkFallbackIcon() },
-        )
-        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    s.shownName(),
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold),
-                    color = TextPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (s is Suggestion.Artist && isVerifiedArtist(s.fans)) VerifiedBadge(Modifier.padding(start = 6.dp), size = 18.dp)
-            }
-            SuggestionSubtitle(s, now, Modifier.padding(top = 2.dp))
-        }
-        if (s is Suggestion.Song) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(ink(0.92f)), contentAlignment = Alignment.Center) {
-                Icon(TablerIcons.Play, null, tint = onInk(), modifier = Modifier.size(18.dp))
-            }
-        } else {
-            Icon(TablerIcons.ChevronRight, null, tint = ink(0.4f), modifier = Modifier.size(22.dp))
-        }
-    }
 }
 
 @Composable
@@ -206,7 +147,8 @@ internal fun SuggestionRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = if (plain) 4.dp else 6.dp),
     ) { _ ->
-        Box(Modifier.width(if (s is Suggestion.Video) VideoLeadWidth else LeadSize), contentAlignment = Alignment.Center) {
+        val wide = s is Suggestion.Video || (s is Suggestion.Song && s.isVideo)
+        Box(Modifier.width(if (wide) VideoLeadWidth else LeadSize), contentAlignment = Alignment.Center) {
             SuggestionLead(s)
         }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
@@ -258,15 +200,12 @@ private fun SuggestionLead(s: Suggestion) {
     when (s) {
         is Suggestion.Text -> GlyphLead(if (s.origin == Suggestion.Origin.RECENT) TablerIcons.History else TablerIcons.Search)
         is Suggestion.Tag -> GlyphLead(TablerIcons.Tag)
-        is Suggestion.Video -> {
-            val shape = RoundedCornerShape(8.dp)
-            VideoStill(
-                videoId = s.videoId,
-                modifier = Modifier.size(VideoLeadWidth, VideoLeadWidth / VIDEO_ASPECT).clip(shape).thumbnailBorder(shape),
-                large = false,
-            )
-        }
+        is Suggestion.Video -> SmallVideoStill(s.videoId, VideoLeadWidth)
         is Suggestion.Artist, is Suggestion.Song, is Suggestion.Album -> {
+            if (s is Suggestion.Song && s.isVideo) {
+                SmallVideoStill(s.videoId.orEmpty(), VideoLeadWidth)
+                return
+            }
             val shape = if (s is Suggestion.Artist) CircleShape else ThumbShape
             ArtImage(
                 url = remember(s) { squareArtUrl(s.picture(), 160) },

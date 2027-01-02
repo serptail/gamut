@@ -8,6 +8,7 @@ import com.gamut.core.database.toDomain
 import com.gamut.core.model.GroupedTrack
 import com.gamut.core.model.Playlist
 import com.gamut.core.model.Track
+import com.gamut.core.model.isVideo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -40,6 +41,7 @@ internal fun sameSong(
     b: Track,
 ): Boolean {
     if (a.isrc.isNotBlank() && a.isrc.trim().equals(b.isrc.trim(), ignoreCase = true)) return true
+    if (a.isVideo || b.isVideo) return false
     if (norm(a.title) != norm(b.title) || norm(a.artist) != norm(b.artist)) return false
     return a.durationMs <= 0L || b.durationMs <= 0L || abs(a.durationMs - b.durationMs) <= SAME_SONG_DURATION_SLACK_MS
 }

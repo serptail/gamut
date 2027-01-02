@@ -13,6 +13,7 @@ import com.gamut.core.designsystem.SheetPill
 import com.gamut.core.designsystem.SheetPrimaryButton
 import com.gamut.core.designsystem.SheetSectionLabel
 import com.gamut.core.designsystem.SheetTile
+import com.gamut.core.designsystem.gliding
 import com.gamut.core.designsystem.sheetContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
@@ -615,7 +616,7 @@ fun PlaylistScreen(
                             val loose = entry.item
                             val pos = rowPos++
                             item(key = "${loose.value.isrc}-${loose.index}") {
-                                Box(Modifier.fillMaxWidth().animateItem()) { singleRow(loose, pos, pos == rowCount - 1) }
+                                Box(Modifier.fillMaxWidth().then(gliding())) { singleRow(loose, pos, pos == rowCount - 1) }
                             }
                         }
 
@@ -628,7 +629,7 @@ fun PlaylistScreen(
                                 album = entry,
                                 expanded = open,
                                 header = {
-                                    Box(Modifier.fillMaxWidth().animateItem()) {
+                                    Box(Modifier.fillMaxWidth().then(gliding())) {
                                         albumHeader(entry, open, holdsPlaying, headerPos, headerPos == rowCount - 1)
                                     }
                                 },
@@ -1315,7 +1316,7 @@ private fun PlaylistTrackRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BadgedCover(local = track.isLocal) {
-            CoverImage(remember(track.albumArtUrl) { resolveCoverUrl(track.albumArtUrl, 160) }, Modifier.size(54.dp).softCover())
+            TrackCover(track, 54.dp)
         }
         Column(Modifier.weight(1f).padding(start = 16.dp, end = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1598,7 +1599,7 @@ private fun VinylTrackRow(
                 }
             }
             BadgedCover(local = track.isLocal) {
-                CoverImage(remember(track.albumArtUrl) { resolveCoverUrl(track.albumArtUrl, 160) }, Modifier.size(46.dp).softCover())
+                TrackCover(track, 46.dp)
             }
             Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1793,7 +1794,7 @@ private fun ImmersiveTrackRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BadgedCover(local = track.isLocal) {
-                CoverImage(remember(track.albumArtUrl) { resolveCoverUrl(track.albumArtUrl, 160) }, Modifier.size(48.dp).softCover())
+                TrackCover(track, 48.dp)
             }
             Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1858,7 +1859,7 @@ private fun TrackOptionsPanel(
                 .padding(vertical = 8.dp),
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                CoverImage(resolveCoverUrl(track.albumArtUrl, 160), Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).thumbnailBorder(RoundedCornerShape(8.dp)))
+                TrackCover(track, 44.dp, RoundedCornerShape(8.dp))
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(
                         track.title,

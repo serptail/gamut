@@ -46,6 +46,7 @@ import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.squareArtUrl
 import com.gamut.core.designsystem.thumbnailBorder
+import com.gamut.core.designsystem.trackArtSize
 import com.gamut.core.model.Track
 
 private enum class RecentTab(
@@ -173,7 +174,7 @@ private fun RecentRow(
     ) {
         ArtImage(
             url = remember(track.albumArtUrl) { squareArtUrl(track.albumArtUrl, 200) },
-            modifier = Modifier.size(ArtSize).clip(RoundedCornerShape(10.dp)).thumbnailBorder(RoundedCornerShape(10.dp)),
+            modifier = Modifier.trackArtSize(track.albumArtUrl, ArtSize).clip(RoundedCornerShape(10.dp)).thumbnailBorder(RoundedCornerShape(10.dp)),
         )
         Column(Modifier.weight(1f).padding(start = RowGap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

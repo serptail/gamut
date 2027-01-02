@@ -37,6 +37,19 @@ class YoutubeMusicSuggestionsTest {
                 "watchEndpointMusicSupportedConfigs": { "watchEndpointMusicConfig": {
                   "musicVideoType": "MUSIC_VIDEO_TYPE_OMV" } } } } } },
             { "musicResponsiveListItemRenderer": {
+              "flexColumns": [ ${col("Fan upload")}, ${col("Video • 293K views")} ],
+              "navigationEndpoint": { "watchEndpoint": { "videoId": "aaaaaaaaaaa",
+                "watchEndpointMusicSupportedConfigs": { "watchEndpointMusicConfig": {
+                  "musicVideoType": "MUSIC_VIDEO_TYPE_UGC" } } } } } },
+            { "musicResponsiveListItemRenderer": {
+              "flexColumns": [ ${col("Linked")}, { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [
+                { "text": "Video" }, { "text": " • " },
+                { "text": "50 Cent", "navigationEndpoint": { "browseEndpoint": { "browseId": "UC2" } } },
+                { "text": " • " }, { "text": "1.2B views" } ] } } } ],
+              "navigationEndpoint": { "watchEndpoint": { "videoId": "bbbbbbbbbbb",
+                "watchEndpointMusicSupportedConfigs": { "watchEndpointMusicConfig": {
+                  "musicVideoType": "MUSIC_VIDEO_TYPE_OMV" } } } } } },
+            { "musicResponsiveListItemRenderer": {
               "flexColumns": [ ${col("بزودي")}, ${col("Album • Al Walid Hallani • 2024")} ],
               "navigationEndpoint": { "browseEndpoint": { "browseId": "MPRE1",
                 "browseEndpointContextSupportedConfigs": { "browseEndpointContextMusicConfig": {
@@ -60,9 +73,12 @@ class YoutubeMusicSuggestionsTest {
         assertEquals("Al Walid Hallani", r.songs.single().artist)
         assertEquals("Al Walid Hallani", r.albums.single().artist)
         assertTrue(r.songs.none { it.title == "Clip" })
-        val video = r.videos.single()
+        val video = r.videos.first()
         assertEquals("dQw4w9WgXcQ", video.videoId)
         assertEquals("Someone", video.artist)
         assertEquals("2M views", video.plays)
+        assertEquals("nobody is credited", "", r.videos[1].artist)
+        assertEquals("293K views", r.videos[1].plays)
+        assertEquals("50 Cent", r.videos[2].artist)
     }
 }

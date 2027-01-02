@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -30,11 +31,13 @@ fun ArtImage(
     @Suppress("UNUSED_PARAMETER") fallback: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val candidates = remember(url) { artCandidates(url) }
+    var attempt by remember(url) { mutableIntStateOf(0) }
     val request =
-        remember(url) {
+        remember(url, attempt) {
             ImageRequest
                 .Builder(context)
-                .data(url?.takeIf { it.isNotBlank() })
+                .data(candidates.getOrNull(attempt))
                 .crossfade(false)
                 .build()
         }
@@ -46,7 +49,7 @@ fun ArtImage(
             contentDescription = contentDescription,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
-            onError = { failed = true },
+            onError = { if (attempt < candidates.lastIndex) attempt++ else failed = true },
         )
         if (failed) ArtPlaceholder(tile = tile)
     }

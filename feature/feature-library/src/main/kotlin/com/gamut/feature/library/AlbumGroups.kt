@@ -57,6 +57,7 @@ import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.NowPlayingBars
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.creditIncludes
+import com.gamut.core.designsystem.gliding
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.splitArtists
@@ -204,7 +205,7 @@ internal fun LazyListScope.albumEntry(
     item(key = album.key) { header() }
     if (expanded) {
         items(album.items.size, key = { album.songKey(it) }) { position ->
-            Box(Modifier.fillMaxWidth().animateItem()) { child(position, album.items[position]) }
+            Box(Modifier.fillMaxWidth().then(gliding())) { child(position, album.items[position]) }
         }
     }
 }

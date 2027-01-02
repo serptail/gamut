@@ -60,6 +60,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -130,16 +131,18 @@ import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.collectIsPulsedAsState
 import com.gamut.core.designsystem.elasticColumn
 import com.gamut.core.designsystem.focusRing
+import com.gamut.core.designsystem.gliding
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.isLargeWideLayout
+import com.gamut.core.designsystem.trackArtSize
 import com.gamut.core.designsystem.wideGutter
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.splitArtists
 import com.gamut.core.designsystem.thumbArtUrl
 import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.core.model.Track
-import com.gamut.core.player.VideoIntent
 import com.gamut.core.model.TrackSource
+import com.gamut.core.model.isVideo
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -223,7 +226,10 @@ fun SearchScreen(
         ) {
         val accent = MaterialTheme.colorScheme.primary
         val showingDiscover = state.tracks.isEmpty() && state.query.isBlank()
-        val listState = rememberLazyListState()
+        val browseList = rememberLazyListState()
+        val recentsList = rememberLazyListState()
+        val suggestionList = rememberLazyListState()
+        val resultList = rememberLazyListState()
         val chartsListState = rememberLazyListState()
         var discoverTab by rememberSaveable { mutableIntStateOf(0) }
         var chartExpanded by rememberSaveable { mutableStateOf(false) }
@@ -276,7 +282,7 @@ fun SearchScreen(
             viewModel.updateQuery("")
         }
         LaunchedEffect(recentTracks.isEmpty()) {
-            if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+            if (browseList.firstVisibleItemIndex <= 1) browseList.scrollToItem(0)
         }
         val showingRecents =
             showingDiscover && fieldFocused && (recentItems.isNotEmpty() || yourArtists.isNotEmpty() || trendingSearches.isNotEmpty())
@@ -289,7 +295,7 @@ fun SearchScreen(
         LaunchedEffect(focusSearchTick) {
             if (focusSearchTick > 0) {
                 delay(280)
-                listState.scrollToItem(0)
+                browseList.scrollToItem(0)
                 runCatching { searchFocus.requestFocus() }
                 keyboard?.show()
             }
@@ -310,10 +316,10 @@ fun SearchScreen(
         LaunchedEffect(state.query) {
             if (state.query != lastQuery) {
                 lastQuery = state.query
-                listState.scrollToItem(0)
+                suggestionList.scrollToItem(0)
+                resultList.scrollToItem(0)
             }
         }
-        LaunchedEffect(suggestionPage == null) { listState.scrollToItem(0) }
         LaunchedEffect(state.query) { filter = FILTER_ALL }
 
         var settled by remember { mutableStateOf(false) }
@@ -351,14 +357,14 @@ fun SearchScreen(
         val resultTabs = remember(overview.intent) { tabsFor(overview.intent) }
         var pickedScope by remember(overview.intent.scope) { mutableStateOf<SearchScope?>(null) }
         val activeScope = (pickedScope ?: overview.intent.scope).takeIf { it in resultTabs } ?: SearchScope.TOP
-        LaunchedEffect(activeScope) { listState.scrollToItem(0) }
+        LaunchedEffect(activeScope) { resultList.scrollToItem(0) }
 
         val wide = isLargeWideLayout()
         val gutter = if (wide) wideGutter() else adaptiveGutter()
         val now = remember(suggestions.typed) { System.currentTimeMillis() }
+        val openArtistNamed: (String) -> Unit = { name -> onTrackArtist(Track(isrc = "", title = "", artist = name, durationMs = 0L)) }
         val watch: (Track, List<Track>) -> Unit = { track, queue ->
             viewModel.stopPreview()
-            VideoIntent.watch(queue.map { it.isrc })
             onTrackSelected(track, queue)
         }
         val openSuggestion: (Suggestion) -> Unit = { s ->
@@ -369,14 +375,7 @@ fun SearchScreen(
 
                 is Suggestion.Tag -> submit(s.query)
 
-                is Suggestion.Artist ->
-                    if (s.artistId > 0) {
-                        onArtistSelected(s.artistId)
-                    } else {
-                        openArtistItem(
-                            DiscoverItem(id = "suggest-${s.name}", title = s.name, subtitle = "", imageUrl = s.imageUrl.orEmpty()),
-                        )
-                    }
+                is Suggestion.Artist -> openArtistNamed(s.name)
 
                 is Suggestion.Song ->
                     viewModel.playSuggestedSong(
@@ -556,7 +555,7 @@ fun SearchScreen(
                         ) {
                             LazyColumn(
                                 Modifier.weight(1.1f).fillMaxHeight().elasticColumn(top = false),
-                                state = listState,
+                                state = browseList,
                                 contentPadding =
                                     PaddingValues(
                                         bottom =
@@ -618,211 +617,220 @@ fun SearchScreen(
                             }
                         }
                     } else {
-                        LazyColumn(
-                            state = listState,
-                            modifier =
-                                Modifier
-                                    .weight(
-                                        1f,
-                                    ).fillMaxWidth()
-                                    .offset { IntOffset(0, refresh.pull.coerceAtLeast(0f).roundToInt()) }.elasticColumn(top = false),
-                            contentPadding = PaddingValues(start = gutter, end = gutter, bottom = stripHeight + 32.dp),
-                        ) {
-                            if (showingRecents) {
-                                if (yourArtists.isNotEmpty()) {
-                                    item(key = "your-artists") { YourArtistsRow(yourArtists) { openSuggestion(it) } }
-                                }
-                                if (recentItems.isNotEmpty()) {
-                                    item(key = "recents-head") {
-                                        Row(
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(start = DiscoverInset, end = DiscoverInset, top = 12.dp, bottom = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text(
-                                                "Recent",
-                                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
-                                                color = TextPrimary,
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                            Text(
-                                                "Clear all",
-                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                                color = accent,
-                                                modifier =
-                                                    Modifier
-                                                        .pressScale(onClick = { viewModel.clearHistory() }, scaleDown = 0.92f)
-                                                        .padding(4.dp),
-                                            )
-                                        }
+                        val pageList =
+                            when {
+                                showingRecents -> recentsList
+                                showingDiscover -> browseList
+                                suggestionPage != null -> suggestionList
+                                else -> resultList
+                            }
+                        key(pageList) {
+                            LazyColumn(
+                                state = pageList,
+                                modifier =
+                                    Modifier
+                                        .weight(
+                                            1f,
+                                        ).fillMaxWidth()
+                                        .offset { IntOffset(0, refresh.pull.coerceAtLeast(0f).roundToInt()) }.elasticColumn(top = false),
+                                contentPadding = PaddingValues(start = gutter, end = gutter, bottom = stripHeight + 32.dp),
+                            ) {
+                                if (showingRecents) {
+                                    if (yourArtists.isNotEmpty()) {
+                                        item(key = "your-artists") { YourArtistsRow(yourArtists) { openSuggestion(it) } }
                                     }
-                                    items(recentItems, key = { "recent-${it.key}" }) { item ->
-                                        Box(Modifier.animateItem(placementSpec = GamutMotion.itemPlacement).padding(horizontal = 12.dp)) {
-                                            SuggestionRow(
-                                                s = remember(item) { item.toSuggestion() },
-                                                typed = "",
-                                                now = now,
-                                                onOpen = openSuggestion,
-                                                onFill = {},
-                                                onRemove = { viewModel.forget(item) },
-                                            )
+                                    if (recentItems.isNotEmpty()) {
+                                        item(key = "recents-head") {
+                                            Row(
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(start = DiscoverInset, end = DiscoverInset, top = 12.dp, bottom = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    "Recent",
+                                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                                                    color = TextPrimary,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                                Text(
+                                                    "Clear all",
+                                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = accent,
+                                                    modifier =
+                                                        Modifier
+                                                            .pressScale(onClick = { viewModel.clearHistory() }, scaleDown = 0.92f)
+                                                            .padding(4.dp),
+                                                )
+                                            }
                                         }
-                                    }
-                                }
-                                if (trendingSearches.isNotEmpty()) {
-                                    item(key = "trending-head") { ShelfTitle("Trending now", Modifier.padding(top = 20.dp)) }
-                                    itemsIndexed(trendingSearches, key = { _, it -> "trend-${it.id}" }) { index, item ->
-                                        Box(Modifier.padding(horizontal = 12.dp)) {
-                                            TrendingSearchRow(rank = index + 1, item = item) {
-                                                keyboard?.hide()
-                                                item.track?.let { t -> onTrackSelected(t, trendingSearches.mapNotNull { it.track }) }
+                                        items(recentItems, key = { "recent-${it.key}" }) { item ->
+                                            Box(gliding().padding(horizontal = 12.dp)) {
+                                                SuggestionRow(
+                                                    s = remember(item) { item.toSuggestion() },
+                                                    typed = "",
+                                                    now = now,
+                                                    onOpen = openSuggestion,
+                                                    onFill = {},
+                                                    onRemove = { viewModel.forget(item) },
+                                                )
                                             }
                                         }
                                     }
-                                }
-                            } else if (showingDiscover) {
-                                if (recentTracks.isNotEmpty()) {
-                                    item(key = "recently-played") { RecentlyPlayedRow(recentTracks, onTrackSelected) }
-                                }
-                                discoverItems(
-                                    state = discover,
-                                    selectedTab = discoverTab,
-                                    onSelectTab = {
-                                        discoverTab = it
-                                        chartExpanded = false
-                                    },
-                                    onTrackClick = onTrackSelected,
-                                    onMoreClick = { actionsTrack = it },
-                                    nowPlayingIsrc = nowPlayingIsrc,
-                                    onArtistClick = onArtistSelected,
-                                    onAlbumClick = onAlbumSelected,
-                                    chartExpanded = chartExpanded,
-                                    onToggleChartExpanded = { chartExpanded = !chartExpanded },
-                                    onRetry = { viewModel.refreshDiscover() },
-                                    onArtistItemClick = openArtistItem,
-                                    onLoadMore = { viewModel.loadMoreFeed() },
-                                    onStationClick = openStation,
-                                    stationLoadingId = stationLoading,
-                                    onStationLongClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        stationActions = it
-                                    },
-                                )
-                            } else {
-                                val loadingEmpty = overview.isEmpty && (state.isLoading || !overview.isFinal || !settled)
-                                val noResults = overview.isEmpty && !loadingEmpty
-
-                                if (suggestionPage != null) {
-                                    if (fieldFocused) {
-                                        item(key = "tags") {
-                                            SearchTagRow(query = state.query, onQuery = viewModel::updateQuery, onPick = { submit(it) })
+                                    if (trendingSearches.isNotEmpty()) {
+                                        item(key = "trending-head") { ShelfTitle("Trending now", Modifier.padding(top = 20.dp)) }
+                                        itemsIndexed(trendingSearches, key = { _, it -> "trend-${it.id}" }) { index, item ->
+                                            Box(Modifier.padding(horizontal = 12.dp)) {
+                                                TrendingSearchRow(rank = index + 1, item = item) {
+                                                    keyboard?.hide()
+                                                    item.track?.let { t -> onTrackSelected(t, trendingSearches.mapNotNull { it.track }) }
+                                                }
+                                            }
                                         }
+                                    }
+                                } else if (showingDiscover) {
+                                    if (recentTracks.isNotEmpty()) {
+                                        item(key = "recently-played") { RecentlyPlayedRow(recentTracks, onTrackSelected) }
+                                    }
+                                    discoverItems(
+                                        state = discover,
+                                        selectedTab = discoverTab,
+                                        onSelectTab = {
+                                            discoverTab = it
+                                            chartExpanded = false
+                                        },
+                                        onTrackClick = onTrackSelected,
+                                        onMoreClick = { actionsTrack = it },
+                                        nowPlayingIsrc = nowPlayingIsrc,
+                                        onArtistClick = onArtistSelected,
+                                        onAlbumClick = onAlbumSelected,
+                                        chartExpanded = chartExpanded,
+                                        onToggleChartExpanded = { chartExpanded = !chartExpanded },
+                                        onRetry = { viewModel.refreshDiscover() },
+                                        onArtistItemClick = openArtistItem,
+                                        onLoadMore = { viewModel.loadMoreFeed() },
+                                        onStationClick = openStation,
+                                        stationLoadingId = stationLoading,
+                                        onStationLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            stationActions = it
+                                        },
+                                    )
+                                } else {
+                                    val loadingEmpty = overview.isEmpty && (state.isLoading || !overview.isFinal || !settled)
+                                    val noResults = overview.isEmpty && !loadingEmpty
+
+                                    if (suggestionPage != null) {
+                                        if (fieldFocused) {
+                                            item(key = "tags") {
+                                                SearchTagRow(query = state.query, onQuery = viewModel::updateQuery, onPick = { submit(it) })
+                                            }
+                                        }
+                                        correction?.let { item(key = "correction") { CorrectionRow(it) { submit(it) } } }
+                                        suggestionItems(
+                                            typed = state.query,
+                                            page = suggestionPage,
+                                            now = now,
+                                            nowPlayingIsrc = nowPlayingIsrc,
+                                            onOpen = openSuggestion,
+                                            onFill = { viewModel.updateQuery("$it ") },
+                                            onSearch = { submit(state.query) },
+                                        )
+                                        return@LazyColumn
+                                    }
+                                    if (!overview.isEmpty) {
+                                        item(key = "scopes") { SearchScopeRow(resultTabs, activeScope) { pickedScope = it } }
                                     }
                                     correction?.let { item(key = "correction") { CorrectionRow(it) { submit(it) } } }
-                                    suggestionItems(
-                                        typed = state.query,
-                                        page = suggestionPage,
-                                        now = now,
-                                        nowPlayingIsrc = nowPlayingIsrc,
-                                        onOpen = openSuggestion,
-                                        onFill = { viewModel.updateQuery("$it ") },
-                                        onSearch = { submit(state.query) },
-                                    )
-                                    return@LazyColumn
-                                }
-                                if (!overview.isEmpty) {
-                                    item(key = "scopes") { SearchScopeRow(resultTabs, activeScope) { pickedScope = it } }
-                                }
-                                correction?.let { item(key = "correction") { CorrectionRow(it) { submit(it) } } }
 
-                                if (hasYoutube && activeScope == SearchScope.SONGS) {
-                                    item(key = "filters") {
-                                        Row(
-                                            Modifier.fillMaxWidth().padding(horizontal = DiscoverInset, vertical = 4.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Pill("All", activeFilter == FILTER_ALL) { filter = FILTER_ALL }
-                                            Pill("Catalog", activeFilter == FILTER_CATALOG) { filter = FILTER_CATALOG }
-                                            Pill("YouTube", activeFilter == FILTER_YOUTUBE) { filter = FILTER_YOUTUBE }
-                                        }
-                                    }
-                                }
-
-                                when {
-                                    loadingEmpty -> {
-                                        items(8, key = { "skeleton-$it" }) {
-                                            TrackRowSkeleton(Modifier.padding(horizontal = DiscoverInset))
+                                    if (hasYoutube && activeScope == SearchScope.SONGS) {
+                                        item(key = "filters") {
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(horizontal = DiscoverInset, vertical = 4.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                Pill("All", activeFilter == FILTER_ALL) { filter = FILTER_ALL }
+                                                Pill("Catalog", activeFilter == FILTER_CATALOG) { filter = FILTER_CATALOG }
+                                                Pill("YouTube", activeFilter == FILTER_YOUTUBE) { filter = FILTER_YOUTUBE }
+                                            }
                                         }
                                     }
 
-                                    noResults -> {
-                                        item(key = "empty") {
-                                            if (state.error != null) SearchUnavailable(viewModel::retry) else NoResults(state.query)
+                                    when {
+                                        loadingEmpty -> {
+                                            items(8, key = { "skeleton-$it" }) {
+                                                TrackRowSkeleton(Modifier.padding(horizontal = DiscoverInset))
+                                            }
                                         }
-                                    }
 
-                                    else -> {
-                                        overviewItems(
-                                            overview = overview,
-                                            pages = pages,
-                                            scope = activeScope,
-                                            songs = allSongs,
-                                            wide = wide,
-                                            resultCell = resultCell,
-                                            onScope = { pickedScope = it },
-                                            onArtist = { a ->
-                                                viewModel.remember(Suggestion.Artist(a.name, a.imageUrl, a.id, a.fans, followed = false))
-                                                keyboard?.hide()
-                                                openArtistItem(DiscoverItem(id = "suggest-${a.name}", title = a.name, subtitle = "", imageUrl = a.imageUrl.orEmpty()))
-                                            },
-                                            onAlbum = { a ->
-                                                viewModel.remember(Suggestion.Album(a.title, a.artist, a.imageUrl, a.id))
-                                                keyboard?.hide()
-                                                if (a.id > 0) {
-                                                    onAlbumSelected(
-                                                        DiscoverItem(
-                                                            id = FeedRepository.DEEZER_ALBUM_PREFIX + a.id,
-                                                            title = a.title,
-                                                            subtitle = a.artist,
-                                                            imageUrl = a.imageUrl.orEmpty(),
-                                                        ),
-                                                    )
-                                                } else {
-                                                    viewModel.updateQuery("${a.title} ${a.artist}".trim())
-                                                }
-                                            },
-                                            onPlaylist = { p ->
-                                                viewModel.remember(Suggestion.Text(state.query, Suggestion.Origin.RECENT))
-                                                keyboard?.hide()
-                                                viewModel.playPlaylist(
-                                                    p,
-                                                    onReady = { first, queue -> onTrackSelected(first, queue) },
-                                                    onFailed = {
-                                                        notifier.show(
-                                                            "Couldn\u2019t load that playlist. Check your connection and try again.",
-                                                            com.gamut.core.designsystem.NoticeKind.Warning,
+                                        noResults -> {
+                                            item(key = "empty") {
+                                                if (state.error != null) SearchUnavailable(viewModel::retry) else NoResults(state.query)
+                                            }
+                                        }
+
+                                        else -> {
+                                            overviewItems(
+                                                overview = overview,
+                                                pages = pages,
+                                                scope = activeScope,
+                                                songs = allSongs,
+                                                wide = wide,
+                                                resultCell = resultCell,
+                                                onScope = { pickedScope = it },
+                                                onArtist = { a ->
+                                                    viewModel.remember(Suggestion.Artist(a.name, a.imageUrl, a.id, a.fans, followed = false))
+                                                    keyboard?.hide()
+                                                    openArtistNamed(a.name)
+                                                },
+                                                onAlbum = { a ->
+                                                    viewModel.remember(Suggestion.Album(a.title, a.artist, a.imageUrl, a.id))
+                                                    keyboard?.hide()
+                                                    if (a.id > 0) {
+                                                        onAlbumSelected(
+                                                            DiscoverItem(
+                                                                id = FeedRepository.DEEZER_ALBUM_PREFIX + a.id,
+                                                                title = a.title,
+                                                                subtitle = a.artist,
+                                                                imageUrl = a.imageUrl.orEmpty(),
+                                                            ),
                                                         )
-                                                    },
-                                                )
-                                            },
-                                            onSong = { t ->
-                                                viewModel.stopPreview()
-                                                viewModel.remember(t.toSuggestion())
-                                                onTrackSelected(t, allSongs)
-                                            },
-                                            onVideo = { v, all ->
-                                                viewModel.remember(Suggestion.Video(v.videoId, v.title, v.artist, plays = null))
-                                                keyboard?.hide()
-                                                watch(v.track, all.map { it.track })
-                                            },
-                                            onVideoMore = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                actionsTrack = it.track
-                                            },
-                                            nowPlayingIsrc = nowPlayingIsrc,
-                                            onLoadMore = viewModel::loadMore,
-                                        )
+                                                    } else {
+                                                        viewModel.updateQuery("${a.title} ${a.artist}".trim())
+                                                    }
+                                                },
+                                                onPlaylist = { p ->
+                                                    viewModel.remember(Suggestion.Text(state.query, Suggestion.Origin.RECENT))
+                                                    keyboard?.hide()
+                                                    viewModel.playPlaylist(
+                                                        p,
+                                                        onReady = { first, queue -> onTrackSelected(first, queue) },
+                                                        onFailed = {
+                                                            notifier.show(
+                                                                "Couldn\u2019t load that playlist. Check your connection and try again.",
+                                                                com.gamut.core.designsystem.NoticeKind.Warning,
+                                                            )
+                                                        },
+                                                    )
+                                                },
+                                                onSong = { t ->
+                                                    viewModel.stopPreview()
+                                                    viewModel.remember(t.toSuggestion())
+                                                    onTrackSelected(t, allSongs)
+                                                },
+                                                onVideo = { v, all ->
+                                                    viewModel.remember(Suggestion.Video(v.videoId, v.title, v.artist, plays = null))
+                                                    keyboard?.hide()
+                                                    watch(v.track, all.map { it.track })
+                                                },
+                                                onVideoMore = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    actionsTrack = it.track
+                                                },
+                                                nowPlayingIsrc = nowPlayingIsrc,
+                                                onLoadMore = viewModel::loadMore,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1336,7 +1344,7 @@ private fun TrackResultRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
     ) { active ->
-        val isYoutubeThumb = track.albumArtUrl?.let { "ytimg.com" in it || "img.youtube.com" in it } == true
+        val isYoutubeThumb = track.isVideo
         Box(
             if (onPreview != null) {
                 Modifier
@@ -1356,7 +1364,7 @@ private fun TrackResultRow(
                 url = remember(track.albumArtUrl) { thumbArtUrl(track.albumArtUrl, 256) },
                 modifier =
                     Modifier
-                        .size(width = if (isYoutubeThumb) 84.dp else 48.dp, height = 48.dp)
+                        .trackArtSize(track.albumArtUrl, 48.dp)
                         .clip(ThumbShape)
                         .thumbnailBorder(ThumbShape),
                 fallback = { ArtworkFallbackIcon() },

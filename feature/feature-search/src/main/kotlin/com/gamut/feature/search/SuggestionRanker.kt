@@ -5,11 +5,10 @@ import kotlin.math.ln
 import kotlin.math.pow
 
 internal data class SuggestionPage(
-    val best: Suggestion? = null,
     val rows: List<Suggestion> = emptyList(),
     val videos: List<Suggestion.Video> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = best == null && rows.isEmpty() && videos.isEmpty()
+    val isEmpty: Boolean get() = rows.isEmpty() && videos.isEmpty()
 }
 
 internal object SuggestionRanker {
@@ -25,7 +24,8 @@ internal object SuggestionRanker {
     private const val PLAYED = 12.0
     private const val SAVED = 5.0
     private const val FIRST_ON_YOUTUBE = 8.0
-    private const val CLEAR_ANSWER = 84
+    private const val OBSCURE_FANS = 2_000L
+    private const val OBSCURE = 16.0
 
     private const val TAG_MIN_CHARS = 3
     private const val TAG_MIN_COVERAGE = 0.5
@@ -34,7 +34,6 @@ internal object SuggestionRanker {
     private class Scored(
         val suggestion: Suggestion,
         val score: Double,
-        val relevance: Int,
     )
 
     private enum class Aim { ANY, ARTISTS, SONGS, ALBUMS, VIDEOS }
@@ -81,14 +80,10 @@ internal object SuggestionRanker {
         submitted: Boolean = false,
         now: Long = System.currentTimeMillis(),
     ): SuggestionPage {
-        val all = score(typed, history, remote, submitted, now)
-        val first = all.firstOrNull()
-        val best =
-            first?.takeIf { it.relevance >= CLEAR_ANSWER }?.suggestion?.takeIf {
-                it is Suggestion.Artist || it is Suggestion.Song || it is Suggestion.Album
-            }
-        val rest = all.map { it.suggestion }.filter { it !== best }
-        return SuggestionPage(best, rest.filter { it !is Suggestion.Video }, rest.filterIsInstance<Suggestion.Video>())
+        val all = score(typed, history, remote, submitted, now).map { it.suggestion }
+        val rows = all.filter { it !is Suggestion.Video }
+        val shown = rows.filterIsInstance<Suggestion.Song>().filter { it.isVideo }.mapTo(HashSet()) { it.videoId }
+        return SuggestionPage(rows, all.filterIsInstance<Suggestion.Video>().filter { it.videoId !in shown })
     }
 
     private fun score(
@@ -115,12 +110,12 @@ internal object SuggestionRanker {
                 val m = Relevance.of(q, SearchKey(item.title))
                 if (m >= MIN_ENTITY_SCORE) {
                     val habit = HistoryLog.habit(item, typed, now) * HABIT * 0.7
-                    scored += Scored(Suggestion.Text(item.title, Suggestion.Origin.RECENT), m + 6.0 + habit, m)
+                    scored += Scored(Suggestion.Text(item.title, Suggestion.Origin.RECENT), m + 6.0 + habit)
                 }
             }
             remote.completions.forEachIndexed { index, text ->
                 val m = maxOf(Relevance.of(q, SearchKey(text)), 40)
-                scored += Scored(Suggestion.Text(text, Suggestion.Origin.COMPLETION), m + 5.0 - index.coerceAtMost(8) * 1.5, m)
+                scored += Scored(Suggestion.Text(text, Suggestion.Origin.COMPLETION), m + 5.0 - index.coerceAtMost(8) * 1.5)
             }
             tagFor(q.folded)?.let { scored += it }
         }
@@ -138,7 +133,7 @@ internal object SuggestionRanker {
             val relevance = maxOf(nameRelevance(q, entity), if (led) LED_HERE else 0, if (order >= 0) YOUTUBE_FLOOR else 0)
             if (relevance < MIN_ENTITY_SCORE) return@forEachIndexed
             val prior = if (order >= 0) FIRST_ON_YOUTUBE / (1 + order) else 0.0
-            scored += Scored(entity, relevance + worth(entity, now) + habit(entity.key) + prior - index * 0.05, relevance)
+            scored += Scored(entity, relevance + worth(entity, now) + habit(entity.key) + prior - index * 0.05)
         }
 
         return choose(scored, budget, q.folded, entities, aim)
@@ -238,7 +233,8 @@ internal object SuggestionRanker {
     ): Double =
         when (entity) {
             is Suggestion.Artist ->
-                popularity(entity.fans, 50_000_000.0, 20.0) + (if (entity.followed) FOLLOWED else 0.0) + entity.affinity * AFFINITY
+                popularity(entity.fans, 50_000_000.0, 20.0) + (if (entity.followed) FOLLOWED else 0.0) + entity.affinity * AFFINITY -
+                    (if (entity.artistId > 0 && entity.fans < OBSCURE_FANS && !entity.followed && entity.affinity == 0.0) OBSCURE else 0.0)
 
             is Suggestion.Song ->
                 popularity(entity.rank, 1_000_000.0, 12.0) - 4.0 +
@@ -319,7 +315,7 @@ internal object SuggestionRanker {
                 val coverage = q.length.toDouble() / word.length
                 if (word != q && coverage < TAG_MIN_COVERAGE) continue
                 val score = 62.0 + 20.0 * coverage
-                if (score > (best?.score ?: 0.0)) best = Scored(tag, score, 0)
+                if (score > (best?.score ?: 0.0)) best = Scored(tag, score)
             }
         }
         Vocabulary.vibes.forEach { v -> consider(v.synonyms + v.id + v.label, Suggestion.Tag(v.label, "#${v.id}", "Vibe")) }

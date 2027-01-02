@@ -72,6 +72,7 @@ import com.gamut.core.designsystem.SheetSectionLabel
 import com.gamut.core.designsystem.LocalCoverPalette
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.focusRing
+import com.gamut.core.designsystem.gliding
 import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.model.Track
@@ -280,7 +281,7 @@ internal fun ManageTracksSheet(
                             if (dragging) {
                                 Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset }
                             } else {
-                                Modifier.animateItem()
+                                gliding()
                             },
                         onRemove = {
                             val at = draft.indexOfFirst { it.isrc == track.isrc }
@@ -477,7 +478,7 @@ private fun ManageRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BadgedCover(local = track.isLocal) {
-            CoverImage(track.albumArtUrl.orEmpty(), Modifier.size(46.dp).softCover(RoundedCornerShape(10.dp)))
+            TrackCover(track, 46.dp, RoundedCornerShape(10.dp))
         }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

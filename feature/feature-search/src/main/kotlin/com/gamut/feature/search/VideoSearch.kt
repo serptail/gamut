@@ -2,6 +2,7 @@ package com.gamut.feature.search
 
 import com.gamut.core.common.TextMatch
 import com.gamut.core.common.TrackIdentity
+import com.gamut.core.model.PlayCount
 import com.gamut.core.model.Track
 import com.gamut.core.model.TrackSource
 import com.gamut.core.network.YoutubeCandidate
@@ -83,17 +84,20 @@ internal object VideoTitles {
         }
         title = title.replace(SPACES, " ").trim().trim('-', '|', '\u2013').trim()
 
-        var artist = rawArtist.replace(CHANNEL_NOISE, "").trim()
+        var artist = if (PlayCount.matches(rawArtist)) "" else rawArtist.replace(CHANNEL_NOISE, "").trim()
         val halves = title.split(DASH, limit = 2)
         if (halves.size == 2) {
             val head = TrackIdentity.fold(halves[0]).replace(" ", "")
             val channel = TrackIdentity.fold(artist).replace(" ", "")
-            if (head.isNotEmpty() && channel.isNotEmpty() && (channel.startsWith(head) || head.contains(channel))) {
+            if (channel.isEmpty()) {
+                artist = halves[0].trim()
+                title = halves[1].trim()
+            } else if (head.isNotEmpty() && (channel.startsWith(head) || head.contains(channel))) {
                 if (rawArtist != artist || ' ' !in artist) artist = halves[0].trim()
                 title = halves[1].trim()
             }
         }
-        return Parts(title.ifBlank { rawTitle.trim() }, artist.ifBlank { rawArtist.trim() }, kind)
+        return Parts(title.ifBlank { rawTitle.trim() }, artist, kind)
     }
 
     private fun kindOf(title: String): VideoKind {
@@ -130,6 +134,7 @@ internal object VideoRanker {
     fun entry(c: YoutubeCandidate): VideoEntry? {
         if (!isValidYoutubeVideoId(c.videoId)) return null
         val parts = VideoTitles.read(c.title, c.channelName)
+        if (parts.artist.isBlank()) return null
         return VideoEntry(c.videoId, parts.title, parts.artist, c.durationMs, c.viewCount, parts.kind)
     }
 

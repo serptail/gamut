@@ -199,7 +199,7 @@ class SearchViewModel
             suggestionJob?.cancel()
             suggestionJob =
                 viewModelScope.launch {
-                    song.track?.let {
+                    (song.track ?: song.videoId?.takeIf { song.isVideo }?.let { videoTrack(it, song.title, song.artist) })?.let {
                         onReady(it, listOf(it))
                         return@launch
                     }

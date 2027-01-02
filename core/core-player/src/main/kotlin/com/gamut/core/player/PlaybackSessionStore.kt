@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.gamut.core.model.RepeatMode
 import com.gamut.core.model.Track
+import com.gamut.core.model.withRealArtist
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -41,7 +42,7 @@ internal object PlaybackSessionCodec {
 
     fun encode(tracks: List<Track>): String = json.encodeToString(serializer, tracks)
 
-    fun decode(text: String): List<Track>? = runCatching { json.decodeFromString(serializer, text) }.getOrNull()
+    fun decode(text: String): List<Track>? = runCatching { json.decodeFromString(serializer, text).map { it.withRealArtist() } }.getOrNull()
 }
 
 @Singleton

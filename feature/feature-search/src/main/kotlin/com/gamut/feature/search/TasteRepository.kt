@@ -2,6 +2,7 @@ package com.gamut.feature.search
 
 import com.gamut.core.database.FollowDao
 import com.gamut.core.database.RecentDao
+import com.gamut.core.model.PlayCount
 import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -61,7 +62,7 @@ class TasteRepository
             recents.plays(PLAY_SCAN).forEach { play ->
                 val name = leadName(play.track.artist)
                 val key = artistKey(name)
-                if (key.isBlank() || name.equals("Various Artists", ignoreCase = true)) return@forEach
+                if (key.isBlank() || name.equals("Various Artists", ignoreCase = true) || PlayCount.matches(name)) return@forEach
                 played.merge(key, decay(now - play.playedAtEpochMs), Double::plus)
                 names.putIfAbsent(key, name)
             }

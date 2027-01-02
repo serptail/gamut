@@ -7,6 +7,7 @@ import com.gamut.core.designsystem.SheetCardDivider
 import com.gamut.core.designsystem.SheetHeader
 import com.gamut.core.designsystem.SheetPill
 import com.gamut.core.designsystem.SheetPrimaryButton
+import com.gamut.core.designsystem.gliding
 import com.gamut.core.designsystem.sheetContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -131,6 +132,7 @@ import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.splitArtists
 import com.gamut.core.model.GroupedTrack
 import com.gamut.core.model.Track
+import com.gamut.core.model.isVideo
 import com.gamut.feature.resolver.DownloadState
 import kotlin.math.abs
 import kotlin.math.cos
@@ -550,7 +552,7 @@ private fun FavoritesList(
                     val song = entry.item.value
                     val pos = rowPos++
                     item(key = "${song.isrc}-${entry.item.index}") {
-                        Box(Modifier.fillMaxWidth().animateItem()) {
+                        Box(Modifier.fillMaxWidth().then(gliding())) {
                             FavoriteRow(
                                 song = song,
                                 first = pos == 0,
@@ -578,7 +580,7 @@ private fun FavoritesList(
                         album = entry,
                         expanded = open,
                         header = {
-                            Box(Modifier.fillMaxWidth().animateItem()) {
+                            Box(Modifier.fillMaxWidth().then(gliding())) {
                                 FavoriteAlbumHeader(
                                     album = entry,
                                     expanded = open,
@@ -833,7 +835,7 @@ private fun FavoriteRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BadgedCover(local = song.isLocal, tagSize = 20.dp) {
-                CoverImage(song.albumArtUrl.orEmpty(), Modifier.size(RowCover).softCover(RowCoverShape))
+                TrackCover(song, RowCover, RowCoverShape)
             }
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1104,7 +1106,7 @@ private fun TrackActionsSheet(
                 card = true,
                 leading = {
                     BadgedCover(local = track.isLocal) {
-                        CoverImage(track.albumArtUrl.orEmpty(), Modifier.size(64.dp).softCover(SheetArtShape))
+                        TrackCover(track, 64.dp, SheetArtShape)
                     }
                 },
             )
@@ -1162,6 +1164,8 @@ private val PlayMarkGap = 12.dp
 
 private val SlotInset = 14.dp
 private val CoverMargin = 32.dp
+
+private const val WHEEL_VIDEO = 0.82f
 
 private val WheelRadius = 400.dp
 
@@ -1459,7 +1463,7 @@ private fun WheelRow(
         onLongClick = onLongClick,
     ) {
         BadgedCover(local = song.isLocal, tagSize = 22.dp) {
-            CoverImage(song.albumArtUrl.orEmpty(), Modifier.size(coverSize).softCover(CircleShape))
+            TrackCover(song, if (song.isVideo) coverSize * WHEEL_VIDEO else coverSize, CircleShape)
         }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

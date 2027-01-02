@@ -113,6 +113,7 @@ import com.gamut.core.model.MotionCoverProvider
 import com.gamut.core.model.PlaybackState
 import com.gamut.core.model.RepeatMode as PlaybackRepeatMode
 import com.gamut.core.model.Track
+import com.gamut.core.model.isVideo
 import com.gamut.core.player.AudioPipelineInfo
 import com.gamut.core.player.EqualizerController
 import com.gamut.core.player.ModController
@@ -269,8 +270,9 @@ fun PlayerScreen(
     var lyricsOn by remember { mutableStateOf(prefs.getBoolean(PrefLyricsOn, true)) }
     var lyricsPanelOpen by remember { mutableStateOf(false) }
     var videoChosen by remember { mutableStateOf(prefs.getBoolean(PrefVideoOn, false)) }
-    val watching by VideoIntent.isrcs.collectAsStateWithLifecycle()
-    val videoOn = videoChosen || track?.isrc?.let { it in watching } == true
+    val audioOnly by VideoIntent.audioOnly.collectAsStateWithLifecycle()
+    val videoItem = track?.takeIf { it.isVideo }?.isrc
+    val videoOn = if (videoItem != null) videoItem !in audioOnly else videoChosen
     val doubleTapSeek = remember { DoubleTapSeek() }
     var showGestureTutorial by remember { mutableStateOf(false) }
     var tutorialVolume by remember { mutableStateOf<Float?>(null) }
@@ -278,9 +280,12 @@ fun PlayerScreen(
     val gesturesOn = LocalAppearance.current.playerGestures
 
     val toggleVideo: () -> Unit = {
-        videoChosen = !videoOn
-        if (!videoChosen) VideoIntent.clear()
-        prefs.edit().putBoolean(PrefVideoOn, videoChosen).apply()
+        if (videoItem != null) {
+            VideoIntent.setPicture(videoItem, !videoOn)
+        } else {
+            videoChosen = !videoChosen
+            prefs.edit().putBoolean(PrefVideoOn, videoChosen).apply()
+        }
     }
 
     val leave: () -> Unit = { if (active) onBack() }

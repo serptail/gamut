@@ -867,10 +867,7 @@ private fun ReadyToAddCard(
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoverImage(
-            remember(track.albumArtUrl) { resolveCoverUrl(track.albumArtUrl, 160) },
-            Modifier.size(48.dp).softCover(RoundedCornerShape(10.dp)),
-        )
+        TrackCover(track, 48.dp, RoundedCornerShape(10.dp))
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text(
                 "Ready to add \u00B7 pick a playlist",

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -74,14 +75,15 @@ fun SheetCover(
     shape: Shape = SheetArtShape,
     fallbackIcon: ImageVector = TablerIcons.MusicNote,
 ) {
+    val frame = trackArtShape(url, shape)
     Box(
-        modifier.size(size).clip(shape).background(ink(0.08f)).thumbnailBorder(shape),
+        modifier.trackArtSize(url, size).clip(frame).background(ink(0.08f)).thumbnailBorder(frame),
         contentAlignment = Alignment.Center,
     ) {
         if (url.isNullOrBlank()) {
             Icon(fallbackIcon, contentDescription = null, tint = ink(0.5f), modifier = Modifier.size(size * 0.42f))
         } else {
-            ArtImage(url = url, modifier = Modifier.size(size), fallback = {})
+            ArtImage(url = url, modifier = Modifier.fillMaxSize(), fallback = {})
         }
     }
 }

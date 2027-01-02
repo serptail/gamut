@@ -1,6 +1,7 @@
 package com.gamut.core.player.auto
 
 import com.gamut.core.model.Track
+import com.gamut.core.model.VideoStill
 import kotlin.random.Random
 
 object AutoQueues {
@@ -12,7 +13,7 @@ object AutoQueues {
 
 object AutoArt {
     fun reachable(url: String?): String? {
-        val trimmed = url?.trim().orEmpty()
+        val trimmed = (VideoStill.candidates(url).firstOrNull() ?: url)?.trim().orEmpty()
         val lower = trimmed.lowercase()
         return trimmed.takeIf { lower.startsWith("https://") || lower.startsWith("http://") }
     }

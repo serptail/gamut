@@ -1,5 +1,9 @@
 package com.gamut.feature.search
 
+import com.gamut.core.model.PlayCount
+import com.gamut.core.model.VideoStill
+import com.gamut.core.model.isVideo
+import com.gamut.core.model.withRealArtist
 import com.gamut.core.network.YoutubeCandidate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -84,6 +88,39 @@ class VideoSearchTest {
     fun anArtistsNameBringsTheirVideosAndNothingUnrelated() {
         val ranked = VideoRanker.rank("dua lipa", listOf(video("Levitating", "Dua Lipa"), video("Cooking pasta", "Chef Bob"), video("Houdini", "Dua Lipa")))
         assertEquals(setOf("Levitating", "Houdini"), ranked.map { it.title }.toSet())
+    }
+
+    @Test
+    fun aViewCountIsNeverAnArtist() {
+        for (count in listOf("293K views", "1.6B views", "2,1 M de vues", "293 k vues", "12 views", "1 Mio. Aufrufe", "3,4 mln wy\u015Bwietle\u0144", "1.2M plays", "1 234 567 views")) {
+            assertTrue(count, PlayCount.matches(count))
+        }
+        for (name in listOf("21 Savage", "50 Cent", "311", "The 1975", "2 Chainz", "5 Seconds of Summer", "Views", "99 Plays Band", "24kGoldn", "4 Non Blondes")) {
+            assertTrue(name, !PlayCount.matches(name))
+        }
+        assertEquals("The Weeknd", VideoTitles.read("The Weeknd - My Only Vice (Ft. Justice) [GTA 6]", "293K views").artist)
+        assertEquals("My Only Vice (Ft. Justice) [GTA 6]", VideoTitles.read("The Weeknd - My Only Vice (Ft. Justice) [GTA 6]", "").title)
+        assertEquals(null, VideoRanker.entry(video("no idea who made this", "293K views")))
+    }
+
+    @Test
+    fun aTrackSavedWithAViewCountGetsItsArtistBack() {
+        val saved = videoTrack("dQw4w9WgXcQ", "The Weeknd - My Only Vice (Ft. Justice)", "293K views")
+        assertEquals("The Weeknd", saved.withRealArtist().artist)
+        assertEquals("My Only Vice (Ft. Justice)", saved.withRealArtist().title)
+        val fine = videoTrack("dQw4w9WgXcQ", "A - B", "50 Cent")
+        assertEquals(fine, fine.withRealArtist())
+    }
+
+    @Test
+    fun aVideoIsKnownByItsStillAndNeverUsesTheBarredOne() {
+        val video = videoTrack("dQw4w9WgXcQ", "Song", "Artist")
+        assertTrue(video.isVideo)
+        assertTrue(!video.copy(albumArtUrl = "https://lh3.googleusercontent.com/x=w544-h544").isVideo)
+        assertEquals("https://i.ytimg.com/vi/dQw4w9WgXcQ/hq720.jpg", VideoStill.candidates(video.albumArtUrl).first())
+        assertEquals(listOf("https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg"), VideoStill.candidates(video.albumArtUrl, 200))
+        assertTrue(VideoStill.candidates(video.albumArtUrl).none { "hqdefault" in it })
+        assertTrue(VideoStill.candidates("https://cdn-images.dzcdn.net/a.jpg").isEmpty())
     }
 
     @Test

@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -25,9 +26,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.gamut.core.designsystem.squareArtUrl
 import com.gamut.core.model.Track
+import com.gamut.core.model.VideoStill
+import com.gamut.core.model.isVideo
 
 internal const val RECENT_SHOWN = 12
+
+private val RecentHeight = 120.dp
 
 @Composable
 internal fun RecentlyPlayedRow(
@@ -49,15 +55,16 @@ internal fun RecentlyPlayedRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(shown, key = { it.isrc }) { track ->
-                Column(Modifier.width(120.dp).clickable { onPlay(track, shown) }) {
+                val aspect = if (track.isVideo) VideoStill.ASPECT else 1f
+                Column(Modifier.width(RecentHeight * aspect).clickable { onPlay(track, shown) }) {
                     AsyncImage(
-                        model = track.albumArtUrl,
+                        model = remember(track.albumArtUrl) { squareArtUrl(track.albumArtUrl, 320) },
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(1f)
+                                .aspectRatio(aspect)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Color.White.copy(alpha = 0.08f)),
                     )

@@ -1,5 +1,7 @@
 package com.gamut.core.designsystem
 
+import com.gamut.core.model.VideoStill
+
 fun artBucket(px: Int): Int =
     when {
         px <= 160 -> 160
@@ -35,9 +37,7 @@ fun squareArtUrl(
             }
 
             "ytimg.com" in url || "img.youtube.com" in url -> {
-                Regex("""^(https?://[^/]*(?:ytimg\.com|img\.youtube\.com))/vi(?:_webp)?/([^/]+)/""")
-                    .find(url)
-                    ?.let { "${it.groupValues[1]}/vi/${it.groupValues[2]}/mqdefault.jpg" } ?: url
+                VideoStill.candidates(url, px).firstOrNull() ?: url
             }
 
             "coverartarchive.org" in url -> {

@@ -88,7 +88,7 @@ fun MiniPlayerStrip(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val artShape = RoundedCornerShape(8.dp)
-            Box(Modifier.size(42.dp).onLane(lane, 0.8f).dockCover(8.dp).clip(artShape).background(ink(0.08f)).thumbnailBorder(artShape)) {
+            Box(Modifier.trackArtSize(artUrl, 42.dp).onLane(lane, 0.8f).dockCover(8.dp).clip(artShape).background(ink(0.08f)).thumbnailBorder(artShape)) {
                 if (artUrl != null) {
                     AsyncImage(
                         model = artUrl,

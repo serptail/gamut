@@ -8,7 +8,9 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSourceBitmapLoader
+import com.gamut.core.model.VideoStill
 import com.gamut.core.player.auto.AutoArt
+import com.google.common.util.concurrent.AsyncFunction
 import com.google.common.util.concurrent.FutureCallback
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -35,7 +37,18 @@ internal class ArtworkLoader(
 
     override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> = load("data:${data.size}:${data.contentHashCode()}") { delegate.decodeBitmap(data) }
 
-    override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> = load("uri:$uri") { delegate.loadBitmap(uri) }
+    override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> {
+        val stills = VideoStill.candidates(uri.toString())
+        if (stills.isEmpty()) return load("uri:$uri") { delegate.loadBitmap(uri) }
+        return load("video:${VideoStill.idOf(uri.toString())}") { firstOf(stills) }
+    }
+
+    private fun firstOf(urls: List<String>): ListenableFuture<Bitmap> {
+        val first = delegate.loadBitmap(Uri.parse(urls.first()))
+        if (urls.size == 1) return first
+        val next = AsyncFunction<Exception, Bitmap> { firstOf(urls.drop(1)) }
+        return Futures.catchingAsync(first, Exception::class.java, next, MoreExecutors.directExecutor())
+    }
 
     fun preload(url: String?) {
         val reachable = AutoArt.reachable(url) ?: return

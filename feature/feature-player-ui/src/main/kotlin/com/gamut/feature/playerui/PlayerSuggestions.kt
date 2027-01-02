@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.designsystem.bounceClickable
+import com.gamut.core.designsystem.trackArtSize
 import com.gamut.core.model.Track
 
 private val Divider = Color.White.copy(alpha = 0.12f)
@@ -72,7 +73,7 @@ internal fun PlayerSuggestions(
                     .bounceClickable(focusShape = RoundedCornerShape(8.dp)) { onPlay(song, loaded) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ArtImage(song.albumArtUrl, Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)))
+                ArtImage(song.albumArtUrl, Modifier.trackArtSize(song.albumArtUrl, 52.dp).clip(RoundedCornerShape(6.dp)))
                 Spacer(Modifier.width(14.dp))
                 Box(Modifier.weight(1f).height(72.dp)) {
                     Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {

@@ -65,6 +65,7 @@ import com.gamut.core.designsystem.ink
 import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.squareArtUrl
 import com.gamut.core.designsystem.thumbnailBorder
+import com.gamut.core.designsystem.trackArtSize
 import com.gamut.core.model.Track
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -340,7 +341,7 @@ private fun TopSongRow(song: RankedSong) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         ArtImage(
             url = remember(song.song.artUrl) { squareArtUrl(song.song.artUrl, 200) },
-            modifier = Modifier.size(RankArt).clip(RoundedCornerShape(10.dp)).thumbnailBorder(RoundedCornerShape(10.dp)),
+            modifier = Modifier.trackArtSize(song.song.artUrl, RankArt).clip(RoundedCornerShape(10.dp)).thumbnailBorder(RoundedCornerShape(10.dp)),
         )
         Column(Modifier.weight(1f).padding(start = RankGap)) {
             Text(song.song.title, style = MaterialTheme.typography.bodyLarge, color = ink(), maxLines = 1, overflow = TextOverflow.Ellipsis)

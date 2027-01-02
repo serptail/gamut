@@ -2,6 +2,7 @@ package com.gamut.feature.search
 
 import android.content.Context
 import com.gamut.core.common.TrackIdentity
+import com.gamut.core.model.PlayCount
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,15 +24,7 @@ data class HistoryItem(
     val count: Int = 1,
     val usedAtMs: Long = 0L,
 ) {
-    val key: String
-        get() =
-            when (kind) {
-                HistoryKind.QUERY -> SuggestionKeys.text(title)
-                HistoryKind.ARTIST -> SuggestionKeys.artist(title)
-                HistoryKind.SONG -> SuggestionKeys.song(title, subtitle)
-                HistoryKind.ALBUM -> SuggestionKeys.album(title, subtitle)
-                HistoryKind.VIDEO -> SuggestionKeys.video(id)
-            }
+    val key: String get() = toSuggestion().key
 
     fun toSuggestion(): Suggestion =
         when (kind) {
@@ -101,6 +94,7 @@ internal object HistoryLog {
             val f = record.split(FIELD)
             val kind = HistoryKind.entries.firstOrNull { it.name == f[0] } ?: return@mapNotNull null
             if (f.size < 8 || f[1].isBlank()) return@mapNotNull null
+            if (PlayCount.matches(f[2]) || PlayCount.matches(f[1])) return@mapNotNull null
             HistoryItem(kind, f[1], f[2], f[3].ifBlank { null }, f[4], f[5], f[6].toIntOrNull() ?: 1, f[7].toLongOrNull() ?: 0L)
         }
 }

@@ -1,5 +1,6 @@
 package com.gamut.core.network
 
+import com.gamut.core.model.PlayCount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -221,15 +222,37 @@ class YoutubeMusicSuggestions
                                 ?.get("musicVideoType") as? JsonPrimitive)?.contentOrNull
                         if (videoType == PODCAST) return
                         val videoId = (watch["videoId"] as? JsonPrimitive)?.contentOrNull?.takeIf(::isValidYoutubeVideoId)
+                        if (videoType != null && videoType != AUDIO_TRACK) {
+                            if (videoId != null) {
+                                videos += YtmVideoSuggestion(videoId, title, videoArtist(r, parts), plays = parts.lastOrNull(PlayCount::matches))
+                            }
+                            return
+                        }
                         // The subtitle reads "<kind> • <artist> • <plays>"; the kind word is localised, so it is skipped by position.
                         val artist = parts.getOrNull(1) ?: return
-                        if (videoType == null || videoType == AUDIO_TRACK) {
-                            songs += YtmSongSuggestion(title, artist, image, explicit = hasExplicitBadge(r), videoId = videoId)
-                        } else if (videoId != null) {
-                            videos += YtmVideoSuggestion(videoId, title, artist, plays = parts.getOrNull(2))
-                        }
+                        songs += YtmSongSuggestion(title, artist, image, explicit = hasExplicitBadge(r), videoId = videoId)
                     }
                 }
+            }
+
+            private fun videoArtist(
+                r: JsonObject,
+                parts: List<String>,
+            ): String {
+                val runs =
+                    (((((r["flexColumns"] as? JsonArray)?.getOrNull(1) as? JsonObject)
+                        ?.get("musicResponsiveListItemFlexColumnRenderer") as? JsonObject)
+                        ?.get("text") as? JsonObject)
+                        ?.get("runs") as? JsonArray)
+                        .orEmpty()
+                val linked =
+                    runs
+                        .mapNotNull { it as? JsonObject }
+                        .filter { (it["navigationEndpoint"] as? JsonObject)?.get("browseEndpoint") != null }
+                        .mapNotNull { (it["text"] as? JsonPrimitive)?.contentOrNull?.trim() }
+                        .filter { it.isNotEmpty() }
+                if (linked.isNotEmpty()) return linked.joinToString(", ")
+                return parts.drop(1).firstOrNull { !PlayCount.matches(it) }.orEmpty()
             }
 
             private fun hasExplicitBadge(r: JsonObject): Boolean = r["badges"].toString().contains("MUSIC_EXPLICIT_BADGE")

@@ -170,17 +170,40 @@ class SuggestionTest {
     }
 
     @Test
-    fun aClearAnswerIsSetApartAndVideosGetTheirShelf() {
+    fun theBestAnswerLeadsTheRowsAndVideosGetTheirShelf() {
         val remote =
             RemoteSuggestions(
                 listOf("drake gods plan"),
                 listOf(artist("Drake", 30_000_000), song("God's Plan", "Drake", 900_000), Suggestion.Video("xpVfcZ0ZcFM", "God's Plan", "Drake", "1.6B views")),
             )
         val page = SuggestionRanker.page("drake", emptyList(), remote, now = now)
-        assertEquals("Drake", (page.best as Suggestion.Artist).name)
+        assertEquals("Drake", (page.rows.first() as Suggestion.Artist).name)
         assertEquals("xpVfcZ0ZcFM", page.videos.single().videoId)
-        assertTrue(page.rows.none { it is Suggestion.Video || it == page.best })
-        assertNull("nothing is certain after one vague letter", SuggestionRanker.page("z", emptyList(), entities(song("Jazz", "Q")), now = now).best)
+        assertTrue(page.rows.none { it is Suggestion.Video })
+    }
+
+    @Test
+    fun aPlayedVideoIsARowBesideItsSongAndNotOnTheShelfAgain() {
+        val still = "https://i.ytimg.com/vi/xpVfcZ0ZcFM/hqdefault.jpg"
+        val saved = Suggestion.Song("God's Plan", "Drake", still, 0, false, videoId = "xpVfcZ0ZcFM", playedAtMs = now)
+        val page =
+            SuggestionRanker.page(
+                "gods plan",
+                emptyList(),
+                entities(saved, song("God's Plan", "Drake", 900_000), Suggestion.Video("xpVfcZ0ZcFM", "God's Plan", "Drake", "1.6B views")),
+                now = now,
+            )
+        assertEquals(2, page.rows.filterIsInstance<Suggestion.Song>().size)
+        assertEquals(1, page.rows.count { it is Suggestion.Song && it.isVideo })
+        assertTrue(page.videos.isEmpty())
+        assertEquals("Played recently \u00B7 Drake", SuggestionLabels.of(saved, now))
+    }
+
+    @Test
+    fun nearlyEmptyNamesakesStayOutOfTheWayOfAHalfTypedName() {
+        val rows = rank("the w", entities(artist("The W", 594, id = 1), artist("Thew", 54, id = 2), artist("The Weeknd", 30_000_000, id = 3), song("The Way I Are", "Timbaland", 800_000)))
+        assertEquals("The Weeknd", (rows.first() as Suggestion.Artist).name)
+        assertTrue(rows.indexOfFirst { it is Suggestion.Artist && it.name == "Thew" }.let { it < 0 || it > rows.indexOfFirst { r -> r is Suggestion.Song } })
     }
 
     @Test
