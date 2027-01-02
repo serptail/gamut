@@ -8,6 +8,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 internal val LocalLyricsOnVideo = compositionLocalOf { false }
@@ -26,7 +27,8 @@ internal fun LyricStripBlock(
 ) {
     val loaded = lyricsState as? LyricsState.Loaded
     if (!lyricsOn || loaded == null || !loaded.isSynced || flowLines.isNullOrEmpty()) return
-    Box(modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+    val height = maxOf(56.dp, with(LocalDensity.current) { (StripRow * 2).toDp() } + 16.dp)
+    Box(modifier.fillMaxWidth().height(height), contentAlignment = Alignment.Center) {
         FlowLyricStrip(
             lines = flowLines,
             trackKey = trackKey,

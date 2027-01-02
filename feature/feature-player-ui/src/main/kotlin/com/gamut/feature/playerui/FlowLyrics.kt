@@ -16,21 +16,18 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.MutatePriority
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -78,6 +75,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.unit.Constraints
 import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.MotionMath
 import com.gamut.core.designsystem.bounceClickable
@@ -429,11 +437,12 @@ private fun OriginalLine(
     centered: Boolean = false,
     synced: Boolean = cue != null,
     maxLines: Int = Int.MAX_VALUE,
+    onLaidOut: (TextLayoutResult) -> Unit = {},
 ) {
     val own = remember(style, line, centered) { style.forLyric(line.text, centered) }
     val faded = modifier.graphicsLayer { alpha = ORIGINAL_ALPHA }
     if (synced) {
-        LyricInk(line, clock, own, faded, cue = cue, lit = highlight, lifts = false, maxLines = maxLines)
+        LyricInk(line, clock, own, faded, cue = cue, lit = highlight, lifts = false, maxLines = maxLines, onLaidOut = onLaidOut)
     } else {
         Text(line.text, style = own, color = Color.White, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = faded)
     }
@@ -487,6 +496,44 @@ private fun BreakRow(
 
 private const val STAND_DOWN_MS = 900f
 
+private val PlateSide = 8.dp
+private val PlateEdge = 2.dp
+private val PlateCorner = 8.dp
+
+private val FITS = listOf(1f, 0.92f, 0.84f, 0.76f)
+
+@Composable
+private fun rememberFitting(
+    text: String,
+    style: TextStyle,
+    rows: Int,
+    width: Int,
+): TextStyle {
+    val measurer = rememberTextMeasurer()
+    return remember(text, style, rows, width, measurer) {
+        if (width <= 0) return@remember style
+        val sizes = FITS.map { style.copy(fontSize = style.fontSize * it) }
+        val space = Constraints(maxWidth = width)
+        sizes.firstOrNull { !measurer.measure(text, it, maxLines = rows, constraints = space).didOverflowHeight } ?: sizes.last()
+    }
+}
+
+private class TextReach {
+    var main by mutableStateOf<TextLayoutResult?>(null)
+    var under by mutableStateOf<TextLayoutResult?>(null)
+
+    fun draw(
+        scope: DrawScope,
+        color: Color,
+    ) = with(scope) {
+        val rows = listOfNotNull(main, under).flatMap { l -> (0 until l.lineCount).map { l.getLineLeft(it) to l.getLineRight(it) } }
+        if (rows.isEmpty()) return@with
+        val left = rows.minOf { it.first }.coerceAtLeast(0f)
+        val right = (rows.maxOf { it.second } + PlateSide.toPx() * 2f).coerceAtMost(size.width)
+        drawRoundRect(color, Offset(left, 0f), Size((right - left).coerceAtLeast(0f), size.height), CornerRadius(PlateCorner.toPx()))
+    }
+}
+
 @Composable
 internal fun SoloLyric(
     lines: List<FlowLine>,
@@ -498,17 +545,18 @@ internal fun SoloLyric(
     modifier: Modifier = Modifier,
     maxLines: Int = 2,
     centered: Boolean = false,
-    plate: Modifier = Modifier,
-    plated: Boolean = false,
+    plate: Color? = null,
     restingAlpha: Float = 1f,
     breakMark: String? = null,
 ) {
     val timeline = remember(lines) { LyricTimeline(lines) }
     val clock = rememberFlowClock(trackKey, playhead, isPlaying)
     val index by remember(timeline, clock) { derivedStateOf { timeline.soloAt(clock.longValue) } }
+    var room by remember { mutableIntStateOf(0) }
+    val sides = if (plate != null) with(LocalDensity.current) { (PlateSide * 2).roundToPx() } else 0
     AnimatedContent(
         targetState = index,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().onSizeChanged { room = it.width },
         contentAlignment = if (centered) Alignment.Center else Alignment.BottomStart,
         transitionSpec = {
             val way = if (targetState >= initialState) 1 else -1
@@ -532,16 +580,30 @@ internal fun SoloLyric(
         val staying by remember(line, clock) {
             derivedStateOf { 1f - ramp((clock.longValue - doneMs).toFloat(), STAND_DOWN_MS, STAND_DOWN_MS * 1.6f) }
         }
-        val frame = Modifier.graphicsLayer { alpha = restingAlpha * staying }
-        Column(if (plated) frame.wrapContentWidth().width(IntrinsicSize.Max).then(plate) else frame.fillMaxWidth()) {
+        val reach = remember(line) { TextReach() }
+        val rows = if (line.original != null) 1 else maxLines
+        val own = remember(style, line, centered) { style.forLyric(line.text, centered).copy(lineBreak = LineBreak.Heading) }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .graphicsLayer { alpha = restingAlpha * staying }
+                .then(
+                    if (plate != null) {
+                        Modifier.drawBehind { reach.draw(this, plate) }.padding(horizontal = PlateSide, vertical = PlateEdge)
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
             LyricInk(
                 line = line,
                 clock = clock,
-                style = remember(style, line, centered) { style.forLyric(line.text, centered) },
+                style = rememberFitting(line.text, own, rows, room - sides),
                 lit = highlight,
                 waiting = Color.White.copy(alpha = 0.55f),
                 lifts = false,
-                maxLines = if (line.original != null) 1 else maxLines,
+                maxLines = rows,
+                onLaidOut = { reach.main = it },
                 modifier = Modifier.fillMaxWidth(),
             )
             line.original?.let {
@@ -554,6 +616,7 @@ internal fun SoloLyric(
                     highlight = highlight,
                     centered = centered,
                     maxLines = 1,
+                    onLaidOut = { reach.under = it },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -563,6 +626,8 @@ internal fun SoloLyric(
 
 private val SoloSlide = GamutMotion.springOf(response = 0.42f, threshold = IntOffset.VisibilityThreshold)
 private val SoloSize = GamutMotion.springOf(response = 0.36f, threshold = IntSize.VisibilityThreshold)
+
+internal val StripRow = 20.sp
 
 @Composable
 internal fun FlowLyricStrip(
@@ -580,7 +645,7 @@ internal fun FlowLyricStrip(
     val style =
         MaterialTheme.typography.titleMedium.copy(
             fontFamily = rememberLyricsFont(),
-            lineHeight = 20.sp,
+            lineHeight = StripRow,
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
             color = Color.White,
         )
@@ -600,11 +665,7 @@ internal fun FlowLyricStrip(
             highlight = highlight,
             maxLines = maxLines,
             centered = centered,
-            plated = onVideo,
-            plate =
-                Modifier
-                    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            plate = if (onVideo) Color.Black.copy(alpha = 0.45f) else null,
             restingAlpha = if (onVideo) 1f else 0.88f,
             breakMark = "\u266A",
         )

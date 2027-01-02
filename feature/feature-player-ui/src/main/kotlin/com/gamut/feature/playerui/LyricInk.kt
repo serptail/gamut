@@ -50,6 +50,7 @@ internal fun LyricInk(
     lifts: Boolean = true,
     room: Dp = 0.dp,
     maxLines: Int = Int.MAX_VALUE,
+    onLaidOut: (TextLayoutResult) -> Unit = {},
 ) {
     val sung = remember(line) { line.lit() }
     val measurer = rememberTextMeasurer()
@@ -62,7 +63,10 @@ internal fun LyricInk(
         color = waiting,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
-        onTextLayout = { page.layout = it },
+        onTextLayout = {
+            page.layout = it
+            onLaidOut(it)
+        },
         modifier =
             modifier.padding(room).drawWithContent {
                 val pieces = sheet.pieces(page.layout)
@@ -162,7 +166,7 @@ private class InkSheet(
                             reach = reach,
                         )
                 }
-                if (cutShort) return out
+                if (cutShort && to == seen) return out
                 from = maxOf(to, whole.getLineEnd(row), from + 1)
             }
         }
