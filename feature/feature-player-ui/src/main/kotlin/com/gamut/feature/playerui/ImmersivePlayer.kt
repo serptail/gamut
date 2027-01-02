@@ -1,19 +1,12 @@
 package com.gamut.feature.playerui
 
 import android.graphics.Bitmap
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -81,7 +74,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -771,10 +763,6 @@ private fun ImmersiveLyricLine(
     highlight: Color,
     modifier: Modifier = Modifier,
 ) {
-    val clock = rememberFlowClock(trackKey, playhead, isPlaying)
-    val index by remember(lines) { derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } } }
-    val current = lines.getOrNull(index)
-    val text = current?.text?.trim().orEmpty()
     val style =
         MaterialTheme.typography.titleMedium.copy(
             fontWeight = FontWeight.Bold,
@@ -782,80 +770,21 @@ private fun ImmersiveLyricLine(
             lineHeight = 22.sp,
             shadow = Shadow(color = Color.Black.copy(alpha = 0.35f), offset = Offset(0f, 1.5f), blurRadius = 6f),
         )
-    Box(modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.BottomStart) {
-        AnimatedVisibility(
-            visible = text.isNotEmpty(),
-            enter = fadeIn(tween(250)),
-            exit = fadeOut(tween(200)),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
-                contentAlignment = Alignment.BottomStart,
-            ) {
-                AnimatedContent(
-                    targetState = index to current,
-                    transitionSpec = {
-                        (slideInVertically(tween(250)) { it / 3 } + fadeIn(tween(250))) togetherWith
-                            (slideOutVertically(tween(250)) { -it / 3 } + fadeOut(tween(200)))
-                    },
-                    label = "immersiveLyricLine",
-                ) { (_, item) ->
-                    val itemText = item?.text?.trim().orEmpty()
-                    if (item != null && item.isWordSynced && itemText.isNotEmpty()) {
-                        val original = item.original
-                        Column(Modifier.fillMaxWidth()) {
-                            SweptFlowLine(
-                                line = item,
-                                clock = clock,
-                                style = flowVoiceStyle(style, item.text),
-                                dimAlpha = UNSUNG_ALPHA_STRIP,
-                                color = highlight,
-                                dimColor = Color.White,
-                                maxLines = if (original != null) 1 else 2,
-                                overflow = TextOverflow.Ellipsis,
-                                rise = false,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            original?.let {
-                                OriginalVoice(
-                                    line = it,
-                                    clock = clock,
-                                    style = style.copy(fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium),
-                                    sung = !it.isWordSynced,
-                                    synced = true,
-                                    highlight = highlight,
-                                    centered = false,
-                                    maxLines = 1,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
-                    } else {
-                        Column(Modifier.fillMaxWidth()) {
-                            Text(
-                                text = itemText,
-                                style = style,
-                                color = Color.White,
-                                maxLines = if (item?.original != null) 1 else 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            item?.original?.let {
-                                Text(
-                                    text = it.text,
-                                    style = style.copy(fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium),
-                                    color = Color.White.copy(alpha = 0.75f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        SoloLyric(
+            lines = lines,
+            trackKey = trackKey,
+            playhead = playhead,
+            isPlaying = isPlaying,
+            style = style,
+            highlight = highlight,
+        )
     }
 }
 

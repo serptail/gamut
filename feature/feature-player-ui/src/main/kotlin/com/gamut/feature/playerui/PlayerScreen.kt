@@ -764,7 +764,6 @@ fun PlayerScreen(
                             trackKey = stripKey,
                             playhead = playhead,
                             isPlaying = clock.live,
-                            durationMs = effectiveDurationMs,
                             onOpen = { lyricsPanelOpen = true },
                             highlight = lyricHighlight,
                         )
@@ -855,7 +854,6 @@ fun PlayerScreen(
                             trackKey = stripKey,
                             playhead = playhead,
                             isPlaying = clock.live,
-                            durationMs = effectiveDurationMs,
                             onOpen = { lyricsPanelOpen = true },
                             highlight = lyricHighlight,
                             modifier = Modifier.padding(top = 4.dp),
@@ -922,7 +920,6 @@ fun PlayerScreen(
                                             trackKey = stripKey,
                                             playhead = playhead,
                                             isPlaying = clock.live,
-                                            durationMs = effectiveDurationMs,
                                             onOpen = { lyricsPanelOpen = true },
                                             highlight = lyricHighlight,
                                         )
@@ -994,7 +991,6 @@ fun PlayerScreen(
                                         trackKey = stripKey,
                                         playhead = playhead,
                                         isPlaying = clock.live,
-                                        durationMs = effectiveDurationMs,
                                         onOpen = { lyricsPanelOpen = true },
                                         highlight = lyricHighlight,
                                         modifier = Modifier.padding(top = 8.dp),
@@ -1068,7 +1064,6 @@ fun PlayerScreen(
                                                     trackKey = stripKey,
                                                     playhead = playhead,
                                                     isPlaying = clock.live,
-                                                    durationMs = effectiveDurationMs,
                                                     onOpen = { lyricsPanelOpen = true },
                                                     highlight = lyricHighlight,
                                                 )
@@ -1119,7 +1114,6 @@ fun PlayerScreen(
                                                     trackKey = stripKey,
                                                     playhead = playhead,
                                                     isPlaying = clock.live,
-                                                    durationMs = effectiveDurationMs,
                                                     onOpen = { lyricsPanelOpen = true },
                                                     highlight = lyricHighlight,
                                                     modifier = Modifier.padding(top = 4.dp),
@@ -1206,7 +1200,6 @@ fun PlayerScreen(
                                         trackKey = stripKey,
                                         playhead = playhead,
                                         isPlaying = clock.live,
-                                        durationMs = effectiveDurationMs,
                                         onOpen = {},
                                         highlight = lyricHighlight,
                                     )
@@ -1233,7 +1226,6 @@ fun PlayerScreen(
                                 trackKey = stripKey,
                                 playhead = playhead,
                                 isPlaying = clock.live,
-                                durationMs = effectiveDurationMs,
                                 onOpen = { immersive = false },
                                 highlight = lyricHighlight,
                             )
@@ -1689,11 +1681,15 @@ private val SideButtonPadding = 4.dp
 
 private const val RESYNC_THRESHOLD_MS = 400L
 
+private const val OUTSIDE_SEEK_MS = 1_500L
+
 @Stable
 internal class PlayerClock {
     private var basePosition = 0L
     private var baseTimestamp = SystemClock.elapsedRealtime()
     private var speed = 1f
+
+    val rate: Float get() = speed
 
     var anchoredKey by mutableStateOf<String?>(null)
         private set
@@ -1772,7 +1768,7 @@ internal class PlayerClock {
             if (key != lastTrackKey) anchoredKey = null
             val now = SystemClock.elapsedRealtime()
             val estimate = if (wasLive) basePosition + ((now - baseTimestamp) * speed).toLong() else basePosition
-            if (nowLive && wasLive && key == lastTrackKey && abs(reported - estimate) > RESYNC_THRESHOLD_MS) seeks++
+            if (nowLive && wasLive && key == lastTrackKey && abs(reported - estimate) > OUTSIDE_SEEK_MS) seeks++
             reading(reported)
             if (!nowLive || key != lastTrackKey || nowLive != wasLive || abs(reported - estimate) > RESYNC_THRESHOLD_MS) {
                 anchoredKey = key

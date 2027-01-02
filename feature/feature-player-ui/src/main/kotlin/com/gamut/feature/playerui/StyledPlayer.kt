@@ -412,7 +412,6 @@ internal fun StyledPlayerLayer(
                                         trackKey = trackKey,
                                         playhead = playhead,
                                         isPlaying = live,
-                                        durationMs = durationMs,
                                         onClick = { onLyricsOpenChange(true) },
                                         maxLines = 2,
                                         highlight = highlight,
