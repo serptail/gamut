@@ -8,6 +8,7 @@ import com.gamut.core.player.MusicPlayer
 import com.gamut.feature.resolver.PrefetchCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -39,14 +41,44 @@ data class SearchUiState(
     val error: String? = null,
 )
 
+internal data class SuggestionsUi(
+    val typed: String = "",
+    val page: SuggestionPage = SuggestionPage(),
+    val correction: String? = null,
+    val settled: Boolean = true,
+)
+
+internal object SuggestedSong {
+    fun pick(
+        song: Suggestion.Song,
+        tracks: List<Track>,
+    ): Track? {
+        val wanted = TrackIdentity.key(song.title, song.artist)
+        tracks.firstOrNull { TrackIdentity.key(it.title, it.artist) == wanted }?.let { return it }
+        val title = TrackIdentity.fold(song.title)
+        val artists = TrackIdentity.artists(song.artist)
+
+        fun byThem(t: Track) = artists.isEmpty() || TrackIdentity.artists(t.artist).any { it in artists }
+        return tracks.firstOrNull { TrackIdentity.fold(it.title) == title && byThem(it) }
+            ?: tracks.firstOrNull { TrackIdentity.fold(it.title).startsWith(title) && byThem(it) }
+    }
+}
+
 internal data class SectionPages(
     val songs: PagedList<Track> = PagedList(),
     val artists: PagedList<ArtistEntry> = PagedList(),
     val albums: PagedList<AlbumEntry> = PagedList(),
     val playlists: PagedList<PlaylistEntry> = PagedList(),
+    val videos: PagedList<VideoEntry> = PagedList(),
 )
 
-private enum class PageKind { SONGS, ARTISTS, ALBUMS, PLAYLISTS }
+private enum class PageKind { SONGS, ARTISTS, ALBUMS, PLAYLISTS, VIDEOS }
+
+private data class Question(
+    val text: String,
+    val singleCovers: Boolean,
+    val attempt: Int,
+)
 
 private class OverviewUpdate(
     val overview: SearchOverview,
@@ -71,6 +103,10 @@ private const val FEED_TAIL_ORDER_BASE = 100
 
 private const val PREFETCH_LIMIT = 5
 private const val MIN_QUERY_LENGTH = 2
+
+private const val TYPING_PAUSE_MS = 450L
+
+private const val YOUR_ARTISTS = 14
 private const val DISCOVER_ERROR = "Discover is unavailable. Check your connection and try again."
 
 private const val SUGGESTION_PLAY_TIMEOUT_MS = 6_000L
@@ -95,6 +131,8 @@ class SearchViewModel
         private val prefetch: PrefetchCoordinator,
         private val discoverRepository: DiscoverRepository,
         private val suggestionEngine: SuggestionEngine,
+        private val localIndex: LocalIndex,
+        private val history: SearchHistoryStore,
         private val previewPlayer: PreviewPlayer,
         private val coverArt: CoverArtPreferences,
     ) : ViewModel() {
@@ -161,6 +199,10 @@ class SearchViewModel
             suggestionJob?.cancel()
             suggestionJob =
                 viewModelScope.launch {
+                    song.track?.let {
+                        onReady(it, listOf(it))
+                        return@launch
+                    }
                     val tracks =
                         try {
                             withTimeoutOrNull(SUGGESTION_PLAY_TIMEOUT_MS) {
@@ -171,12 +213,7 @@ class SearchViewModel
                         } catch (_: Exception) {
                             emptyList()
                         }
-                    val title = TrackIdentity.fold(song.title)
-                    val artist = TrackIdentity.fold(song.artist)
-                    val match =
-                        tracks.firstOrNull { TrackIdentity.fold(it.title) == title && TrackIdentity.fold(it.artist).contains(artist) }
-                            ?: tracks.firstOrNull { TrackIdentity.fold(it.title).contains(title) && TrackIdentity.fold(it.artist).contains(artist) }
-                            ?: tracks.firstOrNull()
+                    val match = SuggestedSong.pick(song, tracks) ?: song.videoId?.let { videoTrack(it, song.title, song.artist) }
                     if (match != null) onReady(match, listOf(match)) else onFailed()
                 }
         }
@@ -227,13 +264,74 @@ class SearchViewModel
         private val pageJobs = HashMap<PageKind, Job>()
         private var playlistJob: Job? = null
 
-        val suggestions: StateFlow<RemoteSuggestions> =
+        private val submitted = MutableStateFlow<String?>(null)
+
+        val sentQuery: StateFlow<String?> = submitted.asStateFlow()
+        private val attempts = MutableStateFlow(0)
+
+        val searchHistory: StateFlow<List<HistoryItem>> = history.items
+
+        private val remoteSuggestions =
             query
-                .debounce(110)
-                .distinctUntilChanged()
                 .flatMapLatest { value ->
-                    suggestionEngine.stream(value).catch { e -> if (e is CancellationException) throw e }
-                }.stateIn(viewModelScope, SharingStarted.Eagerly, RemoteSuggestions())
+                    suggestionEngine
+                        .stream(value)
+                        .map { value to it }
+                        .catch { e -> if (e is CancellationException) throw e else emit(value to RemoteSuggestions()) }
+                }
+
+        internal val suggestions: StateFlow<SuggestionsUi> =
+            combine(remoteSuggestions, history.items, submitted) { (typed, remote), log, sent ->
+                SuggestionsUi(
+                    typed = typed,
+                    page = SuggestionRanker.page(typed, log, remote, submitted = sent == typed),
+                    correction = SpellCheck.correction(typed, remote.completions),
+                    settled = remote.settled,
+                )
+            }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, SuggestionsUi())
+
+        private val _yourArtists = MutableStateFlow<List<Suggestion.Artist>>(emptyList())
+        val yourArtists: StateFlow<List<Suggestion.Artist>> = _yourArtists.asStateFlow()
+
+        fun refreshYourArtists() {
+            viewModelScope.launch { _yourArtists.value = localIndex.favouriteArtists(YOUR_ARTISTS) }
+        }
+
+        fun remember(suggestion: Suggestion) {
+            val typed = query.value.trim()
+
+            fun catalogId(id: Long) = if (id > 0) id.toString() else ""
+            val item =
+                when (suggestion) {
+                    is Suggestion.Text -> HistoryItem(HistoryKind.QUERY, suggestion.text.trim())
+                    is Suggestion.Artist ->
+                        HistoryItem(HistoryKind.ARTIST, suggestion.name, "", suggestion.imageUrl, catalogId(suggestion.artistId))
+
+                    is Suggestion.Song ->
+                        HistoryItem(HistoryKind.SONG, suggestion.title, suggestion.artist, suggestion.imageUrl, suggestion.videoId.orEmpty())
+
+                    is Suggestion.Album ->
+                        HistoryItem(HistoryKind.ALBUM, suggestion.title, suggestion.artist, suggestion.imageUrl, catalogId(suggestion.albumId))
+
+                    is Suggestion.Video -> HistoryItem(HistoryKind.VIDEO, suggestion.title, suggestion.artist, null, suggestion.videoId)
+                    is Suggestion.Tag -> return
+                }
+            history.add(item.copy(typed = typed))
+        }
+
+        fun forget(item: HistoryItem) = history.remove(item)
+
+        fun clearHistory() = history.clear()
+
+        fun submit(value: String) {
+            val text = value.trim()
+            if (text.isEmpty()) return
+            remember(Suggestion.Text(text, Suggestion.Origin.RECENT))
+            submitted.value = value
+            updateQuery(value)
+        }
+
+        fun retry() = attempts.update { it + 1 }
 
         val preview: StateFlow<PreviewPlayer.State> = previewPlayer.state
 
@@ -325,8 +423,14 @@ class SearchViewModel
         init {
             loadDiscover()
             viewModelScope.launch {
-                combine(query.debounce(250), coverArt.preferSingleCovers) { value, _ -> value }
-                    .flatMapLatest { value ->
+                combine(query, submitted) { value, sent -> value to (value == sent) }
+                    .debounce { (_, sent) -> if (sent) 0L else TYPING_PAUSE_MS }
+                    .let { settled ->
+                        combine(settled, coverArt.preferSingleCovers, attempts) { (value, _), single, attempt ->
+                            Question(value, single, attempt)
+                        }
+                    }.distinctUntilChanged()
+                    .flatMapLatest { (value) ->
                         if (value.trim().length < MIN_QUERY_LENGTH) {
                             flowOf(OverviewUpdate(SearchOverview(isFinal = true), songsFinal = true, failed = false))
                         } else {
@@ -356,7 +460,7 @@ class SearchViewModel
             val songs =
                 repository
                     .search(overviewRepository.pagedText(intent))
-                    .map { SongUpdate(it.tracks, it.isFinal, failed = false) }
+                    .map { SongUpdate(it.tracks, it.isFinal, failed = it.failed) }
                     .catch { emit(SongUpdate(emptyList(), isFinal = true, failed = true)) }
                     .onStart { emit(SongUpdate(emptyList(), isFinal = false, failed = false)) }
             val extras =
@@ -368,16 +472,19 @@ class SearchViewModel
                 val artists = OverviewRanker.rankArtists(intent, e.artists)
                 val albums = OverviewRanker.rankAlbums(intent, e.albums, artists)
                 val playlists = OverviewRanker.rankPlaylists(intent, e.playlists)
+                val videos = VideoRanker.rank(intent.searchText, e.videos.items)
                 val merged = OverviewRanker.diversify(OverviewRanker.withRelated(s.tracks, e.related))
                 OverviewUpdate(
                     overview =
                         SearchOverview(
                             intent = intent,
-                            top = OverviewRanker.pickTop(intent, merged, artists, albums, playlists),
+                            top = OverviewRanker.pickTop(intent, merged, artists, albums, playlists, videos),
                             songs = merged,
                             artists = artists,
                             albums = albums,
                             playlists = playlists,
+                            videos = videos,
+                            moreVideos = e.videos.next,
                             isFinal = s.isFinal && e.done,
                         ),
                     songsFinal = s.isFinal,
@@ -389,6 +496,7 @@ class SearchViewModel
         private fun resetPages() {
             pageJobs.values.forEach { it.cancel() }
             pageJobs.clear()
+            videoCursor = null
             _pages.value = SectionPages()
         }
 
@@ -443,8 +551,55 @@ class SearchViewModel
                         key = { it.id.toString() },
                     )
 
+                SearchScope.VIDEOS -> loadMoreVideos()
+
                 SearchScope.TOP -> Unit
             }
+        }
+
+        private var videoCursor: Any? = null
+
+        private fun loadMoreVideos() {
+            if (pageJobs[PageKind.VIDEOS]?.isActive == true) return
+            val asked = _overview.value.intent
+            if (asked.raw.isBlank()) return
+            pageJobs[PageKind.VIDEOS] =
+                viewModelScope.launch {
+                    val shown =
+                        withTimeoutOrNull(PAGE_WAIT_MS) { _overview.first { it.intent.raw == asked.raw && it.isFinal } } ?: _overview.value
+                    if (shown.intent.raw != asked.raw) return@launch
+                    var page = _pages.value.videos
+                    if (page.items.isEmpty()) {
+                        page = PagedList(shown.videos)
+                        videoCursor = shown.moreVideos
+                    }
+
+                    fun show(next: PagedList<VideoEntry>) {
+                        if (_overview.value.intent.raw == asked.raw) _pages.update { it.copy(videos = next) }
+                    }
+                    repeat(MAX_EMPTY_PAGES) {
+                        val cursor = videoCursor
+                        if (cursor == null) {
+                            show(page.copy(exhausted = true, loading = false))
+                            return@launch
+                        }
+                        show(page.copy(loading = true, failed = false))
+                        val more = overviewRepository.videosPage(asked, cursor)
+                        if (more == null) {
+                            show(page.copy(loading = false, failed = true))
+                            return@launch
+                        }
+                        videoCursor = more.next
+                        val known = page.items.mapTo(HashSet()) { it.videoId }
+                        val fresh = VideoRanker.rank(asked.searchText, more.items).filter { it.videoId !in known }
+                        page = page.copy(items = page.items + fresh, exhausted = more.next == null, loading = false, failed = false)
+                        if (fresh.isNotEmpty() || page.exhausted) {
+                            show(page)
+                            return@launch
+                        }
+                    }
+                    show(page.copy(exhausted = true, loading = false))
+                }
         }
 
         private fun <T> loadPage(
@@ -555,6 +710,7 @@ class SearchViewModel
 
         fun updateQuery(value: String) {
             val changed = query.value != value
+            if (submitted.value != value) submitted.value = null
             query.value = value
             val searching = value.trim().length >= MIN_QUERY_LENGTH
             _state.update {

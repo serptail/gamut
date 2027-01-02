@@ -267,8 +267,9 @@ class SearchLogicTest {
     ) = Suggestion.Artist(name, null, 1, fans, false)
 
     @Test
-    fun suggestionsAreHiddenBeforeTwoCharsAndAfterSubmit() {
-        assertTrue(SuggestionPolicy.budget("a", submitted = false).hidden)
+    fun suggestionsStartAtOneLetterAndStopAtSubmit() {
+        assertTrue(SuggestionPolicy.budget(" ", submitted = false).hidden)
+        assertFalse(SuggestionPolicy.budget("a", submitted = false).hidden)
         assertTrue(SuggestionPolicy.budget("drake", submitted = true).hidden)
         assertFalse(SuggestionPolicy.budget("dr", submitted = false).hidden)
     }
@@ -276,7 +277,7 @@ class SearchLogicTest {
     @Test
     fun longOrWordyQueriesStopGettingSuggestions() {
         assertTrue(SuggestionPolicy.budget("the weeknd blinding lights remix extended mix", false).hidden)
-        assertTrue(SuggestionPolicy.budget("a b c d e f", false).hidden)
+        assertTrue(SuggestionPolicy.budget("a b c d e f g h", false).hidden)
         assertFalse(SuggestionPolicy.budget("the weeknd", false).hidden)
     }
 
@@ -286,13 +287,6 @@ class SearchLogicTest {
         val mid = SuggestionPolicy.budget("drake", false).maxRows
         val long = SuggestionPolicy.budget("drake god's plan", false).maxRows
         assertTrue("$short $mid $long", short > mid && mid > long)
-    }
-
-    @Test
-    fun aDecisiveTopRowCollapsesThePanel() {
-        assertTrue(SuggestionPolicy.isDecisive(5, listOf(120.0, 60.0, 55.0)))
-        assertFalse(SuggestionPolicy.isDecisive(5, listOf(90.0, 85.0, 80.0)))
-        assertFalse("too little typed", SuggestionPolicy.isDecisive(2, listOf(120.0, 10.0)))
     }
 
     @Test
@@ -322,18 +316,6 @@ class SearchLogicTest {
         assertTrue(SuggestionRanker.rank("chill vibes", emptyList(), RemoteSuggestions()).none { it is Suggestion.Tag })
         val shown = SuggestionRanker.rank("ro", emptyList(), RemoteSuggestions())
         assertTrue(shown.filterIsInstance<Suggestion.Tag>().size <= 1)
-    }
-
-    @Test
-    fun aClearlyBestRowCollapsesThePanelInTheRanker() {
-        val remote =
-            RemoteSuggestions(
-                completions = (1..6).map { "weeknd extra $it" },
-                entities = listOf(artistSuggestion("The Weeknd", 45_000_000)),
-            )
-        val shown = SuggestionRanker.rank("the weeknd", emptyList(), remote)
-        assertTrue("${shown.size} rows", shown.size <= 3)
-        assertTrue(shown.first() is Suggestion.Artist)
     }
 
     @Test

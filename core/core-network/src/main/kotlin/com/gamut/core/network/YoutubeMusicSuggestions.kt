@@ -32,6 +32,14 @@ data class YtmSongSuggestion(
     val artist: String,
     val imageUrl: String?,
     val explicit: Boolean,
+    val videoId: String? = null,
+)
+
+data class YtmVideoSuggestion(
+    val videoId: String,
+    val title: String,
+    val artist: String,
+    val plays: String?,
 )
 
 data class YtmAlbumSuggestion(
@@ -40,17 +48,15 @@ data class YtmAlbumSuggestion(
     val imageUrl: String?,
 )
 
-/**
- * What YouTube Music's own search box returns for a half-typed query: text completions plus
- * the artist, song and album cards it shows beneath them. All of it comes from one request.
- */
 data class YtmSuggestions(
     val completions: List<String> = emptyList(),
     val artists: List<YtmArtistSuggestion> = emptyList(),
     val songs: List<YtmSongSuggestion> = emptyList(),
     val albums: List<YtmAlbumSuggestion> = emptyList(),
+    val videos: List<YtmVideoSuggestion> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = completions.isEmpty() && artists.isEmpty() && songs.isEmpty() && albums.isEmpty()
+    val isEmpty: Boolean
+        get() = completions.isEmpty() && artists.isEmpty() && songs.isEmpty() && albums.isEmpty() && videos.isEmpty()
 }
 
 /**
@@ -115,12 +121,14 @@ class YoutubeMusicSuggestions
             private const val ARTIST_PAGE = "MUSIC_PAGE_TYPE_ARTIST"
             private const val ALBUM_PAGE = "MUSIC_PAGE_TYPE_ALBUM"
             private const val AUDIO_TRACK = "MUSIC_VIDEO_TYPE_ATV"
+            private const val PODCAST = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
 
             internal fun parse(root: JsonElement): YtmSuggestions {
                 val completions = ArrayList<String>()
                 val artists = ArrayList<YtmArtistSuggestion>()
                 val songs = ArrayList<YtmSongSuggestion>()
                 val albums = ArrayList<YtmAlbumSuggestion>()
+                val videos = ArrayList<YtmVideoSuggestion>()
 
                 fun JsonElement?.obj() = this as? JsonObject
 
@@ -136,7 +144,7 @@ class YoutubeMusicSuggestions
                                 if (!query.isNullOrBlank()) completions += query
                             }
                             node["musicResponsiveListItemRenderer"].obj()?.let { r ->
-                                entity(r, artists, songs, albums)
+                                entity(r, artists, songs, albums, videos)
                             }
                             node.values.forEach(::walk)
                         }
@@ -152,6 +160,7 @@ class YoutubeMusicSuggestions
                     artists = artists.distinctBy { it.name.lowercase() }.take(MAX_PER_KIND),
                     songs = songs.distinctBy { (it.title + it.artist).lowercase() }.take(MAX_PER_KIND),
                     albums = albums.distinctBy { (it.title + it.artist).lowercase() }.take(MAX_PER_KIND),
+                    videos = videos.distinctBy { it.videoId }.take(MAX_PER_KIND),
                 )
             }
 
@@ -188,6 +197,7 @@ class YoutubeMusicSuggestions
                 artists: MutableList<YtmArtistSuggestion>,
                 songs: MutableList<YtmSongSuggestion>,
                 albums: MutableList<YtmAlbumSuggestion>,
+                videos: MutableList<YtmVideoSuggestion>,
             ) {
                 val title = column(r, 0) ?: return
                 val parts = (column(r, 1) ?: "").split('\u2022').map { it.trim() }.filter { it.isNotEmpty() }
@@ -209,10 +219,15 @@ class YoutubeMusicSuggestions
                             (((watch["watchEndpointMusicSupportedConfigs"] as? JsonObject)
                                 ?.get("watchEndpointMusicConfig") as? JsonObject)
                                 ?.get("musicVideoType") as? JsonPrimitive)?.contentOrNull
-                        if (videoType != null && videoType != AUDIO_TRACK) return
+                        if (videoType == PODCAST) return
+                        val videoId = (watch["videoId"] as? JsonPrimitive)?.contentOrNull?.takeIf(::isValidYoutubeVideoId)
                         // The subtitle reads "<kind> • <artist> • <plays>"; the kind word is localised, so it is skipped by position.
                         val artist = parts.getOrNull(1) ?: return
-                        songs += YtmSongSuggestion(title, artist, image, explicit = hasExplicitBadge(r))
+                        if (videoType == null || videoType == AUDIO_TRACK) {
+                            songs += YtmSongSuggestion(title, artist, image, explicit = hasExplicitBadge(r), videoId = videoId)
+                        } else if (videoId != null) {
+                            videos += YtmVideoSuggestion(videoId, title, artist, plays = parts.getOrNull(2))
+                        }
                     }
                 }
             }

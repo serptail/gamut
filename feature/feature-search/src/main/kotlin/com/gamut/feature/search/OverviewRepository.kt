@@ -5,6 +5,8 @@ import com.gamut.core.network.DeezerAlbumDto
 import com.gamut.core.network.DeezerArtistDto
 import com.gamut.core.network.DeezerChartsApi
 import com.gamut.core.network.DeezerPlaylistDto
+import com.gamut.core.network.YoutubeMusicSearchSource
+import com.gamut.core.network.YoutubeVideoPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -29,12 +31,14 @@ class OverviewRepository
     @Inject
     constructor(
         private val catalog: DeezerChartsApi,
+        private val youtube: YoutubeMusicSearchSource,
     ) {
         internal data class Extras(
             val artists: List<ArtistEntry> = emptyList(),
             val albums: List<AlbumEntry> = emptyList(),
             val playlists: List<PlaylistEntry> = emptyList(),
             val related: List<Track> = emptyList(),
+            val videos: YoutubeVideoPage = YoutubeVideoPage(emptyList()),
             val done: Boolean = false,
         )
 
@@ -78,6 +82,14 @@ class OverviewRepository
                 val playlistText = intent.fields[Field.PLAYLIST] ?: intent.text
                 val genre = intent.allGenres.firstOrNull()?.takeIf { intent.isTagOnly }
                 val jobs = ArrayList<Job>()
+
+                if (intent.scope != SearchScope.LYRICS && (!intent.isTagOnly || intent.wantsVideo)) {
+                    jobs +=
+                        launch {
+                            val page = videosPage(intent, null) ?: return@launch
+                            update { it.copy(videos = page) }
+                        }
+                }
 
                 if (intent.scope != SearchScope.LYRICS) {
                     if (artistText.isNotBlank()) {
@@ -137,7 +149,8 @@ class OverviewRepository
                 mutex.withLock {
                     current = current.copy(done = true)
                     send(current)
-                    val anything = current.artists.isNotEmpty() || current.albums.isNotEmpty() || current.playlists.isNotEmpty()
+                    val anything = current.artists.isNotEmpty() || current.albums.isNotEmpty() || current.playlists.isNotEmpty() ||
+                            current.videos.items.isNotEmpty()
                     if (anything) {
                         if (cache.size >= MAX_CACHE) cache.clear()
                         cache[key] = Cached(current, System.currentTimeMillis())
@@ -196,6 +209,12 @@ class OverviewRepository
             return PageResult(rows.mapNotNull { it.toHit() }, rows.size)
         }
 
+        internal suspend fun videosPage(
+            intent: QueryIntent,
+            page: Any?,
+        ): YoutubeVideoPage? =
+            attempt(VIDEO_TIMEOUT_MS) { youtube.musicVideos(pagedText(intent), page) }
+
         internal suspend fun songsPage(
             intent: QueryIntent,
             index: Int,
@@ -216,9 +235,12 @@ class OverviewRepository
             return PageResult(response.data.map { it.toDomain() }, response.data.size)
         }
 
-        private suspend inline fun <T> attempt(crossinline block: suspend () -> T): T? =
+        private suspend inline fun <T> attempt(
+            timeoutMs: Long = TIMEOUT_MS,
+            crossinline block: suspend () -> T,
+        ): T? =
             try {
-                withTimeoutOrNull(TIMEOUT_MS) { block() }
+                withTimeoutOrNull(timeoutMs) { block() }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -230,6 +252,7 @@ class OverviewRepository
             const val RELATED_LIMIT = 40
             const val PAGE_LIMIT = SEARCH_PAGE_SIZE
             const val TIMEOUT_MS = 4_000L
+            const val VIDEO_TIMEOUT_MS = 6_000L
             const val TTL_MS = 10 * 60 * 1_000L
             const val MAX_CACHE = 40
         }

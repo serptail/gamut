@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,7 +46,7 @@ import com.gamut.core.designsystem.thumbnailBorder
 import com.gamut.core.model.Track
 
 internal val ResultScopes =
-    listOf(SearchScope.TOP, SearchScope.SONGS, SearchScope.ARTISTS, SearchScope.ALBUMS, SearchScope.PLAYLISTS)
+    listOf(SearchScope.TOP, SearchScope.SONGS, SearchScope.VIDEOS, SearchScope.ARTISTS, SearchScope.ALBUMS, SearchScope.PLAYLISTS)
 
 internal fun tabsFor(intent: QueryIntent): List<SearchScope> =
     when (intent.scope) {
@@ -56,6 +57,7 @@ internal fun tabsFor(intent: QueryIntent): List<SearchScope> =
 
 private const val TOP_SONG_PREVIEW = 5
 private const val CAROUSEL_PREVIEW = 10
+private val ShelfVideoWidth = 264.dp
 
 @Composable
 internal fun SearchScopeRow(
@@ -73,7 +75,7 @@ internal fun SearchScopeRow(
 }
 
 private val TagOperators =
-    listOf("Artist" to "artist:", "Title" to "title:", "Album" to "album:", "Lyrics" to "lyrics:", "Playlist" to "playlist:")
+    listOf("Artist" to "artist:", "Song" to "title:", "Video" to "video:", "Album" to "album:", "Lyrics" to "lyrics:", "Playlist" to "playlist:")
 
 @Composable
 internal fun SearchTagRow(
@@ -246,7 +248,20 @@ private fun TopResultCard(
     onSong: (Track) -> Unit,
     onAlbum: (AlbumEntry) -> Unit,
     onPlaylist: (PlaylistEntry) -> Unit,
+    onVideo: (VideoEntry) -> Unit,
+    onVideoMore: (VideoEntry) -> Unit,
+    nowPlayingIsrc: String?,
 ) {
+    if (top is TopResult.OfVideo) {
+        VideoFeedCard(
+            face = top.hit.face(),
+            playing = nowPlayingIsrc == top.hit.track.isrc,
+            onClick = { onVideo(top.hit) },
+            onMore = { onVideoMore(top.hit) },
+            modifier = Modifier.padding(horizontal = DiscoverInset).padding(top = 4.dp, bottom = 8.dp),
+        )
+        return
+    }
     val face =
         when (top) {
             is TopResult.OfArtist ->
@@ -258,6 +273,8 @@ private fun TopResultCard(
             is TopResult.OfAlbum -> TopFace(top.hit.title, albumSubtitle(top.hit), top.hit.imageUrl, false, false) { onAlbum(top.hit) }
 
             is TopResult.OfPlaylist -> TopFace(top.hit.title, playlistSubtitle(top.hit), top.hit.imageUrl, false, false) { onPlaylist(top.hit) }
+
+            is TopResult.OfVideo -> return
         }
     InteractiveSurface(
         shape = CardShapeLarge,
@@ -300,20 +317,41 @@ internal fun LazyListScope.overviewItems(
     onAlbum: (AlbumEntry) -> Unit,
     onPlaylist: (PlaylistEntry) -> Unit,
     onSong: (Track) -> Unit,
+    onVideo: (VideoEntry, List<VideoEntry>) -> Unit,
+    onVideoMore: (VideoEntry) -> Unit,
+    nowPlayingIsrc: String?,
     onLoadMore: (SearchScope) -> Unit,
 ) {
     val artists = pages.artists.items.ifEmpty { overview.artists }
     val albums = pages.albums.items.ifEmpty { overview.albums }
     val playlists = pages.playlists.items.ifEmpty { overview.playlists }
+    val videos = pages.videos.items.ifEmpty { overview.videos }
 
     when (scope) {
         SearchScope.TOP -> {
             overview.top?.let { top ->
-                item(key = "top-result") { TopResultCard(top, onArtist, onSong, onAlbum, onPlaylist) }
+                item(key = "top-result") {
+                    TopResultCard(top, onArtist, onSong, onAlbum, onPlaylist, { onVideo(it, videos) }, onVideoMore, nowPlayingIsrc)
+                }
             }
             if (songs.isNotEmpty()) {
                 item(key = "top-songs-header") { SectionHeader("Songs", if (songs.size > TOP_SONG_PREVIEW) ({ onScope(SearchScope.SONGS) }) else null) }
                 itemsIndexed(songs.take(TOP_SONG_PREVIEW), key = { i, t -> "top-song-${t.isrc}#$i" }) { _, track -> resultCell(track) }
+            }
+            if (videos.isNotEmpty()) {
+                item(key = "top-videos") {
+                    Column {
+                        SectionHeader("Videos", { onScope(SearchScope.VIDEOS) })
+                        val shelf = videos.take(CAROUSEL_PREVIEW)
+                        VideoShelf(
+                            faces = shelf.map { it.face() },
+                            cardWidth = ShelfVideoWidth,
+                            nowPlayingIsrc = nowPlayingIsrc,
+                            onOpen = { onVideo(shelf[it], videos) },
+                            onMore = { onVideoMore(shelf[it]) },
+                        )
+                    }
+                }
             }
             if (artists.isNotEmpty()) {
                 item(key = "top-artists") {
@@ -376,22 +414,63 @@ internal fun LazyListScope.overviewItems(
             } else {
                 itemsIndexed(songs, key = { i, t -> "song-${t.isrc}#$i" }) { _, track -> resultCell(track) }
             }
-            if (songs.isNotEmpty()) loadMoreFooter(scope, pages.songs, onLoadMore)
+            if (songs.isEmpty()) emptyScope("songs", overview) else loadMoreFooter(scope, pages.songs, onLoadMore)
+        }
+
+        SearchScope.VIDEOS -> {
+            items(videos.chunked(if (wide) 2 else 1), key = { "video-${it.first().videoId}" }) { row ->
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = DiscoverInset).padding(top = 6.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    row.forEach { v ->
+                        VideoFeedCard(
+                            face = v.face(),
+                            playing = nowPlayingIsrc == v.track.isrc,
+                            onClick = { onVideo(v, videos) },
+                            onMore = { onVideoMore(v) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (wide && row.size == 1) Box(Modifier.weight(1f)) {}
+                }
+            }
+            if (videos.isEmpty()) emptyScope("videos", overview) else loadMoreFooter(scope, pages.videos, onLoadMore)
         }
 
         SearchScope.ARTISTS -> {
             items(artists, key = { "artist-${it.id}" }) { a -> EntryRow(a.name, artistSubtitle(a), a.imageUrl, true, isVerifiedArtist(a.fans)) { onArtist(a) } }
-            if (artists.isNotEmpty()) loadMoreFooter(scope, pages.artists, onLoadMore)
+            if (artists.isEmpty()) emptyScope("artists", overview) else loadMoreFooter(scope, pages.artists, onLoadMore)
         }
 
         SearchScope.ALBUMS -> {
             items(albums, key = { "album-${it.id}" }) { a -> EntryRow(a.title, albumSubtitle(a), a.imageUrl, false, false) { onAlbum(a) } }
-            if (albums.isNotEmpty()) loadMoreFooter(scope, pages.albums, onLoadMore)
+            if (albums.isEmpty()) emptyScope("albums", overview) else loadMoreFooter(scope, pages.albums, onLoadMore)
         }
 
         SearchScope.PLAYLISTS, SearchScope.VIBES -> {
             items(playlists, key = { "playlist-${it.id}" }) { p -> EntryRow(p.title, playlistSubtitle(p), p.imageUrl, false, false) { onPlaylist(p) } }
-            if (playlists.isNotEmpty()) loadMoreFooter(scope, pages.playlists, onLoadMore)
+            if (playlists.isEmpty()) emptyScope("playlists", overview) else loadMoreFooter(scope, pages.playlists, onLoadMore)
+        }
+    }
+}
+
+private fun LazyListScope.emptyScope(
+    what: String,
+    overview: SearchOverview,
+) {
+    item(key = "none-$what") {
+        Box(Modifier.fillMaxWidth().padding(vertical = 56.dp, horizontal = 32.dp), contentAlignment = Alignment.Center) {
+            if (overview.isFinal) {
+                Text(
+                    "No $what for \u201C${overview.intent.raw}\u201D",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center,
+                )
+            } else {
+                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = ink(0.5f))
+            }
         }
     }
 }

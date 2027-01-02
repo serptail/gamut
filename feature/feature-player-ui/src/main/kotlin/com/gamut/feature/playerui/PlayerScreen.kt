@@ -119,6 +119,7 @@ import com.gamut.core.player.ModController
 import com.gamut.core.player.ModPreset
 import com.gamut.core.player.MusicPlayer
 import com.gamut.core.player.SoundCheck
+import com.gamut.core.player.VideoIntent
 import com.gamut.core.player.VideoStreamProvider
 import com.gamut.feature.playerui.components.ArtworkWithRing
 import com.gamut.feature.playerui.components.BouncingText
@@ -267,7 +268,9 @@ fun PlayerScreen(
     val prefs = remember { context.getSharedPreferences(PrefsName, Context.MODE_PRIVATE) }
     var lyricsOn by remember { mutableStateOf(prefs.getBoolean(PrefLyricsOn, true)) }
     var lyricsPanelOpen by remember { mutableStateOf(false) }
-    var videoOn by remember { mutableStateOf(prefs.getBoolean(PrefVideoOn, false)) }
+    var videoChosen by remember { mutableStateOf(prefs.getBoolean(PrefVideoOn, false)) }
+    val watching by VideoIntent.isrcs.collectAsStateWithLifecycle()
+    val videoOn = videoChosen || track?.isrc?.let { it in watching } == true
     val doubleTapSeek = remember { DoubleTapSeek() }
     var showGestureTutorial by remember { mutableStateOf(false) }
     var tutorialVolume by remember { mutableStateOf<Float?>(null) }
@@ -275,8 +278,9 @@ fun PlayerScreen(
     val gesturesOn = LocalAppearance.current.playerGestures
 
     val toggleVideo: () -> Unit = {
-        videoOn = !videoOn
-        prefs.edit().putBoolean(PrefVideoOn, videoOn).apply()
+        videoChosen = !videoOn
+        if (!videoChosen) VideoIntent.clear()
+        prefs.edit().putBoolean(PrefVideoOn, videoChosen).apply()
     }
 
     val leave: () -> Unit = { if (active) onBack() }

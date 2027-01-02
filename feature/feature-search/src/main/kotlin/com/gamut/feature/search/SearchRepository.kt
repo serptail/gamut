@@ -18,9 +18,9 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -31,6 +31,7 @@ data class SearchResult(
     val tracks: List<Track>,
     val isFinal: Boolean,
     val artist: ArtistSignal? = null,
+    val failed: Boolean = false,
 )
 
 interface SearchRepository {
@@ -85,8 +86,24 @@ class SearchRepositoryImpl
                         }.orEmpty()
                     }
 
-                val itunes = itunesDeferred.await()
-                val deezer = deezerDeferred.await()
+                withTimeoutOrNull(FIRST_LOOK_MS) { joinAll(itunesDeferred, deezerDeferred) }
+                if (!itunesDeferred.isCompleted || !deezerDeferred.isCompleted) {
+                    val early =
+                        assemble(
+                            trimmed,
+                            if (itunesDeferred.isCompleted) itunesDeferred.await().orEmpty() else emptyList(),
+                            if (deezerDeferred.isCompleted) deezerDeferred.await().orEmpty() else emptyList(),
+                            emptyList(),
+                            boostArtist = false,
+                            youtube = emptyList(),
+                            preferSingle = preferSingle,
+                        )
+                    if (early.isNotEmpty()) send(SearchResult(early, isFinal = false))
+                }
+                val itunesFound = itunesDeferred.await()
+                val deezerFound = deezerDeferred.await()
+                val itunes = itunesFound.orEmpty()
+                val deezer = deezerFound.orEmpty()
                 val first = assemble(trimmed, itunes, deezer, emptyList(), boostArtist = false, youtube = emptyList(), preferSingle = preferSingle)
                 send(SearchResult(first, isFinal = false))
 
@@ -101,22 +118,21 @@ class SearchRepositoryImpl
                 val youtube = youtubeDeferred.await()
                 val finalTracks = assemble(trimmed, itunes, deezer, artistTracks, boost, youtube, preferSingle)
                 if (finalTracks.isNotEmpty()) {
+                    if (resultCache.size >= MAX_CACHED) resultCache.clear()
                     resultCache[cacheKey] = CachedResult(finalTracks, signal, System.currentTimeMillis())
                 }
-                send(SearchResult(finalTracks, isFinal = true, artist = signal))
+                val unreachable = finalTracks.isEmpty() && itunesFound == null && deezerFound == null
+                send(SearchResult(finalTracks, isFinal = true, artist = signal, failed = unreachable))
             }
 
-        private suspend fun searchItunes(rawQuery: String): List<Track> {
+        private suspend fun searchItunes(rawQuery: String): List<Track>? {
+            if (!takeItunesTurn()) return null
             val response =
-                withItunesRateLimit {
-                    withTimeoutOrNull(ITUNES_TIMEOUT_MS) {
-                        runCatching { itunesApi.search(term = rawQuery, limit = ITUNES_LIMIT) }.getOrNull()
-                    }
-                } ?: return emptyList()
+                withTimeoutOrNull(ITUNES_TIMEOUT_MS) {
+                    runCatching { itunesApi.search(term = rawQuery, limit = ITUNES_LIMIT) }.getOrNull()
+                } ?: return null
 
-            if (!response.isSuccessful) {
-                return emptyList()
-            }
+            if (!response.isSuccessful) return null
 
             return response
                 .body()
@@ -129,27 +145,17 @@ class SearchRepositoryImpl
                 .toList()
         }
 
-        private suspend fun <T> withItunesRateLimit(block: suspend () -> T): T {
+        private suspend fun takeItunesTurn(): Boolean =
             itunesRateGate.withLock {
-                while (true) {
-                    val now = System.currentTimeMillis()
-                    while (itunesRequestTimes.firstOrNull()?.let { now - it >= ITUNES_WINDOW_MS } == true) {
-                        itunesRequestTimes.removeFirst()
-                    }
-                    if (itunesRequestTimes.size < ITUNES_MAX_REQUESTS) {
-                        itunesRequestTimes.addLast(now)
-                        break
-                    }
-                    delay(ITUNES_WINDOW_MS - (now - itunesRequestTimes.first()))
-                }
+                val now = System.currentTimeMillis()
+                while (itunesRequestTimes.firstOrNull()?.let { now - it >= ITUNES_WINDOW_MS } == true) itunesRequestTimes.removeFirst()
+                (itunesRequestTimes.size < ITUNES_MAX_REQUESTS).also { if (it) itunesRequestTimes.addLast(now) }
             }
-            return block()
-        }
 
-        private suspend fun searchDeezerTracks(query: String): List<DeezerTrackDto> =
+        private suspend fun searchDeezerTracks(query: String): List<DeezerTrackDto>? =
             withTimeoutOrNull(DEEZER_TIMEOUT_MS) {
-                runCatching { deezerApi.searchTracks(query, limit = DEEZER_LIMIT).data }.getOrDefault(emptyList())
-            }.orEmpty()
+                runCatching { deezerApi.searchTracks(query, limit = DEEZER_LIMIT).data }.getOrNull()
+            }
 
         private suspend fun lookupArtist(query: String): DeezerArtistDto? =
             withTimeoutOrNull(DEEZER_TIMEOUT_MS) {
@@ -288,7 +294,9 @@ class SearchRepositoryImpl
         }
 
         private companion object {
-            const val ITUNES_TIMEOUT_MS = 8_000L
+            const val FIRST_LOOK_MS = 900L
+            const val MAX_CACHED = 60
+            const val ITUNES_TIMEOUT_MS = 6_000L
             const val ITUNES_LIMIT = 50
             const val DEEZER_LIMIT = 40
             const val YOUTUBE_BUDGET_MS = 5_000L

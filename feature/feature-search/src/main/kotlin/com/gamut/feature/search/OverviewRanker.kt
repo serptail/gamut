@@ -37,6 +37,8 @@ internal sealed interface TopResult {
     data class OfAlbum(val hit: AlbumEntry, override val confidence: Double) : TopResult
 
     data class OfPlaylist(val hit: PlaylistEntry, override val confidence: Double) : TopResult
+
+    data class OfVideo(val hit: VideoEntry, override val confidence: Double) : TopResult
 }
 
 internal data class SearchOverview(
@@ -46,9 +48,12 @@ internal data class SearchOverview(
     val artists: List<ArtistEntry> = emptyList(),
     val albums: List<AlbumEntry> = emptyList(),
     val playlists: List<PlaylistEntry> = emptyList(),
+    val videos: List<VideoEntry> = emptyList(),
+    val moreVideos: Any? = null,
     val isFinal: Boolean = false,
 ) {
-    val isEmpty: Boolean get() = songs.isEmpty() && artists.isEmpty() && albums.isEmpty() && playlists.isEmpty()
+    val isEmpty: Boolean
+        get() = songs.isEmpty() && artists.isEmpty() && albums.isEmpty() && playlists.isEmpty() && videos.isEmpty()
 }
 
 internal data class PagedList<T>(
@@ -178,7 +183,9 @@ internal object OverviewRanker {
         artists: List<ArtistEntry>,
         albums: List<AlbumEntry>,
         playlists: List<PlaylistEntry>,
+        videos: List<VideoEntry> = emptyList(),
     ): TopResult? {
+        if (intent.wantsVideo) videos.firstOrNull()?.let { return TopResult.OfVideo(it, 1.0) }
         val q = intent.text.ifBlank { intent.searchText }
         if (q.isBlank()) {
             val p = playlists.firstOrNull() ?: return null

@@ -5,6 +5,7 @@ import com.gamut.core.common.TrackIdentity
 internal enum class SearchScope(val label: String) {
     TOP("Top"),
     SONGS("Songs"),
+    VIDEOS("Videos"),
     ARTISTS("Artists"),
     ALBUMS("Albums"),
     PLAYLISTS("Playlists"),
@@ -12,7 +13,7 @@ internal enum class SearchScope(val label: String) {
     VIBES("Vibes"),
 }
 
-internal enum class Field { ARTIST, TITLE, ALBUM, LYRICS, PLAYLIST }
+internal enum class Field { ARTIST, TITLE, ALBUM, LYRICS, PLAYLIST, VIDEO }
 
 internal data class Vibe(
     val id: String,
@@ -88,6 +89,7 @@ internal data class QueryIntent(
     val genres: List<Genre>,
     val softVibes: List<Vibe>,
     val softGenres: List<Genre>,
+    val wantsVideo: Boolean = false,
 ) {
     val isTagOnly: Boolean get() = text.isBlank() && fields.isEmpty() && (vibes.isNotEmpty() || genres.isNotEmpty())
 
@@ -109,6 +111,7 @@ internal object QueryParser {
             "album" to Field.ALBUM,
             "lyrics" to Field.LYRICS, "lyric" to Field.LYRICS, "words" to Field.LYRICS,
             "playlist" to Field.PLAYLIST, "list" to Field.PLAYLIST,
+            "video" to Field.VIDEO, "videos" to Field.VIDEO, "watch" to Field.VIDEO,
         )
 
     private val LEADING_OPERATOR = Regex("^\\s*[A-Za-z]+:")
@@ -127,6 +130,16 @@ internal object QueryParser {
 
     private val VIBE_OPERATORS = setOf("vibe", "mood", "feel")
     private val GENRE_OPERATORS = setOf("genre", "type", "style")
+
+    private val VIDEO_ENDINGS =
+        listOf("official music video", "official video", "music videos", "music video", "video clip", "videoclip", "videos", "video", "mv")
+            .map { it.split(' ') }
+
+    private fun withoutVideoEnding(words: List<String>): List<String>? {
+        val folded = words.map { TrackIdentity.fold(it) }
+        val ending = VIDEO_ENDINGS.firstOrNull { folded.size > it.size && folded.takeLast(it.size) == it } ?: return null
+        return words.dropLast(ending.size)
+    }
 
     private data class Piece(val text: String, val quoted: Boolean)
 
@@ -207,13 +220,16 @@ internal object QueryParser {
             free += p
         }
 
-        val words = free.flatMap { it.split(' ') }.filter { it.isNotBlank() }
+        val spoken = free.flatMap { it.split(' ') }.filter { it.isNotBlank() }
+        val named = if (fields.isEmpty()) withoutVideoEnding(spoken) else null
+        val wantsVideo = named != null || Field.VIDEO in fields
+        val words = named ?: spoken
         val meaningful = words.filter { TrackIdentity.fold(it) !in Vocabulary.filler }
         val naturalVibes = meaningful.mapNotNull { Vocabulary.vibe(it) }
         val naturalGenres = meaningful.mapNotNull { Vocabulary.genre(it) }
         val onlyTags = meaningful.isNotEmpty() && meaningful.all { Vocabulary.vibe(it) != null || Vocabulary.genre(it) != null }
 
-        var text = free.joinToString(" ").trim()
+        var text = (named ?: free).joinToString(" ").trim()
         var softVibes = emptyList<Vibe>()
         var softGenres = emptyList<Genre>()
         if (onlyTags && fields.isEmpty()) {
@@ -229,6 +245,7 @@ internal object QueryParser {
             when {
                 fields.containsKey(Field.LYRICS) -> SearchScope.LYRICS
                 fields.containsKey(Field.PLAYLIST) -> SearchScope.PLAYLISTS
+                wantsVideo -> SearchScope.VIDEOS
                 fields.containsKey(Field.ALBUM) && fields.size == 1 && text.isBlank() -> SearchScope.ALBUMS
                 fields.containsKey(Field.TITLE) && fields.size == 1 && text.isBlank() -> SearchScope.SONGS
                 fields.containsKey(Field.ARTIST) && fields.size == 1 && text.isBlank() -> SearchScope.ARTISTS
@@ -245,6 +262,7 @@ internal object QueryParser {
             genres = genres.toList(),
             softVibes = softVibes,
             softGenres = softGenres,
+            wantsVideo = wantsVideo,
         )
     }
 }

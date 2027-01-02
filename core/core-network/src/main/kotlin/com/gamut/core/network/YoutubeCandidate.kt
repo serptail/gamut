@@ -28,6 +28,11 @@ data class YoutubeAlbumHit(
     val thumbnailUrl: String?,
 )
 
+data class YoutubeVideoPage(
+    val items: List<YoutubeCandidate>,
+    val next: Any? = null,
+)
+
 fun isValidYoutubeVideoId(value: String): Boolean = YoutubeVideoId.matches(value)
 
 interface YoutubeMusicSearchSource {
@@ -37,6 +42,11 @@ interface YoutubeMusicSearchSource {
 
     /** Ordinary YouTube uploads (official videos, lyric videos, fan uploads) that the Songs category does not list. */
     suspend fun searchVideoUploads(query: String): List<YoutubeCandidate> = emptyList()
+
+    suspend fun musicVideos(
+        query: String,
+        page: Any? = null,
+    ): YoutubeVideoPage? = YoutubeVideoPage(emptyList())
 
     suspend fun suggestions(query: String): List<String> = emptyList()
 

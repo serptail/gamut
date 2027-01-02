@@ -5,6 +5,7 @@ import com.gamut.core.network.YoutubeAlbumHit
 import com.gamut.core.network.YoutubeArtistHit
 import com.gamut.core.network.YoutubeCandidate
 import com.gamut.core.network.YoutubeMusicSearchSource
+import com.gamut.core.network.YoutubeVideoPage
 import com.gamut.core.network.isValidYoutubeVideoId
 import com.gamut.core.player.CommentCursor
 import com.gamut.core.player.CommentPage
@@ -13,6 +14,7 @@ import com.gamut.core.player.StreamQuality
 import kotlinx.coroutines.CancellationException
 import okhttp3.Headers
 import okhttp3.OkHttpClient
+import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.Page
@@ -35,6 +37,7 @@ import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.stream.VideoStream as NewPipeVideoStream
 import javax.inject.Inject
 import javax.inject.Named
@@ -169,6 +172,55 @@ class NewPipeYoutubeSource
                     emptyList()
                 }
             }
+
+        override suspend fun musicVideos(
+            query: String,
+            page: Any?,
+        ): YoutubeVideoPage? =
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    ensureInitialized()
+                    val from = page as? VideoSearchPage
+                    if (from != null) {
+                        val service = NewPipe.getService("YouTube")
+                        val handler = service.getSearchQHFactory().fromQuery(query, listOf(from.filter), "")
+                        val more = SearchInfo.getMoreItems(service, handler, from.page)
+                        return@withContext more.items.toVideoPage(more.nextPage, from.filter)
+                    }
+                    val first = firstVideoPage(query, YoutubeSearchQueryHandlerFactory.MUSIC_VIDEOS)
+                    if (first.items.isNotEmpty()) first else firstVideoPage(query, YoutubeSearchQueryHandlerFactory.VIDEOS)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    com.gamut.core.network.NetworkDiagnostics.record("newpipe-videos", "music.youtube.com", e)
+                    null
+                }
+            }
+
+        private class VideoSearchPage(
+            val filter: String,
+            val page: Page,
+        )
+
+        private fun firstVideoPage(
+            query: String,
+            filter: String,
+        ): YoutubeVideoPage {
+            val service = NewPipe.getService("YouTube")
+            val info = SearchInfo.getInfo(service, service.getSearchQHFactory().fromQuery(query, listOf(filter), ""))
+            return info.relatedItems.toVideoPage(info.nextPage, filter)
+        }
+
+        private fun List<InfoItem>.toVideoPage(
+            next: Page?,
+            filter: String,
+        ) = YoutubeVideoPage(
+            items =
+                filterIsInstance<StreamInfoItem>()
+                    .filter { it.streamType == StreamType.VIDEO_STREAM && !it.isShortFormContent }
+                    .mapNotNull { it.toCandidate()?.copy(category = "videos", isMusicCatalog = false) },
+            next = next?.takeIf { Page.isValid(it) }?.let { VideoSearchPage(filter, it) },
+        )
 
         suspend fun searchVideos(query: String): List<YoutubeCandidate> =
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -508,6 +560,11 @@ class HybridYoutubeMusicSearchSource
 
         override suspend fun searchVideoUploads(query: String): List<YoutubeCandidate> =
             newPipe.searchMusicVideos(query).ifEmpty { newPipe.searchVideos(query) }
+
+        override suspend fun musicVideos(
+            query: String,
+            page: Any?,
+        ): YoutubeVideoPage? = newPipe.musicVideos(query, page)
 
         override suspend fun suggestions(query: String): List<String> = newPipe.suggestions(query)
 

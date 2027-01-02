@@ -33,7 +33,7 @@ class YoutubeMusicSuggestionsTest {
               "navigationEndpoint": { "watchEndpoint": { "videoId": "abc" } } } },
             { "musicResponsiveListItemRenderer": {
               "flexColumns": [ ${col("Clip")}, ${col("Video • Someone • 2M views")} ],
-              "navigationEndpoint": { "watchEndpoint": { "videoId": "vid",
+              "navigationEndpoint": { "watchEndpoint": { "videoId": "dQw4w9WgXcQ",
                 "watchEndpointMusicSupportedConfigs": { "watchEndpointMusicConfig": {
                   "musicVideoType": "MUSIC_VIDEO_TYPE_OMV" } } } } } },
             { "musicResponsiveListItemRenderer": {
@@ -52,7 +52,7 @@ class YoutubeMusicSuggestionsTest {
     }
 
     @Test
-    fun parsesArtistSongAndAlbumCardsAndSkipsVideos() {
+    fun parsesArtistSongAlbumAndVideoCards() {
         val r = YoutubeMusicSuggestions.parse(Json.parseToJsonElement(sample))
         assertEquals("الوليد الهلالي", r.artists.single().name)
         assertEquals("https://x/b", r.artists.single().imageUrl)
@@ -60,5 +60,9 @@ class YoutubeMusicSuggestionsTest {
         assertEquals("Al Walid Hallani", r.songs.single().artist)
         assertEquals("Al Walid Hallani", r.albums.single().artist)
         assertTrue(r.songs.none { it.title == "Clip" })
+        val video = r.videos.single()
+        assertEquals("dQw4w9WgXcQ", video.videoId)
+        assertEquals("Someone", video.artist)
+        assertEquals("2M views", video.plays)
     }
 }
