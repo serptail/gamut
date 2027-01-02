@@ -254,8 +254,9 @@ internal fun DoubleTapSeekOverlay(
 ) {
     val visible = remember { Animatable(0f) }
     val wave = remember { Animatable(0f) }
+    val seenTick = remember(seek) { seek.tick }
     LaunchedEffect(seek.tick) {
-        if (seek.tick == 0) return@LaunchedEffect
+        if (seek.tick == seenTick) return@LaunchedEffect
         launch {
             wave.snapTo(0f)
             wave.animateTo(1f, tween(420, easing = LinearOutSlowInEasing))
