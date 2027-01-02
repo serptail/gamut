@@ -120,6 +120,7 @@ import com.gamut.core.designsystem.GamutBottomBarTabsHeight
 import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.LocalAcrylicState
 import com.gamut.core.designsystem.LocalCoverPalette
+import com.gamut.core.designsystem.NoticeKind
 import com.gamut.core.designsystem.NowPlayingBars
 import com.gamut.core.designsystem.ProfileAvatar
 import com.gamut.core.designsystem.ShareSheet
@@ -171,6 +172,7 @@ internal val RowShape = RoundedCornerShape(16.dp)
 internal val ThumbShape = RoundedCornerShape(10.dp)
 
 private const val FILTER_ALL = 0
+private const val SONG_MISSING = "Couldn\u2019t find that song right now."
 private const val FILTER_CATALOG = 1
 private const val FILTER_YOUTUBE = 2
 
@@ -403,6 +405,57 @@ fun SearchScreen(
                     val queue = shelf.map { videoTrack(it.videoId, it.title, it.artist) }
                     watch(queue.first(), queue)
                 }
+            }
+        }
+        val findSong: (Suggestion.Song, (Track) -> Unit) -> Unit = { song, found ->
+            keyboard?.hide()
+            viewModel.playSuggestedSong(song, onReady = { t, _ -> found(t) }, onFailed = { notifier.show(SONG_MISSING, NoticeKind.Warning) })
+        }
+        val leadActions: (Suggestion) -> List<LeadAction> = { s ->
+            val add: (Suggestion.Song) -> LeadAction = { song ->
+                LeadAction(TablerIcons.ListPlus, "Playlist") { findSong(song) { pickerTrack = it } }
+            }
+            when (s) {
+                is Suggestion.Song -> listOf(LeadAction(TablerIcons.Play, "Play") { openSuggestion(s) }, add(s))
+
+                is Suggestion.Video ->
+                    listOf(
+                        LeadAction(TablerIcons.Play, "Play") { openSuggestion(s) },
+                        LeadAction(TablerIcons.ListPlus, "Playlist") {
+                            keyboard?.hide()
+                            pickerTrack = videoTrack(s.videoId, s.title, s.artist)
+                        },
+                    )
+
+                is Suggestion.Artist ->
+                    listOf(
+                        LeadAction(TablerIcons.Play, "Play") {
+                            viewModel.remember(s)
+                            keyboard?.hide()
+                            viewModel.playArtist(s.name, onTrackSelected) { openArtistNamed(s.name) }
+                        },
+                        LeadAction(TablerIcons.User, "View artist") { openSuggestion(s) },
+                    )
+
+                is Suggestion.Album -> listOf(LeadAction(TablerIcons.Vinyl, "Open album") { openSuggestion(s) })
+
+                is Suggestion.Text, is Suggestion.Tag -> emptyList()
+            }
+        }
+        val leadMore: (Suggestion) -> (() -> Unit)? = { s ->
+            when (s) {
+                is Suggestion.Song -> {
+                    { findSong(s) { actionsTrack = it } }
+                }
+
+                is Suggestion.Video -> {
+                    {
+                        keyboard?.hide()
+                        actionsTrack = videoTrack(s.videoId, s.title, s.artist)
+                    }
+                }
+
+                else -> null
             }
         }
         val tabsHeight =
@@ -644,7 +697,7 @@ fun SearchScreen(
                                             Row(
                                                 Modifier
                                                     .fillMaxWidth()
-                                                    .padding(start = DiscoverInset, end = DiscoverInset, top = 12.dp, bottom = 4.dp),
+                                                    .padding(start = DiscoverInset, end = DiscoverInset, top = 16.dp, bottom = 4.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
                                                 Text(
@@ -665,9 +718,10 @@ fun SearchScreen(
                                             }
                                         }
                                         items(recentItems, key = { "recent-${it.key}" }) { item ->
+                                            val s = remember(item) { item.toSuggestion() }
                                             Box(gliding().padding(horizontal = 12.dp)) {
                                                 SuggestionRow(
-                                                    s = remember(item) { item.toSuggestion() },
+                                                    s = s,
                                                     typed = "",
                                                     now = now,
                                                     onOpen = openSuggestion,
@@ -678,7 +732,9 @@ fun SearchScreen(
                                         }
                                     }
                                     if (trendingSearches.isNotEmpty()) {
-                                        item(key = "trending-head") { ShelfTitle("Trending now", Modifier.padding(top = 20.dp)) }
+                                        item(key = "trending-head") {
+                                            ShelfTitle("Trending now", Modifier.padding(top = 20.dp))
+                                        }
                                         itemsIndexed(trendingSearches, key = { _, it -> "trend-${it.id}" }) { index, item ->
                                             Box(Modifier.padding(horizontal = 12.dp)) {
                                                 TrendingSearchRow(rank = index + 1, item = item) {
@@ -735,6 +791,8 @@ fun SearchScreen(
                                             onOpen = openSuggestion,
                                             onFill = { viewModel.updateQuery("$it ") },
                                             onSearch = { submit(state.query) },
+                                            leadActions = leadActions,
+                                            onMore = leadMore,
                                         )
                                         return@LazyColumn
                                     }
@@ -828,6 +886,8 @@ fun SearchScreen(
                                                     actionsTrack = it.track
                                                 },
                                                 nowPlayingIsrc = nowPlayingIsrc,
+                                                leadActions = leadActions,
+                                                onMore = leadMore,
                                                 onLoadMore = viewModel::loadMore,
                                             )
                                         }

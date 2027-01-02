@@ -5,6 +5,7 @@ import com.gamut.core.network.DeezerAlbumDto
 import com.gamut.core.network.DeezerArtistDto
 import com.gamut.core.network.DeezerChartsApi
 import com.gamut.core.network.DeezerPlaylistDto
+import com.gamut.core.network.YoutubeCandidate
 import com.gamut.core.network.YoutubeMusicSearchSource
 import com.gamut.core.network.YoutubeVideoPage
 import kotlinx.coroutines.CancellationException
@@ -214,6 +215,9 @@ class OverviewRepository
             page: Any?,
         ): YoutubeVideoPage? =
             attempt(VIDEO_TIMEOUT_MS) { youtube.musicVideos(pagedText(intent), page) }
+
+        internal suspend fun videosFor(query: String): List<YoutubeCandidate> =
+            attempt(VIDEO_TIMEOUT_MS) { youtube.musicVideos(query) }?.items.orEmpty()
 
         internal suspend fun songsPage(
             intent: QueryIntent,

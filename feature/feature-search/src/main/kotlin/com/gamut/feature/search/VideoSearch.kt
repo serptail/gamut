@@ -122,6 +122,7 @@ internal object VideoRanker {
     private const val MIN_MS = 45_000L
     private const val MAX_MS = 20 * 60_000L
     private const val MIN_RELEVANCE = 0.45
+    private const val MAX_AFTER = 12
 
     private val SECONDHAND =
         TextMatch.DERIVATIVE - setOf("live", "acoustic", "style", "made", "famous", "remix") +
@@ -136,6 +137,15 @@ internal object VideoRanker {
         val parts = VideoTitles.read(c.title, c.channelName)
         if (parts.artist.isBlank()) return null
         return VideoEntry(c.videoId, parts.title, parts.artist, c.durationMs, c.viewCount, parts.kind)
+    }
+
+    fun after(
+        track: Track,
+        found: List<VideoEntry>,
+    ): List<Track> {
+        fun song(title: String) = TrackIdentity.fold(title.substringBefore('(').substringBefore('[').ifBlank { title })
+        val playing = song(VideoTitles.read(track.title, track.artist).title)
+        return found.filter { it.videoId != track.youtubeVideoId && song(it.title) != playing }.take(MAX_AFTER).map { it.track }
     }
 
     fun rank(

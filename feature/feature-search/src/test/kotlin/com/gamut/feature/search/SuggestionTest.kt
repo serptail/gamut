@@ -170,16 +170,19 @@ class SuggestionTest {
     }
 
     @Test
-    fun theBestAnswerLeadsTheRowsAndVideosGetTheirShelf() {
+    fun theBestAnswerIsTheTopResultAndVideosGetTheirShelf() {
         val remote =
             RemoteSuggestions(
                 listOf("drake gods plan"),
                 listOf(artist("Drake", 30_000_000), song("God's Plan", "Drake", 900_000), Suggestion.Video("xpVfcZ0ZcFM", "God's Plan", "Drake", "1.6B views")),
             )
         val page = SuggestionRanker.page("drake", emptyList(), remote, now = now)
-        assertEquals("Drake", (page.rows.first() as Suggestion.Artist).name)
+        assertEquals("Drake", (page.best as Suggestion.Artist).name)
         assertEquals("xpVfcZ0ZcFM", page.videos.single().videoId)
-        assertTrue(page.rows.none { it is Suggestion.Video })
+        assertTrue(page.rows.none { it is Suggestion.Video || it == page.best })
+        assertNull("a vague match isn't put forward", SuggestionRanker.page("z", emptyList(), entities(song("Jazz", "Q")), now = now).best)
+        val learned = HistoryLog.add(emptyList(), HistoryItem(HistoryKind.ARTIST, "Bad Bunny", typed = "bb"), now)
+        assertEquals("Bad Bunny", (SuggestionRanker.page("bb", learned, RemoteSuggestions(), now = now).best as Suggestion.Artist).name)
     }
 
     @Test
@@ -193,8 +196,9 @@ class SuggestionTest {
                 entities(saved, song("God's Plan", "Drake", 900_000), Suggestion.Video("xpVfcZ0ZcFM", "God's Plan", "Drake", "1.6B views")),
                 now = now,
             )
-        assertEquals(2, page.rows.filterIsInstance<Suggestion.Song>().size)
-        assertEquals(1, page.rows.count { it is Suggestion.Song && it.isVideo })
+        val songs = (listOfNotNull(page.best) + page.rows).filterIsInstance<Suggestion.Song>()
+        assertEquals(2, songs.size)
+        assertEquals(1, songs.count { it.isVideo })
         assertTrue(page.videos.isEmpty())
         assertEquals("Played recently \u00B7 Drake", SuggestionLabels.of(saved, now))
     }

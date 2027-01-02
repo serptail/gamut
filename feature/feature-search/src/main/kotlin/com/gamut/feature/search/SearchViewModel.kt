@@ -3,6 +3,7 @@ package com.gamut.feature.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gamut.core.common.TrackIdentity
+import com.gamut.core.designsystem.splitArtists
 import com.gamut.core.model.Track
 import com.gamut.core.player.MusicPlayer
 import com.gamut.feature.resolver.PrefetchCoordinator
@@ -49,6 +50,14 @@ internal data class SuggestionsUi(
 )
 
 internal object SuggestedSong {
+    fun by(
+        name: String,
+        tracks: List<Track>,
+    ): List<Track> {
+        val whole = TrackIdentity.fold(name)
+        return tracks.filter { whole == TrackIdentity.fold(it.artist) || whole in TrackIdentity.artists(it.artist) }
+    }
+
     fun pick(
         song: Suggestion.Song,
         tracks: List<Track>,
@@ -218,6 +227,28 @@ class SearchViewModel
                 }
         }
 
+        fun playArtist(
+            name: String,
+            onReady: (Track, List<Track>) -> Unit,
+            onFailed: () -> Unit,
+        ) {
+            suggestionJob?.cancel()
+            suggestionJob =
+                viewModelScope.launch {
+                    val found =
+                        try {
+                            withTimeoutOrNull(SUGGESTION_PLAY_TIMEOUT_MS) { repository.search(name).first { it.isFinal }.tracks }.orEmpty()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                    val songs = SuggestedSong.by(name, found)
+                    val first = songs.firstOrNull()
+                    if (first != null) onReady(first, songs) else onFailed()
+                }
+        }
+
         private var suggestionJob: Job? = null
 
         suspend fun albumTracks(item: DiscoverItem): List<Track>? = discoverRepository.album(item)?.tracks
@@ -225,6 +256,20 @@ class SearchViewModel
         suspend fun albumItemFor(track: Track): DiscoverItem? = discoverRepository.albumItemFor(track)
 
         suspend fun playerShelves(track: Track): List<Track> = discoverRepository.playerShelves(track)
+
+        suspend fun videosAfter(track: Track): List<Track> {
+            val artist = splitArtists(track.artist).firstOrNull() ?: return emptyList()
+            return VideoRanker.after(track, VideoRanker.rank(artist, overviewRepository.videosFor(artist)))
+        }
+
+        suspend fun followKey(artist: String): String? =
+            try {
+                discoverRepository.findArtistId(artist)?.let { "deezer:$it" }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
 
         suspend fun stationPreview(item: DiscoverItem): List<Track> =
             try {

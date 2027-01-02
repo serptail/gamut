@@ -26,6 +26,24 @@ class VideoSearchTest {
     ) = VideoTitles.read(title, channel).let { Triple(it.title, it.artist, it.kind) }
 
     @Test
+    fun whatToWatchNextLeavesOutTheSongThatIsPlaying() {
+        val found =
+            VideoRanker.rank(
+                "GIMS",
+                listOf(
+                    video("GIMS - SPA (Clip Officiel)", "GIMS", id = "spa00000001"),
+                    video("SPA (Live)", "GIMS", id = "spa00000002"),
+                    video("GIMS - Sois pas timide (Clip Officiel)", "GIMS", id = "timide00001"),
+                    video("GIMS - NINAO (Clip Officiel)", "GIMS", id = "ninao000001"),
+                ),
+            )
+        val next = VideoRanker.after(videoTrack("spa00000001", "SPA", "GIMS"), found)
+        assertEquals(setOf("Sois pas timide", "NINAO"), next.map { it.title }.toSet())
+        assertTrue(next.all { it.isVideo })
+        assertTrue(VideoRanker.after(videoTrack("x", "SPA", "GIMS").copy(youtubeVideoId = null), found).none { it.title.startsWith("SPA") })
+    }
+
+    @Test
     fun uploadTitlesBecomeSongTitles() {
         assertEquals(Triple("Blinding Lights", "The Weeknd", VideoKind.OFFICIAL), read("The Weeknd - Blinding Lights (Official Video)", "TheWeekndVEVO"))
         assertEquals(Triple("Blinding Lights", "The Weeknd", VideoKind.OFFICIAL), read("Blinding Lights (Official Music Video)", "The Weeknd"))

@@ -5,10 +5,11 @@ import kotlin.math.ln
 import kotlin.math.pow
 
 internal data class SuggestionPage(
+    val best: Suggestion? = null,
     val rows: List<Suggestion> = emptyList(),
     val videos: List<Suggestion.Video> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = rows.isEmpty() && videos.isEmpty()
+    val isEmpty: Boolean get() = best == null && rows.isEmpty() && videos.isEmpty()
 }
 
 internal object SuggestionRanker {
@@ -24,6 +25,7 @@ internal object SuggestionRanker {
     private const val PLAYED = 12.0
     private const val SAVED = 5.0
     private const val FIRST_ON_YOUTUBE = 8.0
+    private const val TOP_RELEVANCE = 70
     private const val OBSCURE_FANS = 2_000L
     private const val OBSCURE = 16.0
 
@@ -81,9 +83,20 @@ internal object SuggestionRanker {
         now: Long = System.currentTimeMillis(),
     ): SuggestionPage {
         val all = score(typed, history, remote, submitted, now).map { it.suggestion }
-        val rows = all.filter { it !is Suggestion.Video }
-        val shown = rows.filterIsInstance<Suggestion.Song>().filter { it.isVideo }.mapTo(HashSet()) { it.videoId }
-        return SuggestionPage(rows, all.filterIsInstance<Suggestion.Video>().filter { it.videoId !in shown })
+        val best = all.firstOrNull()?.takeIf { leads(it, typed, history) }
+        val rows = all.filter { it !is Suggestion.Video && it !== best }
+        val shown = (rows + listOfNotNull(best)).filterIsInstance<Suggestion.Song>().filter { it.isVideo }.mapTo(HashSet()) { it.videoId }
+        return SuggestionPage(best, rows, all.filterIsInstance<Suggestion.Video>().filter { it !== best && it.videoId !in shown })
+    }
+
+    private fun leads(
+        s: Suggestion,
+        typed: String,
+        history: List<HistoryItem>,
+    ): Boolean {
+        if (s is Suggestion.Text || s is Suggestion.Tag) return false
+        val q = SearchKey(read(typed)?.match ?: return false)
+        return nameRelevance(q, s) >= TOP_RELEVANCE || history.any { it.key == s.key && HistoryLog.ledFrom(it, typed) }
     }
 
     private fun score(

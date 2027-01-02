@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gamut.core.designsystem.ArtImage
@@ -62,14 +64,31 @@ internal fun LazyListScope.suggestionItems(
     onOpen: (Suggestion) -> Unit,
     onFill: (String) -> Unit,
     onSearch: () -> Unit,
+    leadActions: (Suggestion) -> List<LeadAction>,
+    onMore: (Suggestion) -> (() -> Unit)?,
 ) {
-    val above = page.rows.take(ROWS_BEFORE_VIDEOS)
-    items(above, key = { "sg-${it.key}" }, contentType = { it::class }) { s ->
-        Box(gliding().padding(horizontal = 12.dp)) { SuggestionRow(s, typed, now, onOpen, onFill) }
+    page.best?.let { best ->
+        item(key = "sg-best", contentType = "best") {
+            LeadResult(
+                face = best.leadFace(now),
+                actions = leadActions(best),
+                onClick = { onOpen(best) },
+                modifier = gliding(),
+                onMore = onMore(best),
+            )
+        }
     }
+    val above = page.rows.take(ROWS_BEFORE_VIDEOS)
+    val below = page.rows.drop(ROWS_BEFORE_VIDEOS)
+
+    fun rows(part: List<Suggestion>) =
+        itemsIndexed(part, key = { _, s -> "sg-${s.key}" }, contentType = { _, s -> s::class }) { i, s ->
+            Box(gliding().rowLine(i > 0).padding(horizontal = 12.dp)) { SuggestionRow(s, typed, now, onOpen, onFill) }
+        }
+    rows(above)
     if (page.videos.isNotEmpty()) {
         item(key = "sg-videos", contentType = "videos") {
-            Column(gliding().padding(top = 10.dp, bottom = 12.dp)) {
+            Column(gliding().padding(top = 16.dp, bottom = 16.dp)) {
                 ShelfTitle("Videos")
                 VideoShelf(
                     faces = page.videos.map { it.face() },
@@ -80,9 +99,7 @@ internal fun LazyListScope.suggestionItems(
             }
         }
     }
-    items(page.rows.drop(ROWS_BEFORE_VIDEOS), key = { "sg-${it.key}" }, contentType = { it::class }) { s ->
-        Box(gliding().padding(horizontal = 12.dp)) { SuggestionRow(s, typed, now, onOpen, onFill) }
-    }
+    rows(below)
     item(key = "sg-all", contentType = "all") {
         Box(gliding().padding(horizontal = 12.dp)) { SeeAllRow(typed.trim(), onSearch) }
     }
@@ -92,12 +109,13 @@ internal fun LazyListScope.suggestionItems(
 internal fun ShelfTitle(
     text: String,
     modifier: Modifier = Modifier,
+    bottom: Dp = 10.dp,
 ) {
     Text(
         text,
         style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
         color = TextPrimary,
-        modifier = modifier.padding(start = DiscoverInset, end = DiscoverInset, bottom = 10.dp),
+        modifier = modifier.padding(start = DiscoverInset, end = DiscoverInset, bottom = bottom),
     )
 }
 

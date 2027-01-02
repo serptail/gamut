@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +32,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gamut.core.designsystem.ArtImage
@@ -121,7 +121,9 @@ private fun SectionHeader(
     onSeeAll: (() -> Unit)?,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(start = DiscoverInset, end = DiscoverInset, top = 16.dp, bottom = 6.dp),
+        Modifier
+            .fillMaxWidth()
+            .padding(start = DiscoverInset, end = DiscoverInset, top = 24.dp, bottom = 6.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         Text(
@@ -145,7 +147,7 @@ private fun SectionHeader(
 private fun EntryImage(
     url: String?,
     shape: Shape,
-    size: androidx.compose.ui.unit.Dp,
+    size: Dp,
     description: String,
 ) {
     ArtImage(
@@ -233,75 +235,14 @@ private fun albumSubtitle(a: AlbumEntry): String {
 
 private fun playlistSubtitle(p: PlaylistEntry) = if (p.trackCount > 0) "Playlist \u00B7 ${p.trackCount} songs" else "Playlist"
 
-private class TopFace(
-    val title: String,
-    val subtitle: String,
-    val imageUrl: String?,
-    val circle: Boolean,
-    val verified: Boolean,
-    val onClick: () -> Unit,
-)
-
-@Composable
-private fun TopResultCard(
-    top: TopResult,
-    onArtist: (ArtistEntry) -> Unit,
-    onSong: (Track) -> Unit,
-    onAlbum: (AlbumEntry) -> Unit,
-    onPlaylist: (PlaylistEntry) -> Unit,
-    onVideo: (VideoEntry) -> Unit,
-    onVideoMore: (VideoEntry) -> Unit,
-    nowPlayingIsrc: String?,
-) {
-    if (top is TopResult.OfVideo) {
-        VideoFeedCard(
-            face = top.hit.face(),
-            playing = nowPlayingIsrc == top.hit.track.isrc,
-            onClick = { onVideo(top.hit) },
-            onMore = { onVideoMore(top.hit) },
-            modifier = Modifier.padding(horizontal = DiscoverInset).padding(top = 4.dp, bottom = 8.dp),
-        )
-        return
+private fun TopResult.asSuggestion(): Suggestion? =
+    when (this) {
+        is TopResult.OfArtist -> Suggestion.Artist(hit.name, hit.imageUrl, hit.id, hit.fans, followed = false)
+        is TopResult.OfSong -> track.toSuggestion().copy(track = track)
+        is TopResult.OfAlbum -> Suggestion.Album(hit.title, hit.artist, hit.imageUrl, hit.id)
+        is TopResult.OfVideo -> Suggestion.Video(hit.videoId, hit.title, hit.artist, hit.face().detail)
+        is TopResult.OfPlaylist -> null
     }
-    val face =
-        when (top) {
-            is TopResult.OfArtist ->
-                TopFace(top.hit.name, "Artist", top.hit.imageUrl, true, isVerifiedArtist(top.hit.fans)) { onArtist(top.hit) }
-
-            is TopResult.OfSong ->
-                TopFace(top.track.title, "Song \u00B7 ${top.track.artist}", top.track.albumArtUrl, false, false) { onSong(top.track) }
-
-            is TopResult.OfAlbum -> TopFace(top.hit.title, albumSubtitle(top.hit), top.hit.imageUrl, false, false) { onAlbum(top.hit) }
-
-            is TopResult.OfPlaylist -> TopFace(top.hit.title, playlistSubtitle(top.hit), top.hit.imageUrl, false, false) { onPlaylist(top.hit) }
-
-            is TopResult.OfVideo -> return
-        }
-    InteractiveSurface(
-        shape = CardShapeLarge,
-        pressedScale = 0.97f,
-        onClick = face.onClick,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).padding(bottom = 6.dp),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-    ) { _ ->
-        EntryImage(face.imageUrl, if (face.circle) CircleShape else RoundedCornerShape(10.dp), 72.dp, face.title)
-        Column(Modifier.weight(1f).padding(start = 18.dp, end = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    face.title,
-                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 20.sp, lineHeight = 24.sp),
-                    color = TextPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (face.verified) VerifiedBadge(Modifier.padding(start = 8.dp), size = 22.dp)
-            }
-            Text(face.subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Icon(TablerIcons.ArrowRight, null, tint = ink(0.5f), modifier = Modifier.size(22.dp))
-    }
-}
 
 internal fun LazyListScope.overviewItems(
     overview: SearchOverview,
@@ -318,6 +259,8 @@ internal fun LazyListScope.overviewItems(
     onVideo: (VideoEntry, List<VideoEntry>) -> Unit,
     onVideoMore: (VideoEntry) -> Unit,
     nowPlayingIsrc: String?,
+    leadActions: (Suggestion) -> List<LeadAction>,
+    onMore: (Suggestion) -> (() -> Unit)?,
     onLoadMore: (SearchScope) -> Unit,
 ) {
     val artists = pages.artists.items.ifEmpty { overview.artists }
@@ -329,12 +272,35 @@ internal fun LazyListScope.overviewItems(
         SearchScope.TOP -> {
             overview.top?.let { top ->
                 item(key = "top-result") {
-                    TopResultCard(top, onArtist, onSong, onAlbum, onPlaylist, { onVideo(it, videos) }, onVideoMore, nowPlayingIsrc)
+                    val open: () -> Unit = {
+                        when (top) {
+                            is TopResult.OfArtist -> onArtist(top.hit)
+                            is TopResult.OfSong -> onSong(top.track)
+                            is TopResult.OfAlbum -> onAlbum(top.hit)
+                            is TopResult.OfPlaylist -> onPlaylist(top.hit)
+                            is TopResult.OfVideo -> onVideo(top.hit, videos)
+                        }
+                    }
+                    val same = remember(top) { top.asSuggestion() }
+                    val now = remember(top) { System.currentTimeMillis() }
+                    LeadResult(
+                        face =
+                            same?.leadFace(now)
+                                ?: (top as TopResult.OfPlaylist).hit.let { LeadFace(it.title, playlistSubtitle(it), it.imageUrl) },
+                        actions = same?.let(leadActions) ?: listOf(LeadAction(TablerIcons.Play, "Play", open)),
+                        onClick = open,
+                        onMore = same?.let(onMore),
+                    )
                 }
             }
-            if (songs.isNotEmpty()) {
-                item(key = "top-songs-header") { SectionHeader("Songs", if (songs.size > TOP_SONG_PREVIEW) ({ onScope(SearchScope.SONGS) }) else null) }
-                itemsIndexed(songs.take(TOP_SONG_PREVIEW), key = { i, t -> "top-song-${t.isrc}#$i" }) { _, track -> resultCell(track) }
+            val others = (overview.top as? TopResult.OfSong)?.let { top -> songs.filterNot { it.isrc == top.track.isrc } } ?: songs
+            if (others.isNotEmpty()) {
+                item(key = "top-songs-header") {
+                    SectionHeader("Songs", if (others.size > TOP_SONG_PREVIEW) ({ onScope(SearchScope.SONGS) }) else null)
+                }
+                itemsIndexed(others.take(TOP_SONG_PREVIEW), key = { i, t -> "top-song-${t.isrc}#$i" }) { i, track ->
+                    Box(Modifier.rowLine(i > 0)) { resultCell(track) }
+                }
             }
             if (videos.isNotEmpty()) {
                 item(key = "top-videos") {
@@ -410,7 +376,9 @@ internal fun LazyListScope.overviewItems(
                     }
                 }
             } else {
-                itemsIndexed(songs, key = { i, t -> "song-${t.isrc}#$i" }) { _, track -> resultCell(track) }
+                itemsIndexed(songs, key = { i, t -> "song-${t.isrc}#$i" }) { i, track ->
+                    Box(Modifier.rowLine(i > 0)) { resultCell(track) }
+                }
             }
             if (songs.isEmpty()) emptyScope("songs", overview) else loadMoreFooter(scope, pages.songs, onLoadMore)
         }
@@ -435,8 +403,8 @@ internal fun LazyListScope.overviewItems(
                     if (wide && row.size == 1) Box(Modifier.weight(1f)) {}
                 }
             }
-            items(videos.drop(large).chunked(perRow), key = { "video-row-${it.first().videoId}" }) { row ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            itemsIndexed(videos.drop(large).chunked(perRow), key = { _, it -> "video-row-${it.first().videoId}" }) { i, row ->
+                Row(Modifier.fillMaxWidth().rowLine(i > 0).padding(horizontal = 12.dp, vertical = 1.dp)) {
                     row.forEach { v ->
                         VideoRow(
                             face = v.face(),
@@ -453,17 +421,29 @@ internal fun LazyListScope.overviewItems(
         }
 
         SearchScope.ARTISTS -> {
-            items(artists, key = { "artist-${it.id}" }) { a -> EntryRow(a.name, artistSubtitle(a), a.imageUrl, true, isVerifiedArtist(a.fans)) { onArtist(a) } }
+            itemsIndexed(artists, key = { _, it -> "artist-${it.id}" }) { i, a ->
+                Box(Modifier.rowLine(i > 0)) {
+                    EntryRow(a.name, artistSubtitle(a), a.imageUrl, true, isVerifiedArtist(a.fans)) { onArtist(a) }
+                }
+            }
             if (artists.isEmpty()) emptyScope("artists", overview) else loadMoreFooter(scope, pages.artists, onLoadMore)
         }
 
         SearchScope.ALBUMS -> {
-            items(albums, key = { "album-${it.id}" }) { a -> EntryRow(a.title, albumSubtitle(a), a.imageUrl, false, false) { onAlbum(a) } }
+            itemsIndexed(albums, key = { _, it -> "album-${it.id}" }) { i, a ->
+                Box(Modifier.rowLine(i > 0)) {
+                    EntryRow(a.title, albumSubtitle(a), a.imageUrl, false, false) { onAlbum(a) }
+                }
+            }
             if (albums.isEmpty()) emptyScope("albums", overview) else loadMoreFooter(scope, pages.albums, onLoadMore)
         }
 
         SearchScope.PLAYLISTS, SearchScope.VIBES -> {
-            items(playlists, key = { "playlist-${it.id}" }) { p -> EntryRow(p.title, playlistSubtitle(p), p.imageUrl, false, false) { onPlaylist(p) } }
+            itemsIndexed(playlists, key = { _, it -> "playlist-${it.id}" }) { i, p ->
+                Box(Modifier.rowLine(i > 0)) {
+                    EntryRow(p.title, playlistSubtitle(p), p.imageUrl, false, false) { onPlaylist(p) }
+                }
+            }
             if (playlists.isEmpty()) emptyScope("playlists", overview) else loadMoreFooter(scope, pages.playlists, onLoadMore)
         }
     }

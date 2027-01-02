@@ -62,8 +62,8 @@ class SearchSuggestionsRepository
         private fun YtmSuggestions.clean() = copy(completions = completions.map(::decodeHtmlEntities).filter { it.isNotBlank() }.distinct())
 
         private companion object {
-            const val MIN_LENGTH = 2
-            const val TIMEOUT_MS = 1_500L
+            const val MIN_LENGTH = 1
+            const val TIMEOUT_MS = 2_000L
             const val TTL_MS = 5 * 60 * 1_000L
             const val MAX_ENTRIES = 80
         }
