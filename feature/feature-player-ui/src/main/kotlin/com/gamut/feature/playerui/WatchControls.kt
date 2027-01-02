@@ -40,7 +40,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
-import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.LocalPlayerMotion
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.feature.playerui.components.DepthIcon
@@ -56,7 +55,6 @@ private const val FLICK_TO_EXPAND = 1_100f
 
 @Composable
 internal fun WatchControls(
-    stillUrl: String?,
     ready: Boolean,
     isPlaying: Boolean,
     loading: Boolean,
@@ -88,7 +86,6 @@ internal fun WatchControls(
         }
     }
     val visibility by animateFloatAsState(if (shown) 1f else 0f, tween(200), label = "watch-controls")
-    val still by animateFloatAsState(if (ready) 0f else 1f, tween(420), label = "watch-still")
 
     Box(
         Modifier
@@ -105,12 +102,6 @@ internal fun WatchControls(
                 )
             },
     ) {
-        if (still > 0.01f) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = still }) {
-                ArtImage(stillUrl, Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
-            }
-        }
         if (visibility > 0.01f) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = visibility }) {
                 Box(Modifier.fillMaxSize().background(Shade))

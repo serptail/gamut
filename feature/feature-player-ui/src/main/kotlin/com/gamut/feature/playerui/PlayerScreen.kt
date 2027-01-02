@@ -1,7 +1,12 @@
 package com.gamut.feature.playerui
 
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalView
 import com.gamut.core.designsystem.ArtistPickerSheet
+import com.gamut.core.designsystem.LocalNotifier
+import com.gamut.core.designsystem.LocalPlayerMotion
 import com.gamut.core.designsystem.splitArtists
 import com.gamut.core.player.CommentsProvider
 import android.content.Context
@@ -283,7 +288,9 @@ fun PlayerScreen(
     val isTv = rememberIsTelevision()
     val gesturesOn = LocalAppearance.current.playerGestures
 
+    var videoAsked by remember(track?.isrc) { mutableStateOf(false) }
     val toggleVideo: () -> Unit = {
+        videoAsked = !videoOn
         if (videoItem != null) {
             VideoIntent.setPicture(videoItem, !videoOn)
         } else {
@@ -459,17 +466,37 @@ fun PlayerScreen(
     val gutter = adaptiveGutter(AdaptiveLayout.PlayerMaxWidth)
 
     val videoSource = rememberVideoSource(track, videoProvider, enabled = videoOn, active = active)
-    val heroStream = videoSource.stream.value
-    var videoShown by remember(heroStream?.url) { mutableStateOf(false) }
+    val swap = rememberVideoSwap()
     val videoViewMode = LocalAppearance.current.videoViewMode
-    val watching =
-        videoViewMode == VideoViewMode.Watch && !isTv && videoOn && videoProvider != null && track != null && !videoSource.missing.value
-    val videoMode = heroStream != null || watching
-    val videoReveal by animateFloatAsState(
-        if (videoMode) 1f else 0f,
-        tween(700, easing = GamutMotion.Settle),
-        label = "videoReveal",
-    )
+    val watchMode = videoViewMode == VideoViewMode.Watch && !isTv
+    val liveStream = videoSource.stream.value
+    val videoWanted =
+        videoOn && videoProvider != null && track != null && !videoSource.missing.value &&
+            (liveStream != null || watchMode || (active && (videoAsked || swap.showsVideo)))
+    val heroStream =
+        when {
+            !swap.showsVideo -> null
+            videoWanted -> liveStream.takeIf { swap.mayStart }
+            else -> swap.lastStream
+        }
+    SideEffect { if (videoWanted || !swap.showsVideo) swap.lastStream = heroStream }
+    val playerMotion = LocalPlayerMotion.current
+    val currentStream by rememberUpdatedState(liveStream)
+    LaunchedEffect(swap, videoWanted, active) {
+        val open = active && (playerMotion == null || playerMotion.fraction >= 0.999f)
+        swap.go(videoWanted, animated = open) { currentStream != null }
+    }
+    val notifier = LocalNotifier.current
+    LaunchedEffect(videoSource.missing.value) {
+        if (videoSource.missing.value && videoAsked && videoOn) {
+            videoAsked = false
+            notifier.info("No video found for this song")
+        }
+    }
+    var videoShown by remember(heroStream?.url) { mutableStateOf(false) }
+    val videoMode = swap.showsVideo
+    val watching = videoMode && watchMode
+    val videoReveal = if (videoMode) 1f else 0f
 
     var videoExpanded by remember { mutableStateOf(false) }
     val boxedVideo = videoMode && videoViewMode == VideoViewMode.Boxed && (!isWideLayout() || videoExpanded)
@@ -486,18 +513,40 @@ fun PlayerScreen(
     var watchComments by remember { mutableStateOf(false) }
     LaunchedEffect(watching, active) { if (!watching || !active) watchComments = false }
     var boxedViewportTop by remember { mutableStateOf(0f) }
+    val fullScroll = rememberPlayerScroll()
+    val windowSize = LocalView.current.let { view -> { Size(view.width.toFloat(), view.height.toFloat()) } }
+    val boxCornerPx = with(LocalDensity.current) { BoxCorner.toPx() }
+    SideEffect {
+        swap.clearVideoPose = {
+            videoSlot = null
+            watchSlot = null
+        }
+        swap.videoPose = {
+            val whole = Rect(Offset.Zero, windowSize())
+            when {
+                videoExpanded -> PicturePose(whole)
+                watching -> watchSlot?.let { PicturePose(it) }
+                boxedVideo -> {
+                    videoSlot?.translate(0f, -boxedScroll.value.toFloat())?.takeIf { it.bottom > it.height * 0.6f }?.let {
+                        PicturePose(it, boxCornerPx)
+                    }
+                }
+                videoBehindScroll(fullScroll.value / whole.height) > 0.5f -> PicturePose(whole, alpha = 0f, behindPage = true)
+                else -> null
+            }
+        }
+    }
 
     // Full video mode: the player UI folds away on tap or after a short idle.
     val fullVideo = videoMode && !boxedVideo && !watching
     var immersive by remember { mutableStateOf(false) }
     var touching by remember { mutableStateOf(false) }
     var touches by remember { mutableIntStateOf(0) }
-    val fullScroll = rememberPlayerScroll()
     val videoHud = remember { VolumeHud(context.getSystemService(AudioManager::class.java), haptic) }
     val overlayOpen =
         lyricsPanelOpen || showGestureTutorial || showQueue || showEq || showStats || showComments || showSleep ||
             showCast || showMore || showShare || showAddToPlaylist || showMod
-    val canFold = fullVideo && active && !overlayOpen
+    val canFold = fullVideo && active && !overlayOpen && !swap.busy
     LaunchedEffect(canFold) { if (!canFold) immersive = false }
     LaunchedEffect(canFold, immersive, touching, touches, isPlaying, videoShown, scrubFraction != null, fullScroll.value == 0) {
         if (canFold && !immersive && !touching && !isTv && isPlaying && videoShown && scrubFraction == null && fullScroll.value == 0) {
@@ -605,6 +654,9 @@ fun PlayerScreen(
                 }
             }
 
+            val swapBackdrop = rememberFullArtworkBlurImage(artUrl, prepare = active)
+            if (swap.busy) FullArtworkBlurBackdrop(image = swapBackdrop)
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = swap.page.value }) {
             if (coverStyle) {
                 StyledPlayerLayer(
                     style = LocalAppearance.current.playerStyle,
@@ -699,6 +751,7 @@ fun PlayerScreen(
                         onRendered = { videoShown = true },
                         mode = if (wide) HeroMode.Backdrop else HeroMode.Rotated,
                         fit = { fold.value },
+                        frame = swap.frame,
                         modifier = Modifier.fillMaxSize().graphicsLayer { alpha = videoBehindScroll(fullScroll.value / size.height) },
                     )
                 }
@@ -1276,7 +1329,7 @@ fun PlayerScreen(
                     }
                 }
 
-                if ((heroStream != null && boxedVideo) || watching) {
+                if (boxedVideo || watching) {
                     BoxedVideoPlayer(
                         stream = heroStream,
                         player = player,
@@ -1287,12 +1340,14 @@ fun PlayerScreen(
                         expanded = videoExpanded,
                         slot = { if (watching) watchSlot else videoSlot?.translate(0f, -boxedScroll.value.toFloat()) },
                         viewportTop = { if (watching) 0f else boxedViewportTop },
-                        reveal = { if (watching) 1f else videoReveal },
+                        reveal = { if (swap.lent) 0f else 1f },
+                        frame = swap.frame,
+                        stillUrl = rawArt,
+                        playing = videoShown && heroStream != null,
                         boxCorner = if (watching) 0.dp else BoxCorner,
                     ) {
                         if (watching && !videoExpanded) {
                             WatchControls(
-                                stillUrl = rawArt,
                                 ready = videoShown && heroStream != null,
                                 isPlaying = shownPlaying,
                                 loading = spinnerOn || videoLoading,
@@ -1420,6 +1475,8 @@ fun PlayerScreen(
                     )
                 }
             }
+            }
+            SwapPicture(swap, rawArt, active)
         }
     }
 

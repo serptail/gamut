@@ -63,6 +63,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.unit.Dp
+import com.gamut.core.designsystem.ArtImage
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.player.MusicPlayer
 import com.gamut.core.player.VideoStream
@@ -99,9 +100,13 @@ internal fun BoxedVideoPlayer(
     reveal: () -> Float,
     modifier: Modifier = Modifier,
     boxCorner: Dp = BoxCorner,
+    frame: VideoFrame? = null,
+    stillUrl: String? = null,
+    playing: Boolean = true,
     controls: @Composable BoxScope.() -> Unit,
 ) {
     var origin by remember { mutableStateOf(Offset.Zero) }
+    val still by animateFloatAsState(if (playing) 0f else 1f, tween(420), label = "video-still")
     val corner by animateFloatAsState(if (expanded) 0f else boxCorner.value, tween(200), label = "boxedVideoCorner")
 
     Box(
@@ -137,8 +142,10 @@ internal fun BoxedVideoPlayer(
                         onRendered = onRendered,
                         mode = HeroMode.Boxed,
                         modifier = Modifier.fillMaxSize(),
+                        frame = frame,
                     )
                 }
+                if (still > 0.01f) ArtImage(stillUrl, Modifier.fillMaxSize().graphicsLayer { alpha = still })
                 controls()
             }
         }

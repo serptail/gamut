@@ -160,7 +160,6 @@ internal fun WatchPage(
                 .widthIn(max = widest)
                 .fillMaxWidth()
                 .aspectRatio(VideoStill.ASPECT)
-                .background(Color.Black)
                 .onGloballyPositioned { onSlot(Rect(it.positionInRoot(), it.size.toSize())) },
         )
     }

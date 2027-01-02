@@ -160,6 +160,12 @@ class PlayerMotion(
     }
 }
 
+class PlayerArtSpot(
+    val rect: Rect,
+    val cornerPx: Float,
+    val fadeFraction: Float,
+)
+
 class FlightPose(
     val rect: Rect,
     val cornerPx: Float,
@@ -282,7 +288,15 @@ class PlayerDock {
         return art.bottom < art.height * SHOWS_ENOUGH
     }
 
-    fun hidesPlayerArt(t: Float): Boolean = t < 1f && flying(t)
+    var artLent: Boolean by mutableStateOf(false)
+
+    fun playerArtSpot(): PlayerArtSpot? {
+        val art = playerArt?.takeIf { it.isAttached && it.size.width > 0 } ?: return null
+        if (scrolledAway()) return null
+        return PlayerArtSpot(rect(art).translate(hostOrigin), playerCornerPx, playerFadeFraction)
+    }
+
+    fun hidesPlayerArt(t: Float): Boolean = artLent || (t < 1f && flying(t))
 
     fun hidesMiniCover(t: Float): Boolean = t > 0f && flying(t)
 

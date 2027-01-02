@@ -47,6 +47,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import com.gamut.core.model.PlaybackState
 import com.gamut.core.model.Track
 import com.gamut.core.player.MusicPlayer
@@ -74,6 +78,8 @@ internal enum class HeroMode {
 }
 
 private const val RotatedDegrees = 90f
+
+private const val FRAME_WIDTH = 640
 
 private const val HeroFadeFraction = 0f
 
@@ -138,6 +144,7 @@ internal fun VideoHero(
     onRendered: () -> Unit = {},
     mode: HeroMode = HeroMode.Backdrop,
     fit: () -> Float = { 0f },
+    frame: VideoFrame? = null,
 ) {
     val context = LocalContext.current
     val sync = remember { VideoSyncPlayer(context) }
@@ -153,6 +160,21 @@ internal fun VideoHero(
     val reportRendered by rememberUpdatedState(onRendered)
     var textureView by remember { mutableStateOf<TextureView?>(null) }
 
+    DisposableEffect(frame, mode) {
+        val take: () -> ImageBitmap? = {
+            textureView?.takeIf { sync.rendered.value && it.isAvailable && it.width > 0 }?.let { texture ->
+                val small = texture.getBitmap(FRAME_WIDTH, (FRAME_WIDTH * texture.height / texture.width).coerceAtLeast(1))
+                val turn = Matrix().apply { postRotate(RotatedDegrees) }
+                when {
+                    small == null -> null
+                    mode == HeroMode.Rotated -> Bitmap.createBitmap(small, 0, 0, small.width, small.height, turn, true).asImageBitmap()
+                    else -> small.asImageBitmap()
+                }
+            }
+        }
+        frame?.take = take
+        onDispose { if (frame?.take === take) frame?.take = null }
+    }
     LaunchedEffect(stream.url) {
         sync.load(stream, startMs = player.currentPositionMs().coerceAtLeast(0L))
         var waited = 0L
