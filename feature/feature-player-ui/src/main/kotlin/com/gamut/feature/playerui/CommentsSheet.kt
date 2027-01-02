@@ -85,12 +85,16 @@ private object CommentsCache {
     ): CommentPage = peek(track) ?: provider.load(track).also { pages.put(track.isrc, it) }
 }
 
+internal class CommentPreview(
+    val page: CommentPage?,
+    val loading: Boolean,
+)
+
 @Composable
-internal fun CommentsPeek(
+internal fun rememberCommentPreview(
     track: Track,
     provider: CommentsProvider,
-    onClick: () -> Unit,
-) {
+): CommentPreview {
     var page by remember(track.isrc) { mutableStateOf(CommentsCache.peek(track)) }
     var loading by remember(track.isrc) { mutableStateOf(page == null) }
     LaunchedEffect(track.isrc) {
@@ -100,6 +104,18 @@ internal fun CommentsPeek(
             loading = false
         }
     }
+    return remember(page, loading) { CommentPreview(page, loading) }
+}
+
+@Composable
+internal fun CommentsPeek(
+    track: Track,
+    provider: CommentsProvider,
+    onClick: () -> Unit,
+) {
+    val preview = rememberCommentPreview(track, provider)
+    val page = preview.page
+    val loading = preview.loading
     val comments = page?.comments.orEmpty().take(5)
     var index by remember(track.isrc) { mutableStateOf(0) }
     LaunchedEffect(comments.size) {
@@ -163,6 +179,17 @@ internal fun CommentsSheet(
     provider: CommentsProvider,
     onDismiss: () -> Unit,
 ) {
+    GamutSheet(onDismiss = onDismiss) {
+        CommentsThread(track, provider) { SheetHeader("Comments", Modifier.padding(horizontal = 16.dp), subtitle = it) }
+    }
+}
+
+@Composable
+internal fun CommentsThread(
+    track: Track,
+    provider: CommentsProvider,
+    header: @Composable (String?) -> Unit,
+) {
     var retry by remember { mutableStateOf(0) }
     var first by remember(track.isrc, retry) { mutableStateOf<CommentPage?>(null) }
     var failed by remember(track.isrc, retry) { mutableStateOf(false) }
@@ -212,8 +239,8 @@ internal fun CommentsSheet(
         }
     }
 
-    GamutSheet(onDismiss = onDismiss) {
-        SheetHeader("Comments", Modifier.padding(horizontal = 16.dp), subtitle = first?.videoTitle)
+    Column(Modifier.fillMaxWidth()) {
+        header(first?.videoTitle)
         val page = first
         when {
             failed -> Column(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {

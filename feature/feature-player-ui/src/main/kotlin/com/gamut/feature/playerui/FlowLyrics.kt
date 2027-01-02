@@ -444,7 +444,7 @@ private fun OriginalLine(
     if (synced) {
         LyricInk(line, clock, own, faded, cue = cue, lit = highlight, lifts = false, maxLines = maxLines, onLaidOut = onLaidOut)
     } else {
-        Text(line.text, style = own, color = Color.White, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = faded)
+        Text(line.text, style = own, color = playerInk(), maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = faded)
     }
 }
 
@@ -571,7 +571,7 @@ internal fun SoloLyric(
             Text(
                 text = breakMark.orEmpty(),
                 style = style.forLyric("", centered),
-                color = Color.White.copy(alpha = 0.5f),
+                color = playerInk(0.5f),
                 modifier = Modifier.fillMaxWidth(),
             )
             return@AnimatedContent
@@ -600,7 +600,7 @@ internal fun SoloLyric(
                 clock = clock,
                 style = rememberFitting(line.text, own, rows, room - sides),
                 lit = highlight,
-                waiting = Color.White.copy(alpha = 0.55f),
+                waiting = playerInk(0.55f),
                 lifts = false,
                 maxLines = rows,
                 onLaidOut = { reach.main = it },

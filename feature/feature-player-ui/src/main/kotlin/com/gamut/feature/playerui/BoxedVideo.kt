@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.ui.unit.Dp
 import com.gamut.core.designsystem.TablerIcons
 import com.gamut.core.player.MusicPlayer
 import com.gamut.core.player.VideoStream
@@ -79,14 +80,14 @@ private const val ControlsHideMs = 3_500L
 
 private const val SkipMs = 10_000L
 
-private val BoxCorner = 18.dp
+internal val BoxCorner = 18.dp
 
 private val OnVideoText =
     Shadow(color = Color.Black.copy(alpha = 0.45f), blurRadius = 8f)
 
 @Composable
 internal fun BoxedVideoPlayer(
-    stream: VideoStream,
+    stream: VideoStream?,
     player: MusicPlayer,
     active: Boolean,
     speed: Float,
@@ -97,10 +98,11 @@ internal fun BoxedVideoPlayer(
     viewportTop: () -> Float,
     reveal: () -> Float,
     modifier: Modifier = Modifier,
+    boxCorner: Dp = BoxCorner,
     controls: @Composable BoxScope.() -> Unit,
 ) {
     var origin by remember { mutableStateOf(Offset.Zero) }
-    val corner by animateFloatAsState(if (expanded) 0f else BoxCorner.value, tween(200), label = "boxedVideoCorner")
+    val corner by animateFloatAsState(if (expanded) 0f else boxCorner.value, tween(200), label = "boxedVideoCorner")
 
     Box(
         modifier
@@ -125,16 +127,18 @@ internal fun BoxedVideoPlayer(
                     .clip(RoundedCornerShape(corner.dp))
                     .background(Color.Black),
             ) {
-                VideoHero(
-                    stream = stream,
-                    player = player,
-                    active = active,
-                    speed = speed,
-                    onFailed = onFailed,
-                    onRendered = onRendered,
-                    mode = HeroMode.Boxed,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                if (stream != null) {
+                    VideoHero(
+                        stream = stream,
+                        player = player,
+                        active = active,
+                        speed = speed,
+                        onFailed = onFailed,
+                        onRendered = onRendered,
+                        mode = HeroMode.Boxed,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 controls()
             }
         }

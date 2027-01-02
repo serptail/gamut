@@ -80,6 +80,7 @@ private const val HeroFadeFraction = 0f
 internal class VideoSource(
     val stream: State<VideoStream?>,
     val resolving: State<Boolean>,
+    val missing: State<Boolean>,
     val refresh: () -> Boolean,
 )
 
@@ -93,11 +94,13 @@ internal fun rememberVideoSource(
     val key = track?.let { it.isrc.ifBlank { "${it.title}|${it.artist}" } }
     val stream = remember(key) { mutableStateOf<VideoStream?>(null) }
     val resolving = remember(key) { mutableStateOf(false) }
+    val missing = remember(key) { mutableStateOf(false) }
     var refreshes by remember(key) { mutableIntStateOf(0) }
     LaunchedEffect(key, provider, enabled, active, refreshes) {
         val t = track
         if (!enabled || provider == null || t == null) {
             stream.value = null
+            missing.value = false
             return@LaunchedEffect
         }
         if (!active) return@LaunchedEffect
@@ -105,17 +108,19 @@ internal fun rememberVideoSource(
         resolving.value = true
         try {
             stream.value = provider.resolve(t, forceRefresh = refreshes > 0)
+            missing.value = stream.value == null
         } finally {
             resolving.value = false
         }
     }
     return remember(key) {
-        VideoSource(stream, resolving) {
+        VideoSource(stream, resolving, missing) {
             if (refreshes < MAX_VIDEO_REFRESHES) {
                 refreshes++
                 true
             } else {
                 stream.value = null
+                missing.value = true
                 false
             }
         }

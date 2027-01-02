@@ -1,12 +1,13 @@
 package com.gamut.feature.playerui.components
 
+import androidx.compose.ui.graphics.luminance
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import com.gamut.core.designsystem.GamutMotion
 import com.gamut.core.designsystem.MorphPlayPause
 import com.gamut.core.designsystem.PressPulseSource
 import android.graphics.Bitmap
-import android.media.MediaCodec
-import android.media.MediaExtractor
-import android.media.MediaFormat
 import android.os.Build
 import android.util.Log
 import androidx.compose.animation.animateColorAsState
@@ -90,6 +91,7 @@ import com.gamut.core.designsystem.kicked
 import com.gamut.core.designsystem.rememberKick
 import com.gamut.core.designsystem.squareArtUrl
 import com.gamut.core.model.Track
+import java.nio.ByteOrder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -99,7 +101,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.nio.ByteOrder
 import kotlin.math.pow
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -200,16 +201,18 @@ internal fun DepthIcon(
 ) {
     Box(modifier.size(size)) {
         val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        Icon(
-            imageVector,
-            contentDescription = null,
-            tint = Color.Black.copy(alpha = if (canBlur) 0.45f else 0.22f),
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .offset(y = 1.5.dp)
-                    .then(if (canBlur) Modifier.blur(2.dp, BlurredEdgeTreatment.Unbounded) else Modifier),
-        )
+        if (tint.luminance() > 0.15f) {
+            Icon(
+                imageVector,
+                contentDescription = null,
+                tint = Color.Black.copy(alpha = if (canBlur) 0.45f else 0.22f),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .offset(y = 1.5.dp)
+                        .then(if (canBlur) Modifier.blur(2.dp, BlurredEdgeTreatment.Unbounded) else Modifier),
+            )
+        }
         Icon(imageVector, contentDescription, tint = tint, modifier = Modifier.fillMaxSize())
     }
 }

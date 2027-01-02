@@ -46,7 +46,7 @@ internal fun LyricInk(
     modifier: Modifier = Modifier,
     cue: LineCue? = null,
     lit: Color = Color.White,
-    waiting: Color = Color.White.copy(alpha = WAITING),
+    waiting: Color = playerInk(WAITING),
     lifts: Boolean = true,
     room: Dp = 0.dp,
     maxLines: Int = Int.MAX_VALUE,

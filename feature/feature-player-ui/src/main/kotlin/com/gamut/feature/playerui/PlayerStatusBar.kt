@@ -74,6 +74,19 @@ internal fun HideNavigationBar(hidden: Boolean) {
     }
 }
 
+@Composable
+internal fun DarkNavigationButtons(enabled: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(enabled, view) {
+        val activity = view.context.findActivity()
+        if (!enabled || activity == null) return@DisposableEffect onDispose {}
+        val controller = WindowCompat.getInsetsController(activity.window, view)
+        val previous = controller.isAppearanceLightNavigationBars
+        controller.isAppearanceLightNavigationBars = true
+        onDispose { controller.isAppearanceLightNavigationBars = previous }
+    }
+}
+
 private tailrec fun Context.findActivity(): Activity? =
     when (this) {
         is Activity -> this

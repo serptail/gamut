@@ -1,6 +1,7 @@
 package com.gamut.feature.playerui
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.graphics.luminance
 import com.gamut.core.designsystem.TablerIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -131,24 +132,25 @@ private fun PremiumBadge(tag: QualityTag) {
 
 @Composable
 private fun SplitBadge(tag: QualityTag) {
+    val light = playerInk().luminance() < 0.5f
     Row(
         Modifier
             .height(BadgeHeight)
             .clip(BadgeShape)
-            .border(1.dp, Color.White.copy(alpha = 0.6f), BadgeShape),
+            .border(1.dp, playerInk(0.6f), BadgeShape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.fillMaxHeight().background(Color.White.copy(alpha = 0.92f)).padding(horizontal = 7.dp),
+            Modifier.fillMaxHeight().background(playerInk(0.92f)).padding(horizontal = 7.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(tag.text, color = Color(0xFF111111), fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp, maxLines = 1, softWrap = false)
+            Text(tag.text, color = if (light) Color.White else Color(0xFF111111), fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp, maxLines = 1, softWrap = false)
         }
         Box(
-            Modifier.fillMaxHeight().background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 7.dp),
+            Modifier.fillMaxHeight().background(if (light) playerInk(0.06f) else Color.Black.copy(alpha = 0.35f)).padding(horizontal = 7.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(tag.detail.orEmpty(), color = Color.White.copy(alpha = 0.92f), fontSize = 10.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+            Text(tag.detail.orEmpty(), color = playerInk(0.92f), fontSize = 10.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -156,19 +158,20 @@ private fun SplitBadge(tag: QualityTag) {
 @Composable
 private fun OutlinedBadge(tag: QualityTag) {
     val dark = tag.tone == TagTone.BLACK
+    val ink = if (dark) Color.White else playerInk()
     Row(
         Modifier
             .height(BadgeHeight)
             .clip(BadgeShape)
-            .background(if (dark) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.12f))
-            .border(1.dp, Color.White.copy(alpha = if (dark) 0.4f else 0.5f), BadgeShape)
+            .background(if (dark) Color.Black.copy(alpha = 0.55f) else ink.copy(alpha = 0.12f))
+            .border(1.dp, ink.copy(alpha = if (dark) 0.4f else 0.5f), BadgeShape)
             .padding(horizontal = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (tag.icon != null) {
-            Icon(tag.icon, null, tint = Color.White, modifier = Modifier.size(12.dp))
+            Icon(tag.icon, null, tint = ink, modifier = Modifier.size(12.dp))
             Spacer(Modifier.width(4.dp))
         }
-        Text(tag.text, color = Color.White.copy(alpha = 0.95f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp, maxLines = 1, softWrap = false)
+        Text(tag.text, color = ink.copy(alpha = 0.95f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp, maxLines = 1, softWrap = false)
     }
 }

@@ -1261,9 +1261,22 @@ private fun GamutApp(
                                 val playlistInfo by libraryVm.playlistInfo.collectAsStateWithLifecycle()
                                 val downloaded by downloadIndex.downloads.collectAsStateWithLifecycle()
                                 val downloadStates by downloadManager.states.collectAsStateWithLifecycle()
+                                val followVm = hiltViewModel<com.gamut.core.sync.FollowViewModel>()
+                                val followedArtists by followVm.followedKeys.collectAsStateWithLifecycle()
                                 NativeDensity {
                                 PlayerScreen(
                                     player,
+                                    videosFor = searchVm::videosAfter,
+                                    followedArtists = followedArtists,
+                                    followKeyOf = searchVm::followKey,
+                                    onToggleFollow = { key, name, image ->
+                                        followVm.toggle(key, name, image)
+                                        if (key in followedArtists) {
+                                            notifier.info("Unfollowed $name")
+                                        } else {
+                                            notifier.success("Following $name")
+                                        }
+                                    },
                                     suggestionsFor = searchVm::playerShelves,
                                     onPlaySuggestion = { song, shelf -> playTrackWithQueue(song, shelf) },
                                     onBack = closePlayer,

@@ -34,7 +34,8 @@ import com.gamut.core.designsystem.bounceClickable
 import com.gamut.core.designsystem.trackArtSize
 import com.gamut.core.model.Track
 
-private val Divider = Color.White.copy(alpha = 0.12f)
+private val Divider: Color
+    @Composable get() = playerInk(0.12f)
 
 @Composable
 internal fun PlayerSuggestions(
@@ -43,6 +44,7 @@ internal fun PlayerSuggestions(
     load: suspend (Track) -> List<Track>,
     onPlay: (Track, List<Track>) -> Unit,
     onAddToQueue: (Track) -> Unit,
+    title: String = "Up next for you",
 ) {
     var songs by remember(track.isrc) { mutableStateOf<List<Track>?>(null) }
     var queued by remember(track.isrc) { mutableStateOf(emptySet<String>()) }
@@ -53,13 +55,13 @@ internal fun PlayerSuggestions(
     if (loaded != null && loaded.isEmpty()) return
 
     Column(Modifier.fillMaxWidth().padding(top = 32.dp)) {
-        Text("Up next for you", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(title, color = playerInk(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(14.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Divider))
         if (loaded == null) {
             Text(
                 "Finding songs\u2026",
-                color = Color.White.copy(alpha = 0.6f),
+                color = playerInk(0.6f),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(vertical = 24.dp),
             )
@@ -80,14 +82,14 @@ internal fun PlayerSuggestions(
                         Column(Modifier.weight(1f)) {
                             Text(
                                 song.title,
-                                color = Color.White,
+                                color = playerInk(),
                                 style = MaterialTheme.typography.bodyLarge,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 song.artist,
-                                color = Color.White.copy(alpha = 0.65f),
+                                color = playerInk(0.65f),
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -109,7 +111,7 @@ internal fun PlayerSuggestions(
                             Icon(
                                 if (added) TablerIcons.Check else TablerIcons.Plus,
                                 contentDescription = if (added) "Queued" else "Add to queue",
-                                tint = Color.White,
+                                tint = playerInk(),
                                 modifier = Modifier.size(22.dp),
                             )
                         }

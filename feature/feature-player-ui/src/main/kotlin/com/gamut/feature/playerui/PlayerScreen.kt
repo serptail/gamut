@@ -1,5 +1,8 @@
 package com.gamut.feature.playerui
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.gamut.core.designsystem.ArtistPickerSheet
+import com.gamut.core.designsystem.splitArtists
 import com.gamut.core.player.CommentsProvider
 import android.content.Context
 import android.media.AudioManager
@@ -23,7 +26,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -91,7 +93,6 @@ import com.gamut.core.cast.CastState
 import com.gamut.core.designsystem.AcrylicHost
 import com.gamut.core.designsystem.AdaptiveLayout
 import com.gamut.core.designsystem.ArtistLine
-import com.gamut.core.designsystem.ArtistPickerSheet
 import com.gamut.core.designsystem.CoverPalette
 import com.gamut.core.designsystem.ExplicitMark
 import com.gamut.core.designsystem.FocusLive
@@ -107,7 +108,6 @@ import com.gamut.core.designsystem.acrylicSource
 import com.gamut.core.designsystem.adaptiveGutter
 import com.gamut.core.designsystem.isWideLayout
 import com.gamut.core.designsystem.rememberArtistTap
-import com.gamut.core.designsystem.splitArtists
 import com.gamut.core.designsystem.wideEdgeMargin
 import com.gamut.core.model.MotionCoverProvider
 import com.gamut.core.model.PlaybackState
@@ -204,6 +204,10 @@ fun PlayerScreen(
     downloadStatusOf: (Track) -> String? = { null },
     suggestionsFor: (suspend (Track) -> List<Track>)? = null,
     onPlaySuggestion: (Track, List<Track>) -> Unit = { _, _ -> },
+    videosFor: (suspend (Track) -> List<Track>)? = null,
+    followedArtists: Set<String> = emptySet(),
+    followKeyOf: suspend (String) -> String? = { null },
+    onToggleFollow: ((key: String, name: String, imageUrl: String?) -> Unit)? = null,
 ) {
     val state by player.playbackState.collectAsStateWithLifecycle()
     val liveTrack by remember { derivedStateOf { (state as? PlaybackState.Playing)?.track ?: (state as? PlaybackState.Paused)?.track } }
@@ -457,26 +461,34 @@ fun PlayerScreen(
     val videoSource = rememberVideoSource(track, videoProvider, enabled = videoOn, active = active)
     val heroStream = videoSource.stream.value
     var videoShown by remember(heroStream?.url) { mutableStateOf(false) }
-    val videoMode = heroStream != null
+    val videoViewMode = LocalAppearance.current.videoViewMode
+    val watching =
+        videoViewMode == VideoViewMode.Watch && !isTv && videoOn && videoProvider != null && track != null && !videoSource.missing.value
+    val videoMode = heroStream != null || watching
     val videoReveal by animateFloatAsState(
         if (videoMode) 1f else 0f,
         tween(700, easing = GamutMotion.Settle),
         label = "videoReveal",
     )
 
-    val videoViewMode = LocalAppearance.current.videoViewMode
     var videoExpanded by remember { mutableStateOf(false) }
     val boxedVideo = videoMode && videoViewMode == VideoViewMode.Boxed && (!isWideLayout() || videoExpanded)
-    LaunchedEffect(boxedVideo, active) { if (!boxedVideo || !active) videoExpanded = false }
+    LaunchedEffect(boxedVideo, watching, active) { if ((!boxedVideo && !watching) || !active) videoExpanded = false }
     BackHandler(enabled = active && videoExpanded) { videoExpanded = false }
     ExpandedVideoWindow(enabled = videoExpanded, keepStatusBarHidden = active)
     HideStatusBar(hidden = active)
     var videoSlot by remember { mutableStateOf<Rect?>(null) }
     val boxedScroll = rememberPlayerScroll()
+    var watchSlot by remember { mutableStateOf<Rect?>(null) }
+    val watchScroll = rememberPlayerScroll()
+    val watchPalette = rememberWatchPalette()
+    DarkNavigationButtons(enabled = watching && active && !videoExpanded && !lyricsPanelOpen && watchPalette.isLight)
+    var watchComments by remember { mutableStateOf(false) }
+    LaunchedEffect(watching, active) { if (!watching || !active) watchComments = false }
     var boxedViewportTop by remember { mutableStateOf(0f) }
 
     // Full video mode: the player UI folds away on tap or after a short idle.
-    val fullVideo = videoMode && !boxedVideo
+    val fullVideo = videoMode && !boxedVideo && !watching
     var immersive by remember { mutableStateOf(false) }
     var touching by remember { mutableStateOf(false) }
     var touches by remember { mutableIntStateOf(0) }
@@ -537,7 +549,7 @@ fun PlayerScreen(
                     },
                 )
                 .then(if (meshStyle) meshSeam.onHost else Modifier)
-                .then(if (lyricsPanelOpen || videoExpanded || immersive || !gesturesOn) Modifier else Modifier.swipeVolumeGesture(volumeHud))
+                .then(if (lyricsPanelOpen || videoExpanded || immersive || watching || !gesturesOn) Modifier else Modifier.swipeVolumeGesture(volumeHud))
                 .then(
                     if (lyricsPanelOpen || videoMode || showGestureTutorial || classicPlayer || !gesturesOn) {
                         Modifier
@@ -667,7 +679,7 @@ fun PlayerScreen(
             } else {
                 if (meshStyle) {
                     ArtworkMeshBackdrop(artworkMesh, animate = active, seam = { meshSeam.px * meshSeamLift.value })
-                } else if (artUrl != null) {
+                } else if (artUrl != null && !watching) {
                     val classicBackdrop = rememberFullArtworkBlurImage(artUrl, prepare = active)
                     var heldBackdrop by remember { mutableStateOf(classicBackdrop) }
                     LaunchedEffect(classicBackdrop) { if (classicBackdrop != null) heldBackdrop = classicBackdrop }
@@ -676,7 +688,7 @@ fun PlayerScreen(
 
                 val wide = isWideLayout()
 
-                if (heroStream != null && !boxedVideo) {
+                if (heroStream != null && !boxedVideo && !watching) {
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = fold.value }.background(Color.Black))
                     VideoHero(
                         stream = heroStream,
@@ -874,7 +886,7 @@ fun PlayerScreen(
                     }
                 }
 
-                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.playerStatusBars)) {
+                if (!watching) Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.playerStatusBars)) {
                     FocusLive(!lyricsPanelOpen) {
                         PlayerTopBar(
                             leave,
@@ -1170,7 +1182,101 @@ fun PlayerScreen(
                     }
                 }
 
-                if (heroStream != null && boxedVideo) {
+                if (watching && !videoExpanded) {
+                    WatchTheme(watchPalette) {
+                        FocusLive(!lyricsPanelOpen) {
+                            track?.let { t ->
+                                val liked = t.isrc in favoriteIsrcs
+                                WatchPage(
+                                    track = t,
+                                    info = artistInfo,
+                                    artistLoading = artistLoading,
+                                    active = active,
+                                    wide = wide,
+                                    gutter = gutter,
+                                    scroll = watchScroll,
+                                    actions =
+                                        listOfNotNull(
+                                            WatchAction(
+                                                if (liked) TablerIcons.HeartFilled else TablerIcons.Heart,
+                                                if (liked) "Liked" else "Like",
+                                                if (liked) FavoriteColor else null,
+                                            ) { onToggleFavorite(t) },
+                                            WatchAction(TablerIcons.ListPlus, "Save") { showAddToPlaylist = true },
+                                            WatchAction(TablerIcons.Share, "Share") { showShare = true },
+                                            WatchAction(TablerIcons.Playlist, "Queue") { showQueue = true },
+                                            if (lyricsOn) WatchAction(TablerIcons.Microphone, "Lyrics") { lyricsPanelOpen = true } else null,
+                                            onDownload?.let { save -> WatchAction(TablerIcons.Download, downloadStatusOf(t) ?: "Download") { save(t) } },
+                                            WatchAction(TablerIcons.Shuffle, "Shuffle", if (shuffleOn) accent.on(watchPalette) else null) {
+                                                player.setShuffle(!shuffleOn)
+                                            },
+                                            WatchAction(
+                                                if (repeatMode == PlaybackRepeatMode.ONE) TablerIcons.RepeatOne else TablerIcons.Repeat,
+                                                when (repeatMode) {
+                                                    PlaybackRepeatMode.OFF -> "Repeat"
+                                                    PlaybackRepeatMode.ALL -> "Repeat all"
+                                                    PlaybackRepeatMode.ONE -> "Repeat one"
+                                                },
+                                                if (repeatMode != PlaybackRepeatMode.OFF) accent.on(watchPalette) else null,
+                                            ) {
+                                                player.setRepeatMode(
+                                                    when (repeatMode) {
+                                                        PlaybackRepeatMode.OFF -> PlaybackRepeatMode.ALL
+                                                        PlaybackRepeatMode.ALL -> PlaybackRepeatMode.ONE
+                                                        PlaybackRepeatMode.ONE -> PlaybackRepeatMode.OFF
+                                                    },
+                                                )
+                                            },
+                                            WatchAction(
+                                                TablerIcons.MagicWand,
+                                                "Mod",
+                                                if (modState.preset != ModPreset.ORIGINAL) accent.on(watchPalette) else null,
+                                            ) { showMod = true },
+                                        ),
+                                    toggle = { VideoAudioToggle(videoOn = videoOn, onToggle = toggleVideo) },
+                                    lyric = {
+                                        LyricStripBlock(
+                                            lyricsOn = lyricsOn,
+                                            lyricsState = shownLyrics,
+                                            flowLines = flowLines,
+                                            trackKey = stripKey,
+                                            playhead = playhead,
+                                            isPlaying = clock.live,
+                                            onOpen = { lyricsPanelOpen = true },
+                                            highlight = lyricHighlight.on(watchPalette),
+                                        )
+                                    },
+                                    songs = {
+                                        if (suggestionsFor != null) {
+                                            PlayerSuggestions(
+                                                track = t,
+                                                active = active,
+                                                load = suggestionsFor,
+                                                onPlay = onPlaySuggestion,
+                                                onAddToQueue = { player.addToQueue(it) },
+                                                title = if (videosFor != null) "Songs you might like" else "Up next for you",
+                                            )
+                                        }
+                                    },
+                                    follow = onToggleFollow?.let { WatchFollow(followedArtists, followKeyOf, it) },
+                                    comments = commentsProvider,
+                                    commentsOpen = watchComments,
+                                    onCommentsOpen = { watchComments = it },
+                                    videosFor = videosFor,
+                                    onPlay = onPlaySuggestion,
+                                    onQueue = { player.addToQueue(it) },
+                                    onArtist = goToArtist,
+                                    onSlot = {
+                                        watchSlot = it
+                                        volumeHud.anchor = it
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if ((heroStream != null && boxedVideo) || watching) {
                     BoxedVideoPlayer(
                         stream = heroStream,
                         player = player,
@@ -1179,10 +1285,36 @@ fun PlayerScreen(
                         onFailed = videoSource.refresh,
                         onRendered = { videoShown = true },
                         expanded = videoExpanded,
-                        slot = { videoSlot?.translate(0f, -boxedScroll.value.toFloat()) },
-                        viewportTop = { boxedViewportTop },
-                        reveal = { videoReveal },
+                        slot = { if (watching) watchSlot else videoSlot?.translate(0f, -boxedScroll.value.toFloat()) },
+                        viewportTop = { if (watching) 0f else boxedViewportTop },
+                        reveal = { if (watching) 1f else videoReveal },
+                        boxCorner = if (watching) 0.dp else BoxCorner,
                     ) {
+                        if (watching && !videoExpanded) {
+                            WatchControls(
+                                stillUrl = rawArt,
+                                ready = videoShown && heroStream != null,
+                                isPlaying = shownPlaying,
+                                loading = spinnerOn || videoLoading,
+                                progress = progressProvider,
+                                positionMs = positionProvider,
+                                durationMs = effectiveDurationMs,
+                                onScrub = { scrubFraction = it },
+                                onSeekFraction = seekToFraction,
+                                onTogglePlay = togglePlay,
+                                onPrevious = player::skipPrevious,
+                                onNext = player::skipNext,
+                                onExpand = { videoExpanded = true },
+                                onClose = leave,
+                                onMore = { showMore = true },
+                                gesturesOn = gesturesOn,
+                                hud = videoHud,
+                                seek = doubleTapSeek,
+                                onSeekBy = coverDoubleTap,
+                                playModifier = Modifier.focusRequester(coverFocus),
+                            )
+                            return@BoxedVideoPlayer
+                        }
                         BoxedVideoControls(
                             expanded = videoExpanded,
                             isPlaying = shownPlaying,
@@ -1243,7 +1375,7 @@ fun PlayerScreen(
                 }
 
                 VolumeHudOverlay(volumeHud, preview = tutorialVolume)
-                if (!immersive && !videoExpanded) DoubleTapSeekOverlay(volumeHud, doubleTapSeek)
+                if (!immersive && !videoExpanded && !watching) DoubleTapSeekOverlay(volumeHud, doubleTapSeek)
                 if (showGestureTutorial && !lyricsPanelOpen) {
                     GestureTutorial(
                         hud = volumeHud,
@@ -1425,7 +1557,7 @@ fun PlayerScreen(
                 commentsProvider?.let {
                     {
                         showMore = false
-                        showComments = true
+                        if (watching) watchComments = true else showComments = true
                     }
                 },
             onDismiss = { showMore = false },

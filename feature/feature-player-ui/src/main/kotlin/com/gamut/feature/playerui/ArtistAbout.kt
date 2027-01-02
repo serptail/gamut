@@ -335,44 +335,49 @@ internal fun ArtistAboutSection(
                 PlayerSpinner(Modifier.size(20.dp), Color.White.copy(alpha = 0.7f))
             }
 
-            val credits = info?.credits.orEmpty()
-            if (credits.isNotEmpty()) {
+            if (info?.credits.orEmpty().isNotEmpty()) {
                 Spacer(Modifier.height(24.dp))
-                Column(Modifier.fillMaxWidth()) {
-                    Text("Credits", color = Color.White, style = MaterialTheme.typography.titleSmall)
-                    info?.let { i ->
-                        val meta = listOfNotNull(i.album, i.year).joinToString(" \u00B7 ")
-                        if (meta.isNotEmpty()) {
-                            Text(
-                                meta,
-                                color = Color.White.copy(alpha = 0.5f),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    credits.forEach { c ->
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Text(
-                                c.name,
-                                color = Color.White.copy(alpha = 0.92f),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                c.roles,
-                                color = Color.White.copy(alpha = 0.55f),
-                                style = MaterialTheme.typography.bodySmall,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
+                CreditsList(info)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CreditsList(info: ArtistInfo?) {
+    val credits = info?.credits.orEmpty()
+    Column(Modifier.fillMaxWidth()) {
+        Text("Credits", color = playerInk(), style = MaterialTheme.typography.titleSmall)
+        info?.let { i ->
+            val meta = listOfNotNull(i.album, i.year).joinToString(" \u00B7 ")
+            if (meta.isNotEmpty()) {
+                Text(
+                    meta,
+                    color = playerInk(0.5f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        credits.forEach { c ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    c.name,
+                    color = playerInk(0.92f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    c.roles,
+                    color = playerInk(0.55f),
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }

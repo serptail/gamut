@@ -362,6 +362,7 @@ fun AppearanceScreen(
                     when (s.videoViewMode) {
                         VideoViewMode.Full -> "Music videos turn sideways and fill the whole screen, with the controls over the picture."
                         VideoViewMode.Boxed -> "Music videos play upright in a box under the top bar, with their own controls and a button to expand to landscape. The player stays as it is below."
+                        VideoViewMode.Watch -> "The video stays at the top while you scroll the artist, credits, comments and more to watch. Swipe it up for full screen, or down to close."
                     },
             )
             GroupedDivider()
@@ -536,7 +537,8 @@ private val PlayerStyleChoices =
         Choice(PlayerStyle.Cover, "Cover"),
         Choice(PlayerStyle.Immersive, "Immersive"),
     )
-private val VideoViewChoices = listOf(Choice(VideoViewMode.Full, "Full"), Choice(VideoViewMode.Boxed, "Boxed"))
+private val VideoViewChoices =
+    listOf(Choice(VideoViewMode.Full, "Full"), Choice(VideoViewMode.Boxed, "Boxed"), Choice(VideoViewMode.Watch, "Watch"))
 private val FavoritesStyleChoices = listOf(Choice(FavoritesStyle.Grouped, "List"), Choice(FavoritesStyle.Wheel, "Wheel"))
 private val AlbumStyleChoices =
     listOf(

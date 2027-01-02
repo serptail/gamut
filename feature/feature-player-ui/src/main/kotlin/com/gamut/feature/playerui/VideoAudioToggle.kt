@@ -31,7 +31,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -72,6 +71,7 @@ internal fun VideoAudioToggle(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val ink = playerInk()
     val loading = LocalVideoLoading.current && videoOn
     val place = remember { Animatable(if (videoOn) 1f else 0f) }
     LaunchedEffect(videoOn) { place.animateTo(if (videoOn) 1f else 0f, GamutMotion.snap) }
@@ -106,7 +106,7 @@ internal fun VideoAudioToggle(
         Box(
             Modifier
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = TRACK_ALPHA))
+                .background(ink.copy(alpha = TRACK_ALPHA))
                 .padding(TrackInset)
                 .size(width = SegmentWidth * 2, height = ThumbHeight)
                 .drawBehind {
@@ -114,7 +114,7 @@ internal fun VideoAudioToggle(
                     val left = MotionMath.spanStart(p, THUMB_ELASTICITY) * step
                     val right = MotionMath.spanEnd(p, THUMB_ELASTICITY) * step
                     drawRoundRect(
-                        color = Color.White.copy(alpha = THUMB_ALPHA + BREATH * breath),
+                        color = ink.copy(alpha = THUMB_ALPHA + BREATH * breath),
                         topLeft = Offset(left, 0f),
                         size = Size(right - left, size.height),
                         cornerRadius = CornerRadius(size.height / 2f),
@@ -144,6 +144,7 @@ private fun BoxScope.Segment(
                 scaleX = 0.92f + 0.08f * p
                 scaleY = scaleX
             },
+            tint = playerInk(),
             size = GlyphSize,
         )
         DepthIcon(
@@ -155,6 +156,7 @@ private fun BoxScope.Segment(
                 scaleX = 0.92f + 0.08f * p
                 scaleY = scaleX
             },
+            tint = playerInk(),
             size = GlyphSize,
         )
     }

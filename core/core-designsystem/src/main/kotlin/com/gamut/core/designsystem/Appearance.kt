@@ -12,7 +12,7 @@ enum class AppearanceLevel { Low, Medium, High }
 
 enum class PlayerStyle { Classic, Mesh, Cover, Immersive }
 
-enum class VideoViewMode { Full, Boxed }
+enum class VideoViewMode { Full, Boxed, Watch }
 
 @Immutable
 data class AppearanceSettings(
