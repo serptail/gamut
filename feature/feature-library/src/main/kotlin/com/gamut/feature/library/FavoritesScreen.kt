@@ -91,13 +91,16 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Bold
@@ -132,6 +135,7 @@ import com.gamut.core.designsystem.pressScale
 import com.gamut.core.designsystem.splitArtists
 import com.gamut.core.model.GroupedTrack
 import com.gamut.core.model.Track
+import com.gamut.core.model.VideoStill
 import com.gamut.core.model.isVideo
 import com.gamut.feature.resolver.DownloadState
 import kotlin.math.abs
@@ -1165,7 +1169,8 @@ private val PlayMarkGap = 12.dp
 private val SlotInset = 14.dp
 private val CoverMargin = 32.dp
 
-private const val WHEEL_VIDEO = 0.82f
+private const val WHEEL_VIDEO = 0.72f
+private val WheelVideoCorner = 9.dp
 
 private val WheelRadius = 400.dp
 
@@ -1263,6 +1268,10 @@ private fun FavoritesWheel(
         val litIsChild by remember(wheelItems) { derivedStateOf { wheelItems.getOrNull(state.centerKey() ?: -1) is WheelItem.Child } }
         val ringStrength by animateFloatAsState(if (litIsChild) 0f else litStrength, label = "wheelRing")
         val songMix by animateFloatAsState(if (litIsChild) 1f else 0f, label = "wheelPill")
+        val litIsVideo by remember(wheelItems) {
+            derivedStateOf { (wheelItems.getOrNull(state.centerKey() ?: -1) as? WheelItem.Song)?.track?.isVideo == true }
+        }
+        val videoMix by animateFloatAsState(if (litIsVideo) 1f else 0f, GamutMotion.snap, label = "wheelFrame")
 
         Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
             val r = WheelRadius.toPx()
@@ -1274,8 +1283,11 @@ private fun FavoritesWheel(
             drawCircle(trackColor, radius = r, center = c, style = Stroke(width = 1.dp.toPx()))
 
             val padPx = LitPad.toPx()
-            val coverLeft = litX - cover / 2f - padPx
-            val coverHeight = cover + padPx * 2f
+            val squareness = videoMix.coerceIn(0f, 1f)
+            val artHeight = lerp(cover, cover * WHEEL_VIDEO, videoMix)
+            val artWidth = lerp(cover, cover * WHEEL_VIDEO * VideoStill.ASPECT, videoMix)
+            val coverLeft = litX - artWidth / 2f - padPx
+            val coverHeight = artHeight + padPx * 2f
             val songLeft = litX + cover / 2f
             val songHeight = coverHeight * 0.8f
             val pillLeft = coverLeft + (songLeft - coverLeft) * songMix
@@ -1284,12 +1296,15 @@ private fun FavoritesWheel(
                 color = pillColor.copy(alpha = pillColor.alpha * litStrength),
                 topLeft = Offset(pillLeft, midY - pillHeight / 2f),
                 size = Size((rowStart + rowWidth).toPx() - pillLeft, pillHeight),
-                cornerRadius = CornerRadius(pillHeight / 2f),
+                cornerRadius = CornerRadius(lerp(pillHeight / 2f, WheelVideoCorner.toPx() + padPx, squareness * (1f - songMix))),
             )
-            drawCircle(
+            val gap = LitRingGap.toPx()
+            val ring = Size(artWidth + gap * 2f, artHeight + gap * 2f)
+            drawRoundRect(
                 color = litColor.copy(alpha = litColor.alpha * ringStrength),
-                radius = cover / 2f + LitRingGap.toPx(),
-                center = Offset(litX, midY),
+                topLeft = Offset(litX - ring.width / 2f, midY - ring.height / 2f),
+                size = ring,
+                cornerRadius = CornerRadius(lerp(ring.height / 2f, WheelVideoCorner.toPx() + gap, squareness)),
                 style = Stroke(width = (if (wheelFocused) 2.5.dp else 1.5.dp).toPx()),
             )
             drawWheelThreads(
@@ -1463,7 +1478,7 @@ private fun WheelRow(
         onLongClick = onLongClick,
     ) {
         BadgedCover(local = song.isLocal, tagSize = 22.dp) {
-            TrackCover(song, if (song.isVideo) coverSize * WHEEL_VIDEO else coverSize, CircleShape)
+            WheelCover(song, coverSize)
         }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1608,6 +1623,28 @@ private fun WheelSlot(
             content = content,
         )
     }
+}
+
+@Composable
+private fun WheelCover(
+    song: Track,
+    size: Dp,
+) {
+    if (!song.isVideo) {
+        TrackCover(song, size, CircleShape)
+        return
+    }
+    val height = size * WHEEL_VIDEO
+    val width = height * VideoStill.ASPECT
+    CoverImage(
+        remember(song.albumArtUrl) { resolveCoverUrl(song.albumArtUrl, 200) },
+        Modifier
+            .layout { measurable, _ ->
+                val placeable = measurable.measure(Constraints.fixed(width.roundToPx(), height.roundToPx()))
+                val over = (placeable.width - size.roundToPx()) / 2
+                layout(placeable.width - over, placeable.height) { placeable.place(-over, 0) }
+            }.softCover(RoundedCornerShape(WheelVideoCorner)),
+    )
 }
 
 @Composable
